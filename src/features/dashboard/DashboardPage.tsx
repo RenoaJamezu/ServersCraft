@@ -45,14 +45,21 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
-          >
-            <Plus size={17} />
-            Create server
-          </button>
+          <div className="flex flex-col items-start gap-1.5">
+            <button
+              type="button"
+              disabled
+              title="Purchase a plan to unlock server creation"
+              className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-500 opacity-70"
+            >
+              <Plus size={17} />
+              Create server
+            </button>
+
+            <p className="text-xs text-zinc-500">
+              Requires a ServersCraft plan
+            </p>
+          </div>
         </div>
 
         <ServerList

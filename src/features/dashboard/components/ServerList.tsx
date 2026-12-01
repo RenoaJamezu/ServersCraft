@@ -63,22 +63,23 @@ export default function ServerList({
         </h3>
 
         <p className="mt-2 max-w-md text-sm leading-6 text-zinc-500">
-          Create your first Minecraft server workspace or join an existing
-          community through an invitation link or code. Your servers will appear
-          here.
+          Join an existing Minecraft community or purchase a ServersCraft plan
+          to create your own server workspace.
         </p>
 
         <button
           type="button"
           onClick={onCreateServer}
-          className="mt-7 inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+          disabled
+          title="Purchase a plan to unlock server creation"
+          className="mt-7 inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-500 opacity-70"
         >
           <Plus size={17} />
           Create your first server
         </button>
 
         <p className="mt-5 text-xs text-zinc-600">
-          Invitations will be available in a future update.
+          Server creation requires a ServersCraft plan.
         </p>
       </div>
     );

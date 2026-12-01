@@ -1,0 +1,102 @@
+import { Search, X } from "lucide-react";
+import type {
+  PaymentStatusFilter,
+  TransactionFilter,
+} from "../utils/transactionHelpers";
+
+type TransactionFiltersProps = {
+  transactionFilter: TransactionFilter;
+  onTransactionFilterChange: (value: TransactionFilter) => void;
+  statusFilter: PaymentStatusFilter;
+  onStatusFilterChange: (value: PaymentStatusFilter) => void;
+  search: string;
+  onSearchChange: (value: string) => void;
+};
+
+const filterOptions: {
+  label: string;
+  value: TransactionFilter;
+}[] = [
+  { label: "All transactions", value: "all" },
+  { label: "Player payments", value: "player_payment" },
+  { label: "Manual income", value: "manual_income" },
+];
+
+export default function TransactionFilters({
+  transactionFilter,
+  onTransactionFilterChange,
+  statusFilter,
+  onStatusFilterChange,
+  search,
+  onSearchChange,
+}: TransactionFiltersProps) {
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {filterOptions.map((option) => {
+          const isActive = transactionFilter === option.value;
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onTransactionFilterChange(option.value)}
+              aria-pressed={isActive}
+              className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                isActive
+                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
+                  : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-white"
+              }`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="relative min-w-0 flex-1">
+          <Search
+            size={17}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+          />
+
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder="Search transactions..."
+            aria-label="Search transactions"
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 py-2.5 pl-10 pr-10 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
+          />
+
+          {search && (
+            <button
+              type="button"
+              onClick={() => onSearchChange("")}
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 transition hover:text-white"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <select
+          value={statusFilter}
+          onChange={(event) =>
+            onStatusFilterChange(event.target.value as PaymentStatusFilter)
+          }
+          disabled={transactionFilter === "manual_income"}
+          aria-label="Filter by payment status"
+          className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-sm text-zinc-300 outline-none transition focus:border-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-40 sm:w-48"
+        >
+          <option value="all">All payment statuses</option>
+          <option value="approved">Approved</option>
+          <option value="pending">Pending</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </div>
+    </section>
+  );
+}

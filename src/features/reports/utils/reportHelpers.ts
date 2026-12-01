@@ -1,0 +1,161 @@
+export type ReportPeriod =
+  | "this_month"
+  | "last_month"
+  | "this_year"
+  | "all_time";
+
+export type ReportRecordType = "player_payment" | "manual_income" | "expense";
+
+export type ReportRecord = {
+  id: string;
+  type: ReportRecordType;
+  amount: number;
+  date: string;
+  description: string;
+};
+
+export type MonthlyReport = {
+  month: string;
+  income: number;
+  expenses: number;
+  profit: number;
+};
+
+export type ReportSummary = {
+  totalIncome: number;
+  playerPaymentIncome: number;
+  manualIncome: number;
+  totalExpenses: number;
+  netProfit: number;
+  approvedPaymentCount: number;
+  manualIncomeCount: number;
+  expenseCount: number;
+};
+
+export function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    return error.message;
+  }
+
+  return "Something went wrong while loading reports.";
+}
+
+export function getDateInTimezone(
+  date: Date,
+  timezone = "Asia/Manila",
+): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+
+  if (!year || !month || !day) {
+    throw new Error("Unable to determine the report date.");
+  }
+
+  return `${year}-${month}-${day}`;
+}
+
+export function getDateRange(
+  period: ReportPeriod,
+  timezone = "Asia/Manila",
+  now = new Date(),
+): { start: string | null; end: string | null } {
+  if (period === "all_time") {
+    return { start: null, end: null };
+  }
+
+  const today = getDateInTimezone(now, timezone);
+  const [year, month] = today.split("-").map(Number);
+
+  if (period === "this_month") {
+    return {
+      start: `${year}-${String(month).padStart(2, "0")}-01`,
+      end: today,
+    };
+  }
+
+  if (period === "last_month") {
+    const lastMonthDate = new Date(Date.UTC(year, month - 2, 1));
+    const lastYear = lastMonthDate.getUTCFullYear();
+    const lastMonth = lastMonthDate.getUTCMonth() + 1;
+    const lastMonthEnd = new Date(Date.UTC(year, month - 1, 0))
+      .toISOString()
+      .slice(0, 10);
+
+    return {
+      start: `${lastYear}-${String(lastMonth).padStart(2, "0")}-01`,
+      end: lastMonthEnd,
+    };
+  }
+
+  return {
+    start: `${year}-01-01`,
+    end: today,
+  };
+}
+
+export function isDateInRange(
+  date: string,
+  range: { start: string | null; end: string | null },
+): boolean {
+  const normalizedDate = date.slice(0, 10);
+
+  if (range.start && normalizedDate < range.start) return false;
+  if (range.end && normalizedDate > range.end) return false;
+
+  return true;
+}
+
+export function formatReportCurrency(
+  amount: number,
+  currencyCode = "PHP",
+): string {
+  try {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: currencyCode,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${currencyCode} ${amount.toFixed(2)}`;
+  }
+}
+
+export function formatReportDate(
+  date: string,
+  timezone = "Asia/Manila",
+): string {
+  const parsedDate = new Date(`${date.slice(0, 10)}T12:00:00`);
+
+  return new Intl.DateTimeFormat("en-PH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: timezone,
+  }).format(parsedDate);
+}
+
+export function formatMonthLabel(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+
+  return new Intl.DateTimeFormat("en-PH", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, monthNumber - 1, 1)));
+}

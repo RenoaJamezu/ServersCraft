@@ -134,7 +134,7 @@ export default function PaymentForm({
                 htmlFor="payment-method"
                 className="mb-2 block text-sm font-medium text-zinc-300"
               >
-                Payment method
+                Payment method <span className="text-red-400">*</span>
               </label>
               <input
                 id="payment-method"

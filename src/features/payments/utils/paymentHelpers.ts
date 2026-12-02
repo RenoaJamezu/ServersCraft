@@ -12,6 +12,7 @@ export type PaymentRecord = {
   payment_method: string;
   payment_reference: string | null;
   status: PaymentStatus;
+  rejection_reason: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
   created_at: string;

@@ -5,7 +5,6 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import {
   getPaymentErrorMessage,
-  formatPaymentMoney,
   type PaymentFilter,
   type PaymentRecord,
   type PlayerRecord,
@@ -63,7 +62,7 @@ export function usePayments() {
       const { data: paymentData, error: paymentError } = await supabase
         .from("server_payments")
         .select(
-          "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, payment_method, payment_reference, status, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
+          "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, payment_method, payment_reference, status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
         )
         .eq("server_id", serverId)
         .order("created_at", { ascending: false });
@@ -110,7 +109,6 @@ export function usePayments() {
     [refetch],
   );
 
-  // Subscribe to changes affecting payment records and player names.
   useEffect(() => {
     if (!serverId || !user?.id) return;
 
@@ -166,7 +164,6 @@ export function usePayments() {
     };
   }, [queryClient, serverId, user?.id]);
 
-  // Refresh quietly when the user returns to the browser tab.
   useEffect(() => {
     if (!serverId || !user?.id) return;
 
@@ -183,7 +180,6 @@ export function usePayments() {
     };
   }, [queryClient, serverId, user?.id]);
 
-  // Clear transient actions when changing account or server.
   useEffect(() => {
     setBusyPaymentId(null);
     setReceiptUrl("");
@@ -221,6 +217,7 @@ export function usePayments() {
         payment.payment_method,
         payment.payment_reference,
         payment.description,
+        payment.rejection_reason,
       ]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
@@ -230,33 +227,47 @@ export function usePayments() {
   async function handleReview(
     payment: PaymentRecord,
     action: "approve" | "reject",
-  ) {
-    const actionLabel = action === "approve" ? "approve" : "reject";
+    rejectionReason?: string,
+  ): Promise<boolean> {
+    const reason = rejectionReason?.trim();
 
-    const confirmed = window.confirm(
-      `Are you sure you want to ${actionLabel} this payment of ${formatPaymentMoney(
-        Number(payment.amount),
-        server?.currency_code || "PHP",
-      )}?`,
-    );
+    if (action === "reject") {
+      if (!reason) {
+        setError("Please provide a reason for rejecting this payment.");
+        return false;
+      }
 
-    if (!confirmed) return;
+      if (reason.length > 500) {
+        setError("The rejection reason cannot exceed 500 characters.");
+        return false;
+      }
+    }
 
     setBusyPaymentId(payment.id);
     setError("");
     setSuccess("");
 
     try {
-      const rpcName =
-        action === "approve"
-          ? "approve_server_payment"
-          : "reject_server_payment";
+      if (action === "approve") {
+        const { error: reviewError } = await supabase.rpc(
+          "approve_server_payment",
+          {
+            p_payment_id: payment.id,
+          },
+        );
 
-      const { error: reviewError } = await supabase.rpc(rpcName, {
-        p_payment_id: payment.id,
-      });
+        if (reviewError) throw reviewError;
+      } else {
+        const { error: reviewError } = await supabase.rpc(
+          "reject_server_payment",
+          {
+            p_payment_id: payment.id,
+            p_rejection_reason: reason,
+          },
+        );
 
-      if (reviewError) throw reviewError;
+        if (reviewError) throw reviewError;
+      }
 
       setSuccess(
         action === "approve"
@@ -266,9 +277,12 @@ export function usePayments() {
 
       await queryClient.invalidateQueries({ queryKey });
       await loadPayments(true);
+
+      return true;
     } catch (reviewError) {
       console.error("Unable to review payment:", reviewError);
       setError(getPaymentErrorMessage(reviewError));
+      return false;
     } finally {
       setBusyPaymentId(null);
     }

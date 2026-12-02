@@ -10,6 +10,7 @@ export type JoinRequest = {
   message: string | null;
   status: RequestStatus;
   player_id: string | null;
+  rejection_reason: string | null;
   reviewed_at: string | null;
   created_at: string;
 };

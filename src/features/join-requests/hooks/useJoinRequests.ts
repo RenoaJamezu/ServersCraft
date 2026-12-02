@@ -15,6 +15,11 @@ type JoinRequestsData = {
   requests: JoinRequest[];
 };
 
+type PendingAction = {
+  request: JoinRequest;
+  action: "approve" | "reject";
+};
+
 export function useJoinRequests() {
   const { serverId } = useParams<{ serverId: string }>();
   const { user } = useAuth();
@@ -24,7 +29,11 @@ export function useJoinRequests() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
-  const [confirmReject, setConfirmReject] = useState<JoinRequest | null>(null);
+  const [actionSuccess, setActionSuccess] = useState("");
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
+    null,
+  );
+  const [rejectionReason, setRejectionReason] = useState("");
 
   const queryKey = ["join-requests", user?.id, serverId] as const;
 
@@ -144,8 +153,10 @@ export function useJoinRequests() {
   // Reset transient actions when changing account or server.
   useEffect(() => {
     setProcessingId(null);
-    setConfirmReject(null);
+    setPendingAction(null);
+    setRejectionReason("");
     setActionError("");
+    setActionSuccess("");
   }, [serverId, user?.id]);
 
   const filteredRequests = useMemo(() => {
@@ -160,6 +171,9 @@ export function useJoinRequests() {
         request.applicant_username.toLowerCase().includes(normalizedSearch) ||
         request.minecraft_username.toLowerCase().includes(normalizedSearch) ||
         (request.discord_username ?? "")
+          .toLowerCase()
+          .includes(normalizedSearch) ||
+        (request.rejection_reason ?? "")
           .toLowerCase()
           .includes(normalizedSearch);
 
@@ -180,35 +194,90 @@ export function useJoinRequests() {
     [requests],
   );
 
-  async function handleAction(
+  const openActionConfirmation = (
     request: JoinRequest,
     action: "approve" | "reject",
-  ) {
+  ) => {
+    if (processingId || request.status !== "pending") return;
+
+    setActionError("");
+    setActionSuccess("");
+    setPendingAction({ request, action });
+    setRejectionReason("");
+  };
+
+  const cancelActionConfirmation = () => {
+    if (processingId) return;
+
+    setPendingAction(null);
+    setRejectionReason("");
+  };
+
+  const handleAction = async (
+    request: JoinRequest,
+    action: "approve" | "reject",
+  ) => {
     if (!serverId || !user?.id || processingId) return;
 
+    if (request.status !== "pending") {
+      setActionError("This application is no longer pending.");
+      return;
+    }
+
     if (
-      action === "reject" &&
-      confirmReject?.request_id !== request.request_id
+      !pendingAction ||
+      pendingAction.request.request_id !== request.request_id ||
+      pendingAction.action !== action
     ) {
-      setConfirmReject(request);
+      openActionConfirmation(request, action);
+      return;
+    }
+
+    const reason = rejectionReason.trim();
+
+    if (action === "reject" && !reason) {
+      setActionError("Please provide a reason for rejecting this application.");
+      return;
+    }
+
+    if (action === "reject" && reason.length > 500) {
+      setActionError("The rejection reason must not exceed 500 characters.");
       return;
     }
 
     setProcessingId(request.request_id);
     setActionError("");
-    setConfirmReject(null);
+    setActionSuccess("");
 
     try {
-      const functionName =
+      if (action === "approve") {
+        const { error: rpcError } = await supabase.rpc(
+          "approve_server_join_request",
+          {
+            p_request_id: request.request_id,
+          },
+        );
+
+        if (rpcError) throw rpcError;
+      } else {
+        const { error: rpcError } = await supabase.rpc(
+          "reject_server_join_request",
+          {
+            p_request_id: request.request_id,
+            p_rejection_reason: reason,
+          },
+        );
+
+        if (rpcError) throw rpcError;
+      }
+
+      setPendingAction(null);
+      setRejectionReason("");
+      setActionSuccess(
         action === "approve"
-          ? "approve_server_join_request"
-          : "reject_server_join_request";
-
-      const { error: rpcError } = await supabase.rpc(functionName, {
-        p_request_id: request.request_id,
-      });
-
-      if (rpcError) throw rpcError;
+          ? `${request.minecraft_username} has been approved.`
+          : `${request.minecraft_username}'s application has been rejected.`,
+      );
 
       await queryClient.invalidateQueries({ queryKey });
       await loadData();
@@ -218,7 +287,7 @@ export function useJoinRequests() {
     } finally {
       setProcessingId(null);
     }
-  }
+  };
 
   return {
     serverId,
@@ -236,8 +305,12 @@ export function useJoinRequests() {
     setStatusFilter,
     processingId,
     actionError,
-    confirmReject,
-    setConfirmReject,
+    actionSuccess,
+    pendingAction,
+    rejectionReason,
+    setRejectionReason,
+    openActionConfirmation,
+    cancelActionConfirmation,
     loadData,
     filteredRequests,
     stats,

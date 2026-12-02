@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CreditCard,
@@ -70,6 +70,18 @@ export default function PaymentForm({
 
   useBodyScrollLock(isOpen);
 
+  const previousSubmitSuccess = useRef(submitSuccess);
+
+  useEffect(() => {
+    const wasSuccessful = previousSubmitSuccess.current;
+
+    if (isOpen && !wasSuccessful && submitSuccess) {
+      setIsOpen(false);
+    }
+
+    previousSubmitSuccess.current = submitSuccess;
+  }, [submitSuccess, isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -112,11 +124,9 @@ export default function PaymentForm({
       ? "Payments are currently unavailable for this server."
       : player.status !== "active"
         ? "Your player account is not active. Contact the server owner for assistance."
-        : hasPendingPayment && !submitSuccess
-          ? "You already have a payment waiting for owner approval. You can submit another payment after it has been reviewed."
-          : paymentMethods.length === 0
-            ? "The server owner hasn't configured any payment methods yet. Please contact the owner for payment instructions."
-            : null;
+        : paymentMethods.length === 0
+          ? "The server owner hasn't configured any payment methods yet. Please contact the owner for payment instructions."
+          : null;
 
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     await onSubmit(event);
@@ -158,27 +168,27 @@ export default function PaymentForm({
           )}
         </div>
 
-        {unavailableMessage && !submitSuccess && (
-          <div
-            className={`mt-5 flex items-start gap-3 rounded-xl border p-4 text-sm leading-6 ${
-              hasPendingPayment
-                ? "border-amber-400/20 bg-amber-400/5 text-amber-300"
-                : "border-zinc-800 bg-zinc-950/50 text-zinc-400"
-            }`}
-          >
-            <AlertCircle
+        {hasPendingPayment && (
+          <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-6 text-amber-300">
+            <LoaderCircle
               size={17}
-              className={`mt-0.5 shrink-0 ${
-                hasPendingPayment ? "text-amber-400" : "text-zinc-500"
-              }`}
+              className="mt-0.5 shrink-0 animate-spin text-amber-400"
             />
-            {unavailableMessage}
+            <div>
+              <p className="font-semibold">Payment submitted</p>
+              <p className="mt-1 text-amber-300/80">
+                Your payment and receipt have been submitted successfully.
+                Waiting for owner approval. You can submit another payment after
+                this one has been reviewed.
+              </p>
+            </div>
           </div>
         )}
 
-        {submitSuccess && (
-          <div className="mt-5 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-sm text-emerald-300">
-            {submitSuccess}
+        {unavailableMessage && !hasPendingPayment && (
+          <div className="mt-5 flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4 text-sm leading-6 text-zinc-400">
+            <AlertCircle size={17} className="mt-0.5 shrink-0 text-zinc-500" />
+            {unavailableMessage}
           </div>
         )}
 

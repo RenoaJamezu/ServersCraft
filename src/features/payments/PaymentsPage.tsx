@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -14,11 +15,11 @@ import PaymentRecordCard from "./components/PaymentRecordCard";
 import PaymentStatCard from "./components/PaymentStatCard";
 import ReceiptModal from "./components/ReceiptModal";
 import { usePayments } from "./hooks/usePayments";
+import { formatPaymentMoney, type PaymentRecord } from "./utils/paymentHelpers";
 
 function PaymentsPageSkeleton() {
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      {/* Breadcrumb */}
       <div className="flex items-center gap-2">
         <Skeleton className="h-3 w-16" />
         <Skeleton className="h-3 w-2" />
@@ -27,19 +28,16 @@ function PaymentsPageSkeleton() {
         <Skeleton className="h-3 w-16" />
       </div>
 
-      {/* Page heading */}
       <section className="mt-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
             <Skeleton className="mt-3 h-4 w-72 max-w-full" />
           </div>
-
           <Skeleton className="h-10 w-28 rounded-lg" />
         </div>
       </section>
 
-      {/* Payment overview */}
       <section className="mt-10 border-t border-zinc-800 pt-6">
         <div className="mb-5 space-y-2">
           <Skeleton className="h-4 w-32" />
@@ -56,49 +54,41 @@ function PaymentsPageSkeleton() {
                 <Skeleton className="h-4 w-24 max-w-full" />
                 <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
               </div>
-
               <Skeleton className="mt-4 h-8 w-14" />
             </div>
           ))}
         </div>
       </section>
 
-      {/* Payment records */}
       <section className="mt-10 border-t border-zinc-800 pt-6">
         <div className="mb-5 space-y-2">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-4 w-72 max-w-full" />
         </div>
 
-        {/* Search */}
         <Skeleton className="h-[46px] w-full rounded-lg" />
 
-        {/* Filter buttons */}
         <div className="mt-4 flex flex-wrap gap-2">
           {["w-24", "w-24", "w-28", "w-24"].map((width, index) => (
             <Skeleton key={index} className={`h-9 ${width} rounded-lg`} />
           ))}
         </div>
 
-        {/* Payment record cards */}
         <div className="mt-4 space-y-4">
           {Array.from({ length: 3 }).map((_, index) => (
             <article
               key={index}
               className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6"
             >
-              {/* Player and payment status */}
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-2">
                   <Skeleton className="h-5 w-36 max-w-full" />
                   <Skeleton className="h-4 w-32 max-w-full" />
                   <Skeleton className="h-3 w-40 max-w-full" />
                 </div>
-
                 <Skeleton className="h-6 w-24 rounded-full" />
               </div>
 
-              {/* Payment information: 2 columns, then 3 */}
               <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-5 border-t border-zinc-800 pt-5 sm:grid-cols-3">
                 {["w-12", "w-28", "w-24", "w-32", "w-20", "w-24"].map(
                   (width, fieldIndex) => (
@@ -110,7 +100,6 @@ function PaymentsPageSkeleton() {
                 )}
               </div>
 
-              {/* Optional description */}
               {index !== 1 && (
                 <div className="mt-5 rounded-lg border border-zinc-800 bg-zinc-950/40 p-4">
                   <Skeleton className="h-3 w-24" />
@@ -119,7 +108,6 @@ function PaymentsPageSkeleton() {
                 </div>
               )}
 
-              {/* Receipt and review actions */}
               <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-5">
                 <Skeleton className="h-10 w-32 rounded-lg" />
                 <Skeleton className="h-10 w-24 rounded-lg" />
@@ -134,6 +122,13 @@ function PaymentsPageSkeleton() {
 }
 
 export default function PaymentsPage() {
+  const [paymentToApprove, setPaymentToApprove] =
+    useState<PaymentRecord | null>(null);
+  const [paymentToReject, setPaymentToReject] = useState<PaymentRecord | null>(
+    null,
+  );
+  const [rejectionReason, setRejectionReason] = useState("");
+
   const {
     server,
     players,
@@ -157,6 +152,53 @@ export default function PaymentsPage() {
     handleReview,
     handleViewReceipt,
   } = usePayments();
+
+  const isApproving = Boolean(
+    paymentToApprove && busyPaymentId === paymentToApprove.id,
+  );
+
+  const isRejecting = Boolean(
+    paymentToReject && busyPaymentId === paymentToReject.id,
+  );
+
+  function closeApprovalDialog() {
+    if (isApproving) return;
+    setPaymentToApprove(null);
+  }
+
+  function closeRejectionDialog() {
+    if (isRejecting) return;
+
+    setPaymentToReject(null);
+    setRejectionReason("");
+  }
+
+  async function submitApproval() {
+    if (!paymentToApprove || isApproving) return;
+
+    const succeeded = await handleReview(paymentToApprove, "approve");
+
+    if (succeeded) {
+      setPaymentToApprove(null);
+    }
+  }
+
+  async function submitRejection() {
+    if (!paymentToReject || !rejectionReason.trim() || isRejecting) {
+      return;
+    }
+
+    const succeeded = await handleReview(
+      paymentToReject,
+      "reject",
+      rejectionReason,
+    );
+
+    if (succeeded) {
+      setPaymentToReject(null);
+      setRejectionReason("");
+    }
+  }
 
   if (loading) {
     return <PaymentsPageSkeleton />;
@@ -348,14 +390,204 @@ export default function PaymentsPage() {
                 currency={server.currency_code}
                 busy={busyPaymentId === payment.id}
                 receiptLoading={receiptLoadingId === payment.id}
-                onApprove={(record) => void handleReview(record, "approve")}
-                onReject={(record) => void handleReview(record, "reject")}
+                onApprove={(record) => {
+                  setError("");
+                  setPaymentToApprove(record);
+                }}
+                onReject={(record) => {
+                  setError("");
+                  setPaymentToReject(record);
+                  setRejectionReason("");
+                }}
                 onViewReceipt={(record) => void handleViewReceipt(record)}
               />
             ))}
           </div>
         )}
       </section>
+
+      {/* Payment approval confirmation dialog */}
+      {paymentToApprove && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeApprovalDialog();
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="approve-payment-title"
+            className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-400">
+                <CheckCircle2 size={20} />
+              </div>
+
+              <div>
+                <h2
+                  id="approve-payment-title"
+                  className="text-lg font-semibold text-zinc-100"
+                >
+                  Approve payment
+                </h2>
+
+                <p className="mt-1 text-sm leading-6 text-zinc-400">
+                  Are you sure you want to approve{" "}
+                  <span className="font-semibold text-zinc-200">
+                    {players[paymentToApprove.player_id]?.minecraft_username ||
+                      "this player's"}
+                  </span>
+                  's payment of{" "}
+                  <span className="font-semibold text-zinc-200">
+                    {formatPaymentMoney(
+                      Number(paymentToApprove.amount),
+                      server.currency_code || "PHP",
+                    )}
+                  </span>
+                  ?
+                </p>
+
+                <p className="mt-2 text-xs leading-5 text-zinc-500">
+                  Approving this payment will update the player's membership
+                  payment status.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={isApproving}
+                onClick={closeApprovalDialog}
+                className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-300 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={isApproving}
+                onClick={() => void submitApproval()}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isApproving && (
+                  <LoaderCircle size={16} className="animate-spin" />
+                )}
+                {isApproving ? "Approving..." : "Confirm approval"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Payment rejection dialog */}
+      {paymentToReject && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeRejectionDialog();
+            }
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reject-payment-title"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitRejection();
+            }}
+            className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
+                <XCircle size={20} />
+              </div>
+
+              <div>
+                <h2
+                  id="reject-payment-title"
+                  className="text-lg font-semibold text-zinc-100"
+                >
+                  Reject payment
+                </h2>
+
+                <p className="mt-1 text-sm leading-6 text-zinc-400">
+                  You're rejecting{" "}
+                  <span className="font-semibold text-zinc-200">
+                    {players[paymentToReject.player_id]?.minecraft_username ||
+                      "this player's"}
+                  </span>
+                  's payment of{" "}
+                  <span className="font-semibold text-zinc-200">
+                    {formatPaymentMoney(
+                      Number(paymentToReject.amount),
+                      server.currency_code || "PHP",
+                    )}
+                  </span>
+                  . The player will receive your reason.
+                </p>
+              </div>
+            </div>
+
+            <label
+              htmlFor="payment-rejection-reason"
+              className="mt-6 block text-sm font-medium text-zinc-200"
+            >
+              Reason for rejection
+            </label>
+
+            <textarea
+              id="payment-rejection-reason"
+              value={rejectionReason}
+              onChange={(event) =>
+                setRejectionReason(event.target.value.slice(0, 500))
+              }
+              placeholder="Explain why this payment is being rejected..."
+              rows={4}
+              maxLength={500}
+              autoFocus
+              disabled={isRejecting}
+              required
+              className="mt-2 w-full resize-y rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-3 text-sm leading-6 text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-red-400 focus:ring-2 focus:ring-red-400/10 disabled:opacity-60"
+            />
+
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p className="text-xs text-zinc-500">A reason is required.</p>
+              <p className="text-xs tabular-nums text-zinc-500">
+                {rejectionReason.length}/500
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={isRejecting}
+                onClick={closeRejectionDialog}
+                className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-300 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                disabled={isRejecting || !rejectionReason.trim()}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isRejecting && (
+                  <LoaderCircle size={16} className="animate-spin" />
+                )}
+                {isRejecting ? "Rejecting..." : "Confirm rejection"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <ReceiptModal receiptUrl={receiptUrl} onClose={() => setReceiptUrl("")} />
     </div>

@@ -18,8 +18,12 @@ export default function JoinRequestsPage() {
     setStatusFilter,
     processingId,
     actionError,
-    confirmReject,
-    setConfirmReject,
+    actionSuccess,
+    pendingAction,
+    rejectionReason,
+    setRejectionReason,
+    openActionConfirmation,
+    cancelActionConfirmation,
     loadData,
     filteredRequests,
     stats,
@@ -29,7 +33,6 @@ export default function JoinRequestsPage() {
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
-        {/* Breadcrumb */}
         <div className="flex items-center gap-2">
           <Skeleton className="h-3 w-16" />
           <Skeleton className="h-3 w-2" />
@@ -38,17 +41,14 @@ export default function JoinRequestsPage() {
           <Skeleton className="h-3 w-24" />
         </div>
 
-        {/* Page heading */}
         <section className="mt-6 flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-3">
             <Skeleton className="h-8 w-44 sm:h-9 sm:w-52" />
             <Skeleton className="h-4 w-72 max-w-full" />
           </div>
-
           <Skeleton className="h-10 w-28 rounded-lg" />
         </section>
 
-        {/* Statistics */}
         <section className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
             <div
@@ -61,12 +61,9 @@ export default function JoinRequestsPage() {
           ))}
         </section>
 
-        {/* Request list */}
         <section className="mt-8 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/30">
-          {/* Filters */}
           <div className="flex flex-col gap-3 border-b border-zinc-800 p-4">
             <Skeleton className="h-10 w-full rounded-lg sm:max-w-xs" />
-
             <div className="flex flex-wrap gap-2">
               {["w-20", "w-20", "w-20", "w-28"].map((width, index) => (
                 <Skeleton key={index} className={`h-8 ${width} rounded-lg`} />
@@ -74,7 +71,6 @@ export default function JoinRequestsPage() {
             </div>
           </div>
 
-          {/* Request cards */}
           <div className="divide-y divide-zinc-800">
             {Array.from({ length: 3 }).map((_, index) => (
               <article key={index} className="p-4 sm:p-5">
@@ -113,7 +109,6 @@ export default function JoinRequestsPage() {
             ))}
           </div>
 
-          {/* Footer */}
           <div className="border-t border-zinc-800 px-4 py-3">
             <Skeleton className="h-3 w-36" />
           </div>
@@ -197,9 +192,13 @@ export default function JoinRequestsPage() {
         filteredRequests={filteredRequests}
         processingId={processingId}
         actionError={actionError}
-        confirmReject={confirmReject}
-        onConfirmRejectChange={setConfirmReject}
+        actionSuccess={actionSuccess}
+        pendingAction={pendingAction}
+        rejectionReason={rejectionReason}
+        onRejectionReasonChange={setRejectionReason}
+        onCancelConfirmation={cancelActionConfirmation}
         onAction={handleAction}
+        onOpenConfirmation={openActionConfirmation}
         search={search}
         onSearchChange={setSearch}
         statusFilter={statusFilter}

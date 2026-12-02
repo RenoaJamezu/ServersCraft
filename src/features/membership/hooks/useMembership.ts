@@ -126,6 +126,19 @@ export function useMembership(serverId: string | undefined) {
   const payments = data?.payments ?? [];
   const paymentMethods = data?.paymentMethods ?? [];
 
+  // Clear the temporary success message once the submitted payment
+  // is confirmed as pending by the refreshed payment records.
+  // The page-level pending status then becomes the persistent feedback.
+  useEffect(() => {
+    if (
+      submitSuccess &&
+      !submitting &&
+      payments.some((payment) => payment.status === "pending")
+    ) {
+      setSubmitSuccess("");
+    }
+  }, [submitSuccess, submitting, payments]);
+
   // Preserve the selected method unless it is no longer enabled.
   useEffect(() => {
     if (!data) return;

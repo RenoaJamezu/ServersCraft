@@ -5,6 +5,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock3, Send, ShieldAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -25,21 +26,59 @@ type ServerStatus = {
   buttonStyle: string;
 };
 
+type ApplicantData = {
+  applications: ApplicationRecord[];
+  memberships: MembershipRecord[];
+};
+
 const INITIAL_FORM: ApplicationForm = {
   minecraftUsername: "",
   discordUsername: "",
   message: "",
 };
 
+async function fetchDiscoverServers(
+  searchTerm: string,
+): Promise<ServerRecord[]> {
+  const { data, error } = await supabase.rpc("discover_servers", {
+    p_search: searchTerm.trim() || null,
+  });
+
+  if (error) throw error;
+
+  return (data ?? []) as ServerRecord[];
+}
+
+async function fetchApplicantData(userId: string): Promise<ApplicantData> {
+  const [applicationResult, membershipResult] = await Promise.all([
+    supabase
+      .from("server_join_requests")
+      .select("server_id, status, created_at")
+      .eq("user_id", userId),
+
+    supabase
+      .from("server_memberships")
+      .select("server_id, access_status, membership_kind")
+      .eq("user_id", userId),
+  ]);
+
+  if (applicationResult.error) throw applicationResult.error;
+  if (membershipResult.error) throw membershipResult.error;
+
+  return {
+    applications: (applicationResult.data ?? []) as ApplicationRecord[],
+    memberships: (membershipResult.data ?? []) as MembershipRecord[],
+  };
+}
+
 export function useDiscoverServers() {
   const { user, username } = useAuth();
-
-  const [servers, setServers] = useState<ServerRecord[]>([]);
-  const [applications, setApplications] = useState<ApplicationRecord[]>([]);
-  const [memberships, setMemberships] = useState<MembershipRecord[]>([]);
+  const userId = user?.id;
+  const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [appliedSearch, setAppliedSearch] = useState("");
+
   const [refreshing, setRefreshing] = useState(false);
   const [pageError, setPageError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -52,76 +91,176 @@ export function useDiscoverServers() {
   const [form, setForm] = useState<ApplicationForm>(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
 
-  const loadServers = useCallback(async (searchTerm = "") => {
-    const { data, error } = await supabase.rpc("discover_servers", {
-      p_search: searchTerm.trim() || null,
-    });
+  const serversQueryKey = ["discover-servers", appliedSearch.trim()] as const;
+  const applicantQueryKey = ["discover-applicant-data", userId] as const;
 
-    if (error) throw error;
+  const {
+    data: servers = [],
+    isPending: serversPending,
+    error: serversError,
+  } = useQuery({
+    queryKey: serversQueryKey,
+    queryFn: () => fetchDiscoverServers(appliedSearch),
+  });
 
-    setServers((data ?? []) as ServerRecord[]);
-  }, []);
+  const {
+    data: applicantData,
+    isPending: applicantPending,
+    error: applicantError,
+  } = useQuery({
+    queryKey: applicantQueryKey,
+    enabled: Boolean(userId),
+    queryFn: () => {
+      if (!userId) {
+        throw new Error("Unable to identify your account.");
+      }
 
-  const loadApplicantData = useCallback(async () => {
-    if (!user) return;
+      return fetchApplicantData(userId);
+    },
+  });
 
-    const [applicationResult, membershipResult] = await Promise.all([
-      supabase
-        .from("server_join_requests")
-        .select("server_id, status, created_at")
-        .eq("user_id", user.id),
+  const applications = applicantData?.applications ?? [];
+  const memberships = applicantData?.memberships ?? [];
 
-      supabase
-        .from("server_memberships")
-        .select("server_id, access_status, membership_kind")
-        .eq("user_id", user.id),
-    ]);
+  const loading = serversPending || (Boolean(userId) && applicantPending);
 
-    if (applicationResult.error) throw applicationResult.error;
-    if (membershipResult.error) throw membershipResult.error;
+  // Keep the displayed error consistent with either query.
+  useEffect(() => {
+    const error = serversError ?? applicantError;
 
-    setApplications((applicationResult.data ?? []) as ApplicationRecord[]);
-    setMemberships((membershipResult.data ?? []) as MembershipRecord[]);
-  }, [user]);
+    if (error) {
+      console.error("Failed to load discover servers page:", error);
+      setPageError(getErrorMessage(error));
+    } else {
+      setPageError("");
+    }
+  }, [serversError, applicantError]);
+
+  const loadServers = useCallback(
+    async (searchTerm = "") => {
+      const normalizedSearch = searchTerm.trim();
+
+      await queryClient.fetchQuery({
+        queryKey: ["discover-servers", normalizedSearch],
+        queryFn: () => fetchDiscoverServers(normalizedSearch),
+        staleTime: 0,
+      });
+
+      setAppliedSearch(normalizedSearch);
+    },
+    [queryClient],
+  );
 
   const loadData = useCallback(
     async (searchTerm = "") => {
+      const normalizedSearch = searchTerm.trim();
+
       setPageError("");
 
       try {
-        await Promise.all([loadServers(searchTerm), loadApplicantData()]);
+        await Promise.all([
+          loadServers(normalizedSearch),
+          userId
+            ? queryClient.fetchQuery({
+                queryKey: ["discover-applicant-data", userId],
+                queryFn: () => fetchApplicantData(userId),
+                staleTime: 0,
+              })
+            : Promise.resolve(),
+        ]);
+
+        setAppliedSearch(normalizedSearch);
       } catch (error) {
         console.error("Failed to load discover servers page:", error);
         setPageError(getErrorMessage(error));
       }
     },
-    [loadApplicantData, loadServers],
+    [loadServers, queryClient, userId],
   );
 
+  // Keep public server results and the applicant's own records synchronized.
   useEffect(() => {
-    let cancelled = false;
+    if (!userId) return;
 
-    async function initialLoad() {
-      setLoading(true);
+    let active = true;
 
-      try {
-        await Promise.all([loadServers(), loadApplicantData()]);
-      } catch (error) {
-        if (!cancelled) {
-          console.error("Failed to load discover servers page:", error);
-          setPageError(getErrorMessage(error));
+    const refreshSilently = () => {
+      if (!active) return;
+
+      void queryClient.invalidateQueries({
+        queryKey: ["discover-servers"],
+      });
+
+      void queryClient.invalidateQueries({
+        queryKey: ["discover-applicant-data", userId],
+      });
+    };
+
+    const channel = supabase
+      .channel(`discover-servers-${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "servers",
+        },
+        refreshSilently,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_join_requests",
+          filter: `user_id=eq.${userId}`,
+        },
+        refreshSilently,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_memberships",
+          filter: `user_id=eq.${userId}`,
+        },
+        refreshSilently,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Discovery realtime subscription failed:", status);
         }
-      } finally {
-        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [userId, queryClient]);
+
+  // Refresh cached discovery data when the user returns to the browser tab.
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.visibilityState !== "visible") return;
+
+      void queryClient.invalidateQueries({
+        queryKey: ["discover-servers"],
+      });
+
+      if (userId) {
+        void queryClient.invalidateQueries({
+          queryKey: ["discover-applicant-data", userId],
+        });
       }
     }
 
-    void initialLoad();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [loadApplicantData, loadServers]);
+  }, [userId, queryClient]);
 
   const latestApplications = useMemo(() => {
     const result = new Map<string, ApplicationRecord>();
@@ -155,6 +294,7 @@ export function useDiscoverServers() {
 
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setRefreshing(true);
     setPageError("");
 
@@ -230,7 +370,10 @@ export function useDiscoverServers() {
       if (error) throw error;
 
       setSelectedServer(null);
-      await loadData(search);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["discover-applicant-data", userId],
+      });
     } catch (error) {
       console.error("Application submission failed:", error);
       setActionError(getErrorMessage(error));

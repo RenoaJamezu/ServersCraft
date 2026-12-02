@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
 
 export type ServerPaymentMethod = {
@@ -50,24 +51,27 @@ function normalizeInput(input: ServerPaymentMethodInput) {
 }
 
 export function useServerPaymentMethods(serverId: string | undefined) {
-  const [methods, setMethods] = useState<ServerPaymentMethod[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const queryKey = ["server-payment-methods", serverId] as const;
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const loadMethods = useCallback(async () => {
-    if (!serverId) {
-      setMethods([]);
-      setError("Invalid server address.");
-      setLoading(false);
-      return;
-    }
+  const {
+    data: methods = [],
+    isPending,
+    error: queryError,
+    refetch,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(serverId),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<ServerPaymentMethod[]> => {
+      if (!serverId) {
+        throw new Error("Invalid server address.");
+      }
 
-    setLoading(true);
-    setError("");
-
-    try {
       const { data, error: queryError } = await supabase
         .from("server_payment_methods")
         .select(PAYMENT_METHOD_COLUMNS)
@@ -77,58 +81,76 @@ export function useServerPaymentMethods(serverId: string | undefined) {
 
       if (queryError) throw queryError;
 
-      setMethods((data ?? []) as ServerPaymentMethod[]);
-    } catch (err) {
-      setError(getErrorMessage(err));
-      setMethods([]);
-    } finally {
-      setLoading(false);
-    }
+      return (data ?? []) as ServerPaymentMethod[];
+    },
+  });
+
+  // Clear mutation messages when switching workspaces.
+  useEffect(() => {
+    setError("");
+    setSuccess("");
+    setSaving(false);
   }, [serverId]);
 
+  const loadMethods = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
+  // Keep payment method changes synchronized across owner and member pages.
   useEffect(() => {
-    let cancelled = false;
+    if (!serverId) return;
 
-    async function load() {
-      if (!serverId) {
-        setMethods([]);
-        setError("Invalid server address.");
-        setLoading(false);
-        return;
+    let active = true;
+
+    const refreshSilently = () => {
+      if (active) {
+        void queryClient.invalidateQueries({ queryKey });
       }
+    };
 
-      setLoading(true);
-      setError("");
-
-      try {
-        const { data, error: queryError } = await supabase
-          .from("server_payment_methods")
-          .select(PAYMENT_METHOD_COLUMNS)
-          .eq("server_id", serverId)
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: true });
-
-        if (queryError) throw queryError;
-
-        if (!cancelled) {
-          setMethods((data ?? []) as ServerPaymentMethod[]);
+    const channel = supabase
+      .channel(`server-payment-methods-${serverId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_payment_methods",
+          filter: `server_id=eq.${serverId}`,
+        },
+        refreshSilently,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error(
+            "Payment methods realtime subscription failed:",
+            status,
+          );
         }
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err));
-          setMethods([]);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void load();
+      });
 
     return () => {
-      cancelled = true;
+      active = false;
+      void supabase.removeChannel(channel);
     };
-  }, [serverId]);
+  }, [queryClient, serverId]);
+
+  // Refresh quietly when the user returns to this browser tab.
+  useEffect(() => {
+    if (!serverId) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [queryClient, serverId]);
 
   const addMethod = useCallback(
     async (input: ServerPaymentMethodInput): Promise<boolean> => {
@@ -151,7 +173,11 @@ export function useServerPaymentMethods(serverId: string | undefined) {
 
         if (insertError) throw insertError;
 
-        setMethods((current) => [...current, data as ServerPaymentMethod]);
+        queryClient.setQueryData<ServerPaymentMethod[]>(
+          queryKey,
+          (current = []) => [...current, data as ServerPaymentMethod],
+        );
+
         setSuccess("Payment method added successfully.");
         return true;
       } catch (err) {
@@ -161,7 +187,7 @@ export function useServerPaymentMethods(serverId: string | undefined) {
         setSaving(false);
       }
     },
-    [serverId, saving, methods.length],
+    [serverId, saving, methods.length, queryClient],
   );
 
   const updateMethod = useCallback(
@@ -186,10 +212,12 @@ export function useServerPaymentMethods(serverId: string | undefined) {
 
         if (updateError) throw updateError;
 
-        setMethods((current) =>
-          current.map((method) =>
-            method.id === methodId ? (data as ServerPaymentMethod) : method,
-          ),
+        queryClient.setQueryData<ServerPaymentMethod[]>(
+          queryKey,
+          (current = []) =>
+            current.map((method) =>
+              method.id === methodId ? (data as ServerPaymentMethod) : method,
+            ),
         );
 
         setSuccess("Payment method updated successfully.");
@@ -201,7 +229,7 @@ export function useServerPaymentMethods(serverId: string | undefined) {
         setSaving(false);
       }
     },
-    [serverId, saving],
+    [serverId, saving, queryClient],
   );
 
   const setMethodEnabled = useCallback(
@@ -223,10 +251,12 @@ export function useServerPaymentMethods(serverId: string | undefined) {
 
         if (updateError) throw updateError;
 
-        setMethods((current) =>
-          current.map((method) =>
-            method.id === methodId ? (data as ServerPaymentMethod) : method,
-          ),
+        queryClient.setQueryData<ServerPaymentMethod[]>(
+          queryKey,
+          (current = []) =>
+            current.map((method) =>
+              method.id === methodId ? (data as ServerPaymentMethod) : method,
+            ),
         );
 
         setSuccess(
@@ -240,7 +270,7 @@ export function useServerPaymentMethods(serverId: string | undefined) {
         setSaving(false);
       }
     },
-    [serverId, saving],
+    [serverId, saving, queryClient],
   );
 
   const deleteMethod = useCallback(
@@ -260,8 +290,9 @@ export function useServerPaymentMethods(serverId: string | undefined) {
 
         if (deleteError) throw deleteError;
 
-        setMethods((current) =>
-          current.filter((method) => method.id !== methodId),
+        queryClient.setQueryData<ServerPaymentMethod[]>(
+          queryKey,
+          (current = []) => current.filter((method) => method.id !== methodId),
         );
 
         setSuccess("Payment method deleted.");
@@ -273,14 +304,14 @@ export function useServerPaymentMethods(serverId: string | undefined) {
         setSaving(false);
       }
     },
-    [serverId, saving],
+    [serverId, saving, queryClient],
   );
 
   return {
     methods,
-    loading,
+    loading: Boolean(serverId && isPending),
     saving,
-    error,
+    error: error || (queryError ? getErrorMessage(queryError) : ""),
     success,
     loadMethods,
     addMethod,

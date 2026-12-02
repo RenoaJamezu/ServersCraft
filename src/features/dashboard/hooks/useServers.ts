@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 
 export type ServerRecord = {
@@ -74,15 +76,22 @@ function validateServer(input: CreateServerInput): string | null {
 }
 
 export function useServers() {
-  const [servers, setServers] = useState<ServerRecord[]>([]);
-  const [loadingServers, setLoadingServers] = useState(true);
-  const [serversError, setServersError] = useState("");
+  const { user } = useAuth();
+  const userId = user?.id;
+  const queryClient = useQueryClient();
 
-  const loadServers = useCallback(async () => {
-    setLoadingServers(true);
-    setServersError("");
+  const queryKey = ["servers", userId] as const;
 
-    try {
+  const {
+    data: servers = [],
+    isPending,
+    error: queryError,
+    refetch,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(userId),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<ServerRecord[]> => {
       const { data, error } = await supabase
         .from("servers")
         .select(
@@ -93,24 +102,75 @@ export function useServers() {
 
       if (error) throw error;
 
-      setServers((data ?? []) as ServerRecord[]);
-    } catch (error) {
-      console.error("Unable to load servers:", error);
-      setServersError(getErrorMessage(error));
-    } finally {
-      setLoadingServers(false);
-    }
-  }, []);
+      return (data ?? []) as ServerRecord[];
+    },
+  });
 
+  const loadServers = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
+  // Keep the server list synchronized with database changes.
   useEffect(() => {
-    void loadServers();
-  }, [loadServers]);
+    if (!userId) return;
+
+    let active = true;
+
+    const refreshSilently = () => {
+      if (active) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    };
+
+    const channel = supabase
+      .channel(`servers-list-realtime-${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "servers",
+        },
+        refreshSilently,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Servers realtime subscription failed:", status);
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [userId, queryClient]);
+
+  // Refresh when returning to the browser tab.
+  useEffect(() => {
+    if (!userId) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [userId, queryClient]);
 
   const createServer = useCallback(
     async (input: CreateServerInput): Promise<string | null> => {
       const validationError = validateServer(input);
 
       if (validationError) return validationError;
+
+      if (!userId) {
+        return "You must be signed in to create a server.";
+      }
 
       const normalizedName = input.name.trim();
       const normalizedSlug = createSlug(input.slug);
@@ -129,7 +189,7 @@ export function useServers() {
 
         if (error) throw error;
 
-        await loadServers();
+        await refetch();
         return null;
       } catch (error) {
         console.error("Unable to create server:", error);
@@ -146,13 +206,13 @@ export function useServers() {
         return message;
       }
     },
-    [loadServers],
+    [userId, refetch],
   );
 
   return {
     servers,
-    loadingServers,
-    serversError,
+    loadingServers: Boolean(userId && isPending),
+    serversError: queryError ? getErrorMessage(queryError) : "",
     loadServers,
     createServer,
   };

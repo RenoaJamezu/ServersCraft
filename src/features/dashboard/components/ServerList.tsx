@@ -1,6 +1,7 @@
-import { CircleAlert, LoaderCircle, Plus, Server } from "lucide-react";
+import { CircleAlert, Plus, Server } from "lucide-react";
 import type { ServerRecord } from "../hooks/useServers";
 import ServerCard from "./ServerCard";
+import Skeleton from "../../../components/ui/Skeleton";
 
 type ServerListProps = {
   servers: ServerRecord[];
@@ -9,6 +10,32 @@ type ServerListProps = {
   onRetry: () => void;
   onCreateServer: () => void;
 };
+
+function ServerCardSkeleton() {
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
+      <div className="flex items-start justify-between gap-3">
+        <Skeleton className="h-11 w-11 rounded-xl" />
+        <Skeleton className="h-6 w-20 rounded-full" />
+      </div>
+
+      <Skeleton className="mt-5 h-5 w-3/4" />
+      <Skeleton className="mt-2 h-3 w-1/2" />
+
+      <div className="mt-3 space-y-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-4/5" />
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-zinc-800 pt-4">
+        <Skeleton className="h-3 w-12" />
+        <Skeleton className="h-3 w-2" />
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-3 w-28" />
+      </div>
+    </div>
+  );
+}
 
 export default function ServerList({
   servers,
@@ -19,11 +46,13 @@ export default function ServerList({
 }: ServerListProps) {
   if (loading) {
     return (
-      <div className="mt-6 flex items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900/30 py-16">
-        <LoaderCircle size={22} className="animate-spin text-emerald-400" />
-        <span className="ml-3 text-sm text-zinc-400">
-          Loading your servers...
-        </span>
+      <div
+        className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        aria-label="Loading servers"
+      >
+        {Array.from({ length: 3 }).map((_, index) => (
+          <ServerCardSkeleton key={index} />
+        ))}
       </div>
     );
   }

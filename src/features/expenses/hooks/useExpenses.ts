@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import {
@@ -23,33 +24,38 @@ type ExpenseInput = {
   notes: string | null;
 };
 
+type ExpensesData = {
+  server: ServerInfo;
+  expenses: ExpenseRecord[];
+};
+
 const EXPENSE_SELECT =
   "id, server_id, amount, date_incurred, description, notes, created_at, updated_at";
 
 export function useExpenses() {
   const { serverId } = useParams<{ serverId: string }>();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  const [server, setServer] = useState<ServerInfo | null>(null);
-  const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
-  const loadExpenses = useCallback(async () => {
-    if (!serverId) {
-      setError("Server information is missing.");
-      setServer(null);
-      setExpenses([]);
-      setLoading(false);
-      return;
-    }
+  const queryKey = ["expenses", user?.id, serverId] as const;
 
-    setLoading(true);
-    setError(null);
+  const {
+    data,
+    error: queryError,
+    isPending,
+    refetch,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(serverId && user?.id),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<ExpensesData> => {
+      if (!serverId || !user?.id) {
+        throw new Error("Server information is missing.");
+      }
 
-    try {
       const { data: serverData, error: serverError } = await supabase
         .from("servers")
         .select("id, name, currency_code, timezone, owner_user_id")
@@ -62,9 +68,7 @@ export function useExpenses() {
         throw new Error("Server not found or access denied.");
       }
 
-      if (serverData.owner_user_id !== user?.id) {
-        setServer(null);
-        setExpenses([]);
+      if (serverData.owner_user_id !== user.id) {
         throw new Error("Only the server owner can access expenses.");
       }
 
@@ -77,25 +81,85 @@ export function useExpenses() {
 
       if (expenseError) throw expenseError;
 
-      setServer(serverData);
-      setExpenses(
-        (expenseData ?? []).map((entry) => ({
+      return {
+        server: serverData,
+        expenses: (expenseData ?? []).map((entry) => ({
           ...entry,
           amount: Number(entry.amount),
         })) as ExpenseRecord[],
-      );
-    } catch (loadError) {
-      setServer(null);
-      setExpenses([]);
-      setError(getExpenseErrorMessage(loadError));
-    } finally {
-      setLoading(false);
-    }
-  }, [serverId, user?.id]);
+      };
+    },
+  });
 
+  const server = data?.server ?? null;
+  const expenses = data?.expenses ?? [];
+
+  const loadExpenses = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
+  // Subscribe to expense and server changes for this workspace.
   useEffect(() => {
-    void loadExpenses();
-  }, [loadExpenses]);
+    if (!serverId || !user?.id) return;
+
+    let active = true;
+
+    const invalidateExpenses = () => {
+      if (active) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    };
+
+    const channel = supabase
+      .channel(`expenses-page-${serverId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_expense_entries",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidateExpenses,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "servers",
+          filter: `id=eq.${serverId}`,
+        },
+        invalidateExpenses,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Expenses realtime subscription failed:", status);
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient, serverId, user?.id]);
+
+  // Refresh quietly when the user returns to this browser tab.
+  useEffect(() => {
+    if (!serverId || !user?.id) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [queryClient, serverId, user?.id]);
 
   const stats = useMemo<ExpenseStats>(() => {
     const now = new Date();
@@ -181,12 +245,13 @@ export function useExpenses() {
           if (insertError) throw insertError;
         }
 
+        await queryClient.invalidateQueries({ queryKey });
         await loadExpenses();
       } finally {
         setSaving(false);
       }
     },
-    [serverId, user?.id, loadExpenses],
+    [serverId, user?.id, queryClient, queryKey, loadExpenses],
   );
 
   const deleteExpense = useCallback(
@@ -206,12 +271,13 @@ export function useExpenses() {
 
         if (deleteError) throw deleteError;
 
+        await queryClient.invalidateQueries({ queryKey });
         await loadExpenses();
       } finally {
         setSaving(false);
       }
     },
-    [serverId, loadExpenses],
+    [serverId, queryClient, queryKey, loadExpenses],
   );
 
   return {
@@ -219,9 +285,9 @@ export function useExpenses() {
     expenses,
     filteredExpenses,
     stats,
-    loading,
+    loading: Boolean(serverId && user?.id && isPending),
     saving,
-    error,
+    error: queryError ? getExpenseErrorMessage(queryError) : null,
     search,
     setSearch,
     refresh: loadExpenses,

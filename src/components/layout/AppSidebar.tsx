@@ -22,6 +22,8 @@ type AppSidebarProps = {
   open: boolean;
   onClose: () => void;
   isServerOwner: boolean;
+  showJoinRequestsNotification?: boolean;
+  showPaymentsNotification?: boolean;
 };
 
 const activeLinkClass = "bg-emerald-400/10 font-medium text-emerald-400";
@@ -33,6 +35,8 @@ export default function AppSidebar({
   open,
   onClose,
   isServerOwner,
+  showJoinRequestsNotification = false,
+  showPaymentsNotification = false,
 }: AppSidebarProps) {
   const { serverId } = useParams<{ serverId: string }>();
   const { user, username: profileUsername, signOut } = useAuth();
@@ -53,6 +57,9 @@ export default function AppSidebar({
     `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
       isActive ? activeLinkClass : inactiveLinkClass
     }`;
+
+  const notificationLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `${linkClass({ isActive })} justify-between`;
 
   return (
     <>
@@ -145,19 +152,39 @@ export default function AppSidebar({
                     <NavLink
                       to={`/servers/${serverId}/join-requests`}
                       onClick={onClose}
-                      className={linkClass}
+                      className={notificationLinkClass}
                     >
-                      <ClipboardList size={18} />
-                      Join Requests
+                      <span className="flex items-center gap-3">
+                        <ClipboardList size={18} />
+                        Join Requests
+                      </span>
+
+                      {showJoinRequestsNotification && (
+                        <span
+                          role="img"
+                          aria-label="New join requests"
+                          className="h-2 w-2 shrink-0 rounded-full bg-red-500"
+                        />
+                      )}
                     </NavLink>
 
                     <NavLink
                       to={`/servers/${serverId}/payments`}
                       onClick={onClose}
-                      className={linkClass}
+                      className={notificationLinkClass}
                     >
-                      <Wallet size={18} />
-                      Payments
+                      <span className="flex items-center gap-3">
+                        <Wallet size={18} />
+                        Payments
+                      </span>
+
+                      {showPaymentsNotification && (
+                        <span
+                          role="img"
+                          aria-label="New payment submissions"
+                          className="h-2 w-2 shrink-0 rounded-full bg-red-500"
+                        />
+                      )}
                     </NavLink>
 
                     <NavLink

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import {
@@ -20,17 +21,17 @@ export type ServerPaymentMethod = {
   sort_order: number;
 };
 
+type MembershipData = {
+  player: PlayerMembership | null;
+  server: ServerMembershipInfo | null;
+  payments: MembershipPayment[];
+  paymentMethods: ServerPaymentMethod[];
+};
+
 export function useMembership(serverId: string | undefined) {
   const { user } = useAuth();
-
-  const [player, setPlayer] = useState<PlayerMembership | null>(null);
-  const [server, setServer] = useState<ServerMembershipInfo | null>(null);
-  const [payments, setPayments] = useState<MembershipPayment[]>([]);
-  const [paymentMethods, setPaymentMethods] = useState<ServerPaymentMethod[]>(
-    [],
-  );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const userId = user?.id;
+  const queryClient = useQueryClient();
 
   const [months, setMonths] = useState("1");
   const [paymentMethod, setPaymentMethod] = useState("");
@@ -43,35 +44,40 @@ export function useMembership(serverId: string | undefined) {
   const [receiptUrls, setReceiptUrls] = useState<Record<string, string>>({});
   const [openingReceipt, setOpeningReceipt] = useState<string | null>(null);
 
-  const loadMembership = useCallback(async () => {
-    if (!serverId || !user?.id) {
-      setError("Unable to identify your account or server.");
-      setLoading(false);
-      return;
-    }
+  const queryKey = ["membership", userId, serverId] as const;
 
-    setLoading(true);
-    setError("");
+  const {
+    data,
+    isPending,
+    error: queryError,
+    refetch,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(serverId && userId),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<MembershipData> => {
+      if (!serverId || !userId) {
+        throw new Error("Unable to identify your account or server.");
+      }
 
-    try {
       const { data: playerData, error: playerError } = await supabase
         .from("players")
         .select(
           "id, minecraft_username, status, payment_status, game_access_status, membership_started_at, paid_through",
         )
         .eq("server_id", serverId)
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .maybeSingle();
 
       if (playerError) throw playerError;
 
       if (!playerData) {
-        setPlayer(null);
-        setServer(null);
-        setPayments([]);
-        setPaymentMethods([]);
-        setPaymentMethod("");
-        return;
+        return {
+          player: null,
+          server: null,
+          payments: [],
+          paymentMethods: [],
+        };
       }
 
       const { data: serverData, error: serverError } = await supabase
@@ -106,34 +112,125 @@ export function useMembership(serverId: string | undefined) {
 
       if (methodError) throw methodError;
 
-      const enabledMethods = (methodData ?? []) as ServerPaymentMethod[];
+      return {
+        player: playerData as PlayerMembership,
+        server: serverData as ServerMembershipInfo,
+        payments: (paymentData ?? []) as MembershipPayment[],
+        paymentMethods: (methodData ?? []) as ServerPaymentMethod[],
+      };
+    },
+  });
 
-      setPlayer(playerData as PlayerMembership);
-      setServer(serverData as ServerMembershipInfo);
-      setPayments((paymentData || []) as MembershipPayment[]);
-      setPaymentMethods(enabledMethods);
+  const player = data?.player ?? null;
+  const server = data?.server ?? null;
+  const payments = data?.payments ?? [];
+  const paymentMethods = data?.paymentMethods ?? [];
 
-      // Keep the current selection if it is still enabled.
-      setPaymentMethod((current) =>
-        enabledMethods.some((method) => method.name === current)
-          ? current
-          : (enabledMethods[0]?.name ?? ""),
-      );
-    } catch (err) {
-      console.error("Unable to load membership:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load membership information.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [serverId, user?.id]);
-
+  // Preserve the selected method unless it is no longer enabled.
   useEffect(() => {
-    void loadMembership();
-  }, [loadMembership]);
+    if (!data) return;
+
+    setPaymentMethod((current) =>
+      paymentMethods.some((method) => method.name === current)
+        ? current
+        : (paymentMethods[0]?.name ?? ""),
+    );
+  }, [data, paymentMethods]);
+
+  const loadMembership = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
+  // Subscribe to changes affecting this player's membership page.
+  useEffect(() => {
+    if (!serverId || !userId) return;
+
+    let active = true;
+
+    const invalidateMembership = () => {
+      if (active) {
+        void queryClient.invalidateQueries({
+          queryKey: ["membership", userId, serverId],
+        });
+      }
+    };
+
+    const channel = supabase
+      .channel(`membership-${serverId}-${userId}-${player?.id ?? "pending"}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "players",
+          filter: `user_id=eq.${userId}`,
+        },
+        invalidateMembership,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_payment_methods",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidateMembership,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "servers",
+          filter: `id=eq.${serverId}`,
+        },
+        invalidateMembership,
+      );
+
+    if (player?.id) {
+      channel.on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_payments",
+          filter: `player_id=eq.${player.id}`,
+        },
+        invalidateMembership,
+      );
+    }
+
+    channel.subscribe((status) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.error("Membership realtime subscription failed:", status);
+      }
+    });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [serverId, userId, player?.id, queryClient]);
+
+  // Refresh quietly when the user returns to this browser tab.
+  useEffect(() => {
+    if (!serverId || !userId) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({
+          queryKey: ["membership", userId, serverId],
+        });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [serverId, userId, queryClient]);
 
   const handleReceiptChange = (file: File | null) => {
     setReceiptError("");
@@ -163,7 +260,7 @@ export function useMembership(serverId: string | undefined) {
   const handleSubmitPayment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!player || !server || !serverId || !user?.id) return;
+    if (!player || !server || !serverId || !userId) return;
 
     setSubmitError("");
     setSubmitSuccess("");
@@ -262,6 +359,7 @@ export function useMembership(serverId: string | undefined) {
 
       if (fileInput) fileInput.value = "";
 
+      await queryClient.invalidateQueries({ queryKey });
       await loadMembership();
     } catch (err) {
       console.error("Unable to submit payment:", err);
@@ -306,8 +404,12 @@ export function useMembership(serverId: string | undefined) {
     server,
     payments,
     paymentMethods,
-    loading,
-    error,
+    loading: Boolean(serverId && userId && isPending),
+    error: queryError
+      ? queryError instanceof Error
+        ? queryError.message
+        : "Unable to load membership information."
+      : "",
     months,
     setMonths,
     paymentMethod,

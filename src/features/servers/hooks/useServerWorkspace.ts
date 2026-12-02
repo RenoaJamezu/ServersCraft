@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
 
 export type ServerWorkspaceRecord = {
@@ -14,6 +15,9 @@ export type ServerWorkspaceRecord = {
   created_at: string;
 };
 
+const SERVER_WORKSPACE_COLUMNS =
+  "id, owner_user_id, name, slug, description, payment_enabled, currency_code, timezone, status, created_at";
+
 function getErrorMessage(error: unknown): string {
   if (
     typeof error === "object" &&
@@ -28,64 +32,99 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function useServerWorkspace(serverId: string | undefined) {
-  const [server, setServer] = useState<ServerWorkspaceRecord | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+  const queryKey = ["server-workspace", serverId] as const;
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadServer() {
+  const {
+    data: server = null,
+    isPending,
+    error: queryError,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(serverId),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<ServerWorkspaceRecord> => {
       if (!serverId) {
-        setError("Invalid server address.");
-        setServer(null);
-        setLoading(false);
-        return;
+        throw new Error("Invalid server address.");
       }
 
-      setLoading(true);
-      setError("");
+      const { data, error: queryError } = await supabase
+        .from("servers")
+        .select(SERVER_WORKSPACE_COLUMNS)
+        .eq("id", serverId)
+        .maybeSingle();
 
-      try {
-        const { data, error: queryError } = await supabase
-          .from("servers")
-          .select(
-            "id, owner_user_id, name, slug, description, payment_enabled, currency_code, timezone, status, created_at",
-          )
-          .eq("id", serverId)
-          .maybeSingle();
+      if (queryError) throw queryError;
 
-        if (queryError) throw queryError;
+      if (!data) {
+        throw new Error(
+          "This server doesn't exist or you don't have permission to access it.",
+        );
+      }
 
-        if (!data) {
-          throw new Error(
-            "This server doesn't exist or you don't have permission to access it.",
+      return data as ServerWorkspaceRecord;
+    },
+  });
+
+  // Keep workspace details synchronized with server changes.
+  useEffect(() => {
+    if (!serverId) return;
+
+    let active = true;
+
+    const refreshSilently = () => {
+      if (active) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    };
+
+    const channel = supabase
+      .channel(`server-workspace-${serverId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "servers",
+          filter: `id=eq.${serverId}`,
+        },
+        refreshSilently,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error(
+            "Server workspace realtime subscription failed:",
+            status,
           );
         }
+      });
 
-        if (!cancelled) {
-          setServer(data as ServerWorkspaceRecord);
-        }
-      } catch (err) {
-        console.error("Unable to load server:", err);
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient, serverId]);
 
-        if (!cancelled) {
-          setError(getErrorMessage(err));
-          setServer(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+  // Refresh quietly when the user returns to this browser tab.
+  useEffect(() => {
+    if (!serverId) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
       }
     }
 
-    void loadServer();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [serverId]);
+  }, [queryClient, serverId]);
 
-  return { server, loading, error };
+  return {
+    server,
+    loading: Boolean(serverId && isPending),
+    error: queryError ? getErrorMessage(queryError) : "",
+  };
 }

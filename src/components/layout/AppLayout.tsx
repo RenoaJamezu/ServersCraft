@@ -11,6 +11,41 @@ type ServerSummary = {
   owner_user_id: string;
 };
 
+type NotificationRecord = {
+  status?: string;
+};
+
+function getNotificationStorageKey(
+  serverId: string,
+  type: "join-requests" | "payments",
+) {
+  return `serverscraft:${serverId}:${type}:last-viewed`;
+}
+
+function getLastViewedAt(key: string): string {
+  try {
+    const stored = localStorage.getItem(key);
+
+    if (stored) return stored;
+
+    // First-time setup: don't treat existing records as new.
+    const now = new Date().toISOString();
+    localStorage.setItem(key, now);
+
+    return now;
+  } catch {
+    return new Date().toISOString();
+  }
+}
+
+function markNotificationViewed(key: string) {
+  try {
+    localStorage.setItem(key, new Date().toISOString());
+  } catch (error) {
+    console.error("Unable to save notification state:", error);
+  }
+}
+
 export default function AppLayout() {
   const { serverId } = useParams<{ serverId: string }>();
   const location = useLocation();
@@ -20,6 +55,11 @@ export default function AppLayout() {
   const [server, setServer] = useState<ServerSummary | null>(null);
   const [serverLoading, setServerLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+
+  const [showJoinRequestsNotification, setShowJoinRequestsNotification] =
+    useState(false);
+  const [showPaymentsNotification, setShowPaymentsNotification] =
+    useState(false);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -97,6 +137,141 @@ export default function AppLayout() {
   const isReportsPage = location.pathname.endsWith("/reports");
   const isJoinRequestsPage = location.pathname.endsWith("/join-requests");
 
+  useEffect(() => {
+    setShowJoinRequestsNotification(false);
+    setShowPaymentsNotification(false);
+
+    if (!serverId || !isServerOwner || !user?.id) return;
+
+    let cancelled = false;
+
+    const joinRequestsKey = getNotificationStorageKey(
+      serverId,
+      "join-requests",
+    );
+    const paymentsKey = getNotificationStorageKey(serverId, "payments");
+
+    const viewingJoinRequests = isJoinRequestsPage;
+    const viewingPayments = isPaymentsPage;
+
+    const joinRequestsLastViewed = viewingJoinRequests
+      ? new Date().toISOString()
+      : getLastViewedAt(joinRequestsKey);
+
+    const paymentsLastViewed = viewingPayments
+      ? new Date().toISOString()
+      : getLastViewedAt(paymentsKey);
+
+    if (viewingJoinRequests) {
+      markNotificationViewed(joinRequestsKey);
+    }
+
+    if (viewingPayments) {
+      markNotificationViewed(paymentsKey);
+    }
+
+    function handleJoinRequestInsert(record: NotificationRecord) {
+      if (record.status !== "pending" || cancelled) return;
+
+      if (viewingJoinRequests) {
+        markNotificationViewed(joinRequestsKey);
+        setShowJoinRequestsNotification(false);
+        return;
+      }
+
+      setShowJoinRequestsNotification(true);
+    }
+
+    function handlePaymentInsert(record: NotificationRecord) {
+      if (record.status !== "pending" || cancelled) return;
+
+      if (viewingPayments) {
+        markNotificationViewed(paymentsKey);
+        setShowPaymentsNotification(false);
+        return;
+      }
+
+      setShowPaymentsNotification(true);
+    }
+
+    const channel = supabase
+      .channel(`server-notifications-${serverId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "server_join_requests",
+          filter: `server_id=eq.${serverId}`,
+        },
+        (payload) => {
+          handleJoinRequestInsert(payload.new as NotificationRecord);
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "server_payments",
+          filter: `server_id=eq.${serverId}`,
+        },
+        (payload) => {
+          handlePaymentInsert(payload.new as NotificationRecord);
+        },
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Server notification subscription failed:", status);
+        }
+      });
+
+    async function loadExistingNotifications() {
+      if (!viewingJoinRequests) {
+        const { data, error } = await supabase
+          .from("server_join_requests")
+          .select("id")
+          .eq("server_id", serverId)
+          .eq("status", "pending")
+          .gt("created_at", joinRequestsLastViewed)
+          .limit(1);
+
+        if (cancelled) return;
+
+        if (error) {
+          console.error("Unable to load join request notifications:", error);
+        } else {
+          setShowJoinRequestsNotification(Boolean(data?.length));
+        }
+      }
+
+      if (!viewingPayments) {
+        const { data, error } = await supabase
+          .from("server_payments")
+          .select("id")
+          .eq("server_id", serverId)
+          .eq("status", "pending")
+          .gt("created_at", paymentsLastViewed)
+          .limit(1);
+
+        if (cancelled) return;
+
+        if (error) {
+          console.error("Unable to load payment notifications:", error);
+        } else {
+          setShowPaymentsNotification(Boolean(data?.length));
+        }
+      }
+    }
+
+    void loadExistingNotifications();
+
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(channel);
+    };
+  }, [serverId, isServerOwner, user?.id, isJoinRequestsPage, isPaymentsPage]);
+
   const isOwnerOnlyPage =
     Boolean(serverId) &&
     (isPlayersPage ||
@@ -141,6 +316,8 @@ export default function AppLayout() {
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         isServerOwner={isServerOwner}
+        showJoinRequestsNotification={showJoinRequestsNotification}
+        showPaymentsNotification={showPaymentsNotification}
       />
 
       <div className="min-w-0 flex-1">

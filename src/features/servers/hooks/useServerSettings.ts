@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
 
 export type ServerSettingsRecord = {
@@ -10,6 +11,9 @@ export type ServerSettingsRecord = {
   currency_code: string;
   payment_enabled: boolean;
 };
+
+const SERVER_SETTINGS_COLUMNS =
+  "id, owner_user_id, name, description, monthly_fee, currency_code, payment_enabled";
 
 function getErrorMessage(error: unknown): string {
   if (
@@ -25,12 +29,21 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function useServerSettings(serverId: string | undefined) {
-  const [server, setServer] = useState<ServerSettingsRecord | null>(null);
+  const queryClient = useQueryClient();
+  const queryKey = ["server-settings", serverId] as const;
+
+  const currentServerIdRef = useRef(serverId);
+  currentServerIdRef.current = serverId;
+
+  const serverRef = useRef<ServerSettingsRecord | null>(null);
+  const serverNameRef = useRef("");
+  const serverDescriptionRef = useRef("");
+  const monthlyFeeRef = useRef("0");
+
   const [serverName, setServerName] = useState("");
   const [serverDescription, setServerDescription] = useState("");
   const [monthlyFee, setMonthlyFee] = useState("0");
 
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingGeneralSettings, setSavingGeneralSettings] = useState(false);
   const [savingPaymentEnabled, setSavingPaymentEnabled] = useState(false);
@@ -40,77 +53,166 @@ export function useServerSettings(serverId: string | undefined) {
   const [generalSettingsError, setGeneralSettingsError] = useState("");
   const [generalSettingsSuccess, setGeneralSettingsSuccess] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadServer() {
+  const {
+    data: server = null,
+    isPending,
+    error: queryError,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(serverId),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<ServerSettingsRecord> => {
       if (!serverId) {
-        setError("Invalid server address.");
-        setLoading(false);
-        return;
+        throw new Error("Invalid server address.");
       }
 
-      setLoading(true);
-      setError("");
+      const { data, error: queryError } = await supabase
+        .from("servers")
+        .select(SERVER_SETTINGS_COLUMNS)
+        .eq("id", serverId)
+        .maybeSingle();
 
-      try {
-        const { data, error: queryError } = await supabase
-          .from("servers")
-          .select(
-            "id, owner_user_id, name, description, monthly_fee, currency_code, payment_enabled",
-          )
-          .eq("id", serverId)
-          .maybeSingle();
+      if (queryError) throw queryError;
 
-        if (queryError) throw queryError;
+      if (!data) {
+        throw new Error(
+          "This server doesn't exist or you don't have permission to access it.",
+        );
+      }
 
-        if (!data) {
-          throw new Error(
-            "This server doesn't exist or you don't have permission to access it.",
+      return data as ServerSettingsRecord;
+    },
+  });
+
+  // Reset form state when switching workspaces.
+  useEffect(() => {
+    serverRef.current = null;
+    serverNameRef.current = "";
+    serverDescriptionRef.current = "";
+    monthlyFeeRef.current = "0";
+
+    setServerName("");
+    setServerDescription("");
+    setMonthlyFee("0");
+
+    setError("");
+    setSuccess("");
+    setGeneralSettingsError("");
+    setGeneralSettingsSuccess("");
+
+    setSaving(false);
+    setSavingGeneralSettings(false);
+    setSavingPaymentEnabled(false);
+  }, [serverId]);
+
+  // Synchronize fetched data without overwriting unsaved form edits.
+  useEffect(() => {
+    if (!server || server.id !== serverId) return;
+
+    const previousServer = serverRef.current;
+    const isDifferentServer = previousServer?.id !== server.id;
+
+    serverRef.current = server;
+
+    if (isDifferentServer || serverNameRef.current === previousServer?.name) {
+      serverNameRef.current = server.name;
+      setServerName(server.name);
+    }
+
+    if (
+      isDifferentServer ||
+      serverDescriptionRef.current === (previousServer?.description ?? "")
+    ) {
+      serverDescriptionRef.current = server.description ?? "";
+      setServerDescription(server.description ?? "");
+    }
+
+    if (
+      isDifferentServer ||
+      Number(monthlyFeeRef.current) === previousServer?.monthly_fee
+    ) {
+      monthlyFeeRef.current = String(server.monthly_fee);
+      setMonthlyFee(String(server.monthly_fee));
+    }
+  }, [server, serverId]);
+
+  // Keep server settings synchronized across pages and accounts.
+  useEffect(() => {
+    if (!serverId) return;
+
+    let active = true;
+
+    const refreshSilently = () => {
+      if (active) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    };
+
+    const channel = supabase
+      .channel(`server-settings-${serverId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "servers",
+          filter: `id=eq.${serverId}`,
+        },
+        refreshSilently,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error(
+            "Server settings realtime subscription failed:",
+            status,
           );
         }
+      });
 
-        if (!cancelled) {
-          const record = data as ServerSettingsRecord;
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient, serverId]);
 
-          setServer(record);
-          setServerName(record.name);
-          setServerDescription(record.description ?? "");
-          setMonthlyFee(String(record.monthly_fee));
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err));
-          setServer(null);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+  // Refresh quietly when the user returns to this browser tab.
+  useEffect(() => {
+    if (!serverId) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
       }
     }
 
-    void loadServer();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [serverId]);
+  }, [queryClient, serverId]);
 
   function updateServerName(value: string) {
+    serverNameRef.current = value;
     setServerName(value);
     setGeneralSettingsError("");
     setGeneralSettingsSuccess("");
   }
 
   function updateServerDescription(value: string) {
+    serverDescriptionRef.current = value;
     setServerDescription(value);
     setGeneralSettingsError("");
     setGeneralSettingsSuccess("");
   }
 
   async function saveGeneralSettings(): Promise<void> {
+    const currentServer = serverRef.current;
+    const targetServerId = serverId;
+
     if (
-      !server ||
-      !serverId ||
+      !currentServer ||
+      !targetServerId ||
       saving ||
       savingGeneralSettings ||
       savingPaymentEnabled
@@ -118,8 +220,8 @@ export function useServerSettings(serverId: string | undefined) {
       return;
     }
 
-    const name = serverName.trim();
-    const description = serverDescription.trim();
+    const name = serverNameRef.current.trim();
+    const description = serverDescriptionRef.current.trim();
 
     if (name.length < 2 || name.length > 80) {
       setGeneralSettingsError(
@@ -145,7 +247,7 @@ export function useServerSettings(serverId: string | undefined) {
       const { data, error: rpcError } = await supabase.rpc(
         "update_server_details",
         {
-          p_server_id: serverId,
+          p_server_id: targetServerId,
           p_name: name,
           p_description: description || null,
         },
@@ -153,48 +255,67 @@ export function useServerSettings(serverId: string | undefined) {
 
       if (rpcError) throw rpcError;
 
+      if (currentServerIdRef.current !== targetServerId) return;
+
       const savedDetails = data as {
         name: string;
         description: string | null;
       };
 
-      setServer((current) =>
-        current
-          ? {
-              ...current,
-              name: savedDetails.name,
-              description: savedDetails.description,
-            }
-          : current,
-      );
+      const updated = {
+        ...currentServer,
+        name: savedDetails.name,
+        description: savedDetails.description,
+      };
+
+      serverRef.current = updated;
+      serverNameRef.current = savedDetails.name;
+      serverDescriptionRef.current = savedDetails.description ?? "";
 
       setServerName(savedDetails.name);
       setServerDescription(savedDetails.description ?? "");
+
+      queryClient.setQueryData<ServerSettingsRecord>(
+        ["server-settings", targetServerId],
+        updated,
+      );
+
       setGeneralSettingsSuccess("Server details updated successfully.");
     } catch (err) {
-      setGeneralSettingsError(getErrorMessage(err));
+      if (currentServerIdRef.current === targetServerId) {
+        setGeneralSettingsError(getErrorMessage(err));
+      }
     } finally {
-      setSavingGeneralSettings(false);
+      if (currentServerIdRef.current === targetServerId) {
+        setSavingGeneralSettings(false);
+      }
     }
   }
 
   function updateMonthlyFee(value: string) {
+    monthlyFeeRef.current = value;
     setMonthlyFee(value);
     setError("");
     setSuccess("");
   }
 
   async function saveMonthlyFee(): Promise<void> {
-    if (!server || !serverId || saving || savingPaymentEnabled) return;
+    const currentServer = serverRef.current;
+    const targetServerId = serverId;
 
-    const fee = Number(monthlyFee);
+    if (!currentServer || !targetServerId || saving || savingPaymentEnabled) {
+      return;
+    }
+
+    const feeInput = monthlyFeeRef.current;
+    const fee = Number(feeInput);
 
     if (
-      monthlyFee.trim() === "" ||
+      feeInput.trim() === "" ||
       !Number.isFinite(fee) ||
       fee < 0 ||
       fee > 9999999999.99 ||
-      !/^\d+(\.\d{1,2})?$/.test(monthlyFee.trim())
+      !/^\d+(\.\d{1,2})?$/.test(feeInput.trim())
     ) {
       setError(
         "Enter a valid fee between 0 and 9,999,999,999.99 with at most two decimal places.",
@@ -211,29 +332,50 @@ export function useServerSettings(serverId: string | undefined) {
       const { data, error: rpcError } = await supabase.rpc(
         "update_server_monthly_fee",
         {
-          p_server_id: serverId,
+          p_server_id: targetServerId,
           p_monthly_fee: fee,
         },
       );
 
       if (rpcError) throw rpcError;
 
-      const savedFee = Number(data);
+      if (currentServerIdRef.current !== targetServerId) return;
 
-      setServer((current) =>
-        current ? { ...current, monthly_fee: savedFee } : current,
-      );
+      const savedFee = Number(data);
+      const updated = { ...currentServer, monthly_fee: savedFee };
+
+      serverRef.current = updated;
+      monthlyFeeRef.current = String(savedFee);
       setMonthlyFee(String(savedFee));
+
+      queryClient.setQueryData<ServerSettingsRecord>(
+        ["server-settings", targetServerId],
+        updated,
+      );
+
       setSuccess("Monthly membership fee updated successfully.");
     } catch (err) {
-      setError(getErrorMessage(err));
+      if (currentServerIdRef.current === targetServerId) {
+        setError(getErrorMessage(err));
+      }
     } finally {
-      setSaving(false);
+      if (currentServerIdRef.current === targetServerId) {
+        setSaving(false);
+      }
     }
   }
 
   async function updatePaymentEnabled(enabled: boolean): Promise<void> {
-    if (!server || !serverId || saving || savingPaymentEnabled) return;
+    const targetServerId = serverId;
+
+    if (
+      !serverRef.current ||
+      !targetServerId ||
+      saving ||
+      savingPaymentEnabled
+    ) {
+      return;
+    }
 
     setSavingPaymentEnabled(true);
     setError("");
@@ -243,15 +385,25 @@ export function useServerSettings(serverId: string | undefined) {
       const { data, error: rpcError } = await supabase.rpc(
         "update_server_payment_enabled",
         {
-          p_server_id: serverId,
+          p_server_id: targetServerId,
           p_payment_enabled: enabled,
         },
       );
 
       if (rpcError) throw rpcError;
 
-      setServer((current) =>
-        current ? { ...current, payment_enabled: data } : current,
+      if (currentServerIdRef.current !== targetServerId) return;
+
+      const current = serverRef.current;
+      if (!current) return;
+
+      const updated = { ...current, payment_enabled: data };
+
+      serverRef.current = updated;
+
+      queryClient.setQueryData<ServerSettingsRecord>(
+        ["server-settings", targetServerId],
+        updated,
       );
 
       setSuccess(
@@ -260,9 +412,13 @@ export function useServerSettings(serverId: string | undefined) {
           : "Player payments disabled successfully.",
       );
     } catch (err) {
-      setError(getErrorMessage(err));
+      if (currentServerIdRef.current === targetServerId) {
+        setError(getErrorMessage(err));
+      }
     } finally {
-      setSavingPaymentEnabled(false);
+      if (currentServerIdRef.current === targetServerId) {
+        setSavingPaymentEnabled(false);
+      }
     }
   }
 
@@ -271,11 +427,11 @@ export function useServerSettings(serverId: string | undefined) {
     serverName,
     serverDescription,
     monthlyFee,
-    loading,
+    loading: Boolean(serverId && isPending),
     saving,
     savingGeneralSettings,
     savingPaymentEnabled,
-    error,
+    error: error || (queryError ? getErrorMessage(queryError) : ""),
     success,
     generalSettingsError,
     generalSettingsSuccess,

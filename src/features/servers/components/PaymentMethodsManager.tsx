@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import {
-  Check,
   CreditCard,
   LoaderCircle,
   Pencil,
@@ -13,6 +12,7 @@ import {
   type ServerPaymentMethod,
   type ServerPaymentMethodInput,
 } from "../hooks/useServerPaymentMethods";
+import Skeleton from "../../../components/ui/Skeleton";
 
 type PaymentMethodsManagerProps = {
   serverId: string;
@@ -349,9 +349,32 @@ export default function PaymentMethodsManager({
 
       <div className="mt-5 space-y-3">
         {loading ? (
-          <div className="flex items-center gap-2 py-8 text-sm text-zinc-400">
-            <LoaderCircle className="h-4 w-4 animate-spin text-emerald-400" />
-            Loading payment methods...
+          <div className="space-y-3">
+            {Array.from({ length: 2 }).map((_, index) => (
+              <div
+                key={index}
+                className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+              >
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-5 w-32" />
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </div>
+
+                    <Skeleton className="h-4 w-48" />
+                    <Skeleton className="h-4 w-56" />
+                    <Skeleton className="h-4 w-3/4" />
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Skeleton className="h-8 w-20 rounded-lg" />
+                    <Skeleton className="h-8 w-9 rounded-lg" />
+                    <Skeleton className="h-8 w-9 rounded-lg" />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : methods.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-700 px-4 py-8 text-center">

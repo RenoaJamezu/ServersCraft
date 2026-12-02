@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import {
   getErrorMessage,
@@ -8,43 +10,44 @@ import {
   type StatusFilter,
 } from "../utils/joinRequestHelpers";
 
+type JoinRequestsData = {
+  server: ServerRecord;
+  requests: JoinRequest[];
+};
+
 export function useJoinRequests() {
   const { serverId } = useParams<{ serverId: string }>();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  const [server, setServer] = useState<ServerRecord | null>(null);
-  const [requests, setRequests] = useState<JoinRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [confirmReject, setConfirmReject] = useState<JoinRequest | null>(null);
 
-  const requestIdRef = useRef(0);
+  const queryKey = ["join-requests", user?.id, serverId] as const;
 
-  const loadData = useCallback(async () => {
-    if (!serverId) {
-      setServer(null);
-      setRequests([]);
-      setError("Invalid server address.");
-      setLoading(false);
-      return;
-    }
+  const {
+    data,
+    error: queryError,
+    isPending,
+    refetch,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(user?.id && serverId),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<JoinRequestsData> => {
+      if (!serverId) {
+        throw new Error("Invalid server address.");
+      }
 
-    const requestId = ++requestIdRef.current;
-
-    setLoading(true);
-    setError("");
-
-    try {
       const [serverResult, requestsResult] = await Promise.all([
         supabase
           .from("servers")
           .select("id, name")
           .eq("id", serverId)
           .maybeSingle(),
-
         supabase.rpc("list_server_join_requests", {
           p_server_id: serverId,
         }),
@@ -59,31 +62,91 @@ export function useJoinRequests() {
         );
       }
 
-      if (requestId !== requestIdRef.current) return;
+      return {
+        server: serverResult.data as ServerRecord,
+        requests: (requestsResult.data ?? []) as JoinRequest[],
+      };
+    },
+  });
 
-      setServer(serverResult.data as ServerRecord);
-      setRequests((requestsResult.data ?? []) as JoinRequest[]);
-    } catch (err) {
-      if (requestId !== requestIdRef.current) return;
+  const server = data?.server ?? null;
+  const requests = data?.requests ?? [];
 
-      console.error("Unable to load join requests:", err);
-      setError(getErrorMessage(err));
-      setServer(null);
-      setRequests([]);
-    } finally {
-      if (requestId === requestIdRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [serverId]);
+  const loadData = useCallback(async () => {
+    if (!user?.id || !serverId) return;
 
+    await refetch();
+  }, [refetch, serverId, user?.id]);
+
+  // Keep join requests synchronized with database changes.
   useEffect(() => {
-    void loadData();
+    if (!serverId || !user?.id) return;
+
+    let active = true;
+
+    const invalidateRequests = () => {
+      if (active) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    };
+
+    const channel = supabase
+      .channel(`join-requests-page-${serverId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_join_requests",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidateRequests,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "servers",
+          filter: `id=eq.${serverId}`,
+        },
+        invalidateRequests,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Join requests realtime subscription failed:", status);
+        }
+      });
 
     return () => {
-      requestIdRef.current += 1;
+      active = false;
+      void supabase.removeChannel(channel);
     };
-  }, [loadData]);
+  }, [queryClient, serverId, user?.id]);
+
+  // Refresh quietly when the user returns to the browser tab.
+  useEffect(() => {
+    if (!serverId || !user?.id) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [queryClient, serverId, user?.id]);
+
+  // Reset transient actions when changing account or server.
+  useEffect(() => {
+    setProcessingId(null);
+    setConfirmReject(null);
+    setActionError("");
+  }, [serverId, user?.id]);
 
   const filteredRequests = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -121,7 +184,7 @@ export function useJoinRequests() {
     request: JoinRequest,
     action: "approve" | "reject",
   ) {
-    if (!serverId || processingId) return;
+    if (!serverId || !user?.id || processingId) return;
 
     if (
       action === "reject" &&
@@ -147,6 +210,7 @@ export function useJoinRequests() {
 
       if (rpcError) throw rpcError;
 
+      await queryClient.invalidateQueries({ queryKey });
       await loadData();
     } catch (err) {
       console.error(`Unable to ${action} join request:`, err);
@@ -160,8 +224,12 @@ export function useJoinRequests() {
     serverId,
     server,
     requests,
-    loading,
-    error,
+    loading: Boolean(serverId && user?.id && isPending),
+    error: queryError
+      ? getErrorMessage(queryError)
+      : !serverId
+        ? "Invalid server address."
+        : "",
     search,
     setSearch,
     statusFilter,

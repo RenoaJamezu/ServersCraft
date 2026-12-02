@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
+import { useAuth } from "../../../contexts/AuthContext";
 import {
   getErrorMessage,
   isMembershipExpired,
@@ -38,28 +40,25 @@ export function usePlayers(
   search: string,
   statusFilter: StatusFilter,
 ): UsePlayersResult {
-  const [server, setServer] = useState<ServerRecord | null>(null);
-  const [players, setPlayers] = useState<PlayerRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  const requestIdRef = useRef(0);
+  const queryKey = ["players", user?.id, serverId] as const;
 
-  const loadData = useCallback(async () => {
-    if (!serverId) {
-      setServer(null);
-      setPlayers([]);
-      setError("Invalid server address.");
-      setLoading(false);
-      return;
-    }
+  const {
+    data,
+    error: queryError,
+    isPending,
+    refetch,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(user?.id && serverId),
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      if (!serverId) {
+        throw new Error("Invalid server address.");
+      }
 
-    const requestId = ++requestIdRef.current;
-
-    setLoading(true);
-    setError("");
-
-    try {
       const [serverResult, playersResult] = await Promise.all([
         supabase
           .from("servers")
@@ -75,8 +74,6 @@ export function usePlayers(
           .order("joined_at", { ascending: false }),
       ]);
 
-      if (requestId !== requestIdRef.current) return;
-
       if (serverResult.error) throw serverResult.error;
       if (playersResult.error) throw playersResult.error;
 
@@ -86,29 +83,86 @@ export function usePlayers(
         );
       }
 
-      setServer(serverResult.data as ServerRecord);
-      setPlayers((playersResult.data ?? []) as PlayerRecord[]);
-    } catch (err) {
-      if (requestId !== requestIdRef.current) return;
+      return {
+        server: serverResult.data as ServerRecord,
+        players: (playersResult.data ?? []) as PlayerRecord[],
+      };
+    },
+  });
 
-      console.error("Unable to load players:", err);
-      setError(getErrorMessage(err));
-      setServer(null);
-      setPlayers([]);
-    } finally {
-      if (requestId === requestIdRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [serverId]);
+  const server = data?.server ?? null;
+  const players = data?.players ?? [];
 
+  const loadData = useCallback(async () => {
+    if (!user?.id || !serverId) return;
+
+    await refetch();
+  }, [refetch, serverId, user?.id]);
+
+  // Subscribe to changes affecting this server's player list and details.
   useEffect(() => {
-    void loadData();
+    if (!user?.id || !serverId) return;
+
+    let active = true;
+
+    const channel = supabase
+      .channel(`players-page-${user.id}-${serverId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "players",
+          filter: `server_id=eq.${serverId}`,
+        },
+        () => {
+          if (active) {
+            void queryClient.invalidateQueries({ queryKey });
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "servers",
+          filter: `id=eq.${serverId}`,
+        },
+        () => {
+          if (active) {
+            void queryClient.invalidateQueries({ queryKey });
+          }
+        },
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Players realtime subscription failed:", status);
+        }
+      });
 
     return () => {
-      requestIdRef.current += 1;
+      active = false;
+      void supabase.removeChannel(channel);
     };
-  }, [loadData]);
+  }, [queryClient, serverId, user?.id]);
+
+  // Refresh quietly when the user returns to the browser tab.
+  useEffect(() => {
+    if (!user?.id || !serverId) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [queryClient, serverId, user?.id]);
 
   const filteredPlayers = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -177,8 +231,12 @@ export function usePlayers(
     players,
     filteredPlayers,
     stats,
-    loading,
-    error,
+    loading: Boolean(serverId) && isPending,
+    error: queryError
+      ? getErrorMessage(queryError)
+      : !serverId
+        ? "Invalid server address."
+        : "",
     loadData,
     savePlayer,
   };

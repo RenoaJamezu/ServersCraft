@@ -1,6 +1,7 @@
-import { LoaderCircle, Server } from "lucide-react";
+import { Server } from "lucide-react";
 import type { ServerRecord } from "../utils/discoveryHelpers";
 import ServerCard from "./ServerCard";
+import Skeleton from "../../../components/ui/Skeleton";
 
 type ServerListProps = {
   servers: ServerRecord[];
@@ -17,6 +18,38 @@ type ServerListProps = {
   onViewDetails: (server: ServerRecord) => void;
   onClearSearch: () => void;
 };
+
+function ServerCardSkeleton() {
+  return (
+    <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
+      <div className="flex items-start justify-between gap-3">
+        <Skeleton className="h-11 w-11 rounded-xl" />
+        <Skeleton className="h-6 w-28 rounded-full" />
+      </div>
+
+      <div className="mt-5 space-y-2">
+        <Skeleton className="h-5 w-3/4" />
+        <Skeleton className="h-3 w-1/2" />
+      </div>
+
+      <div className="mt-4 space-y-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-4/5" />
+      </div>
+
+      <div className="mt-5 flex items-center justify-between gap-3 border-t border-zinc-800 pt-4">
+        <div className="space-y-2">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-5 w-20" />
+        </div>
+        <Skeleton className="h-4 w-16" />
+      </div>
+
+      <Skeleton className="mt-5 h-10 w-full rounded-lg" />
+    </div>
+  );
+}
 
 export default function ServerList({
   servers,
@@ -48,11 +81,13 @@ export default function ServerList({
       </div>
 
       {loading ? (
-        <div className="mt-6 flex min-h-64 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900/30">
-          <LoaderCircle size={22} className="animate-spin text-emerald-400" />
-          <span className="ml-3 text-sm text-zinc-400">
-            Loading public servers...
-          </span>
+        <div
+          className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          aria-label="Loading public servers"
+        >
+          {Array.from({ length: 6 }).map((_, index) => (
+            <ServerCardSkeleton key={index} />
+          ))}
         </div>
       ) : servers.length === 0 ? (
         <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 px-6 py-16 text-center sm:py-20">

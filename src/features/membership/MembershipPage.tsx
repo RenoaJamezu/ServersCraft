@@ -1,4 +1,3 @@
-import { AlertCircle, RefreshCw } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import MembershipDetails from "./components/MembershipDetails";
 import MembershipOverview from "./components/MembershipOverview";
@@ -6,6 +5,7 @@ import PaymentForm from "./components/PaymentForm";
 import PaymentHistory from "./components/PaymentHistory";
 import { useMembership } from "./hooks/useMembership";
 import { getTodayInTimezone } from "./utils/membershipHelpers";
+import Skeleton from "../../components/ui/Skeleton";
 
 export default function MembershipPage() {
   const { serverId } = useParams<{ serverId: string }>();
@@ -37,11 +37,142 @@ export default function MembershipPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-700 border-t-emerald-400" />
-          <p className="text-sm text-zinc-500">Loading membership...</p>
+      <div className="mx-auto max-w-5xl space-y-8 px-5 py-8 sm:px-8 sm:py-10">
+        {/* Header */}
+        <div className="space-y-5">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-3 w-2" />
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-3 w-2" />
+            <Skeleton className="h-3 w-20" />
+          </div>
+
+          <div className="border-b border-zinc-800 pb-6">
+            <Skeleton className="h-8 w-40" />
+            <Skeleton className="mt-3 h-4 w-full max-w-lg" />
+            <Skeleton className="mt-2 h-4 w-full max-w-md" />
+          </div>
         </div>
+
+        {/* Membership overview */}
+        <section className="space-y-4">
+          <div>
+            <Skeleton className="h-5 w-48" />
+            <Skeleton className="mt-2 h-4 w-72 max-w-full" />
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-3">
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 lg:col-span-2">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-3">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-6 w-24 rounded-full" />
+                </div>
+                <Skeleton className="h-11 w-11 rounded-xl" />
+              </div>
+
+              <Skeleton className="mt-5 h-4 w-full max-w-md" />
+
+              <div className="mt-7 border-t border-zinc-800 pt-6">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="mt-2 h-9 w-36" />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
+              <Skeleton className="h-11 w-11 rounded-xl" />
+              <Skeleton className="mt-5 h-4 w-36" />
+              <Skeleton className="mt-3 h-6 w-24" />
+              <Skeleton className="mt-3 h-3 w-full" />
+              <Skeleton className="mt-2 h-3 w-4/5" />
+            </div>
+          </div>
+        </section>
+
+        {/* Membership details */}
+        <section className="space-y-4 border-t border-zinc-800 pt-6">
+          <div>
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="mt-2 h-4 w-72 max-w-full" />
+          </div>
+
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div
+                key={index}
+                className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5"
+              >
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="mt-4 h-7 w-32" />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Payment submission */}
+        <section className="space-y-4 border-t border-zinc-800 pt-6">
+          <div>
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="mt-2 h-4 w-full max-w-lg" />
+            <Skeleton className="mt-2 h-4 w-full max-w-md" />
+          </div>
+
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-4 w-full max-w-sm" />
+                  <Skeleton className="h-3 w-28" />
+                </div>
+              </div>
+
+              <Skeleton className="h-10 w-full rounded-lg sm:w-36" />
+            </div>
+          </div>
+        </section>
+
+        {/* Payment history */}
+        <section className="space-y-4 border-t border-zinc-800 pt-6">
+          <div>
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="mt-2 h-4 w-full max-w-lg" />
+          </div>
+
+          <div className="mt-8 space-y-4">
+            <div>
+              <Skeleton className="h-6 w-36" />
+              <Skeleton className="mt-2 h-4 w-full max-w-md" />
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
+              <div className="overflow-x-auto">
+                <div className="min-w-[720px]">
+                  <div className="grid grid-cols-5 gap-4 border-b border-zinc-800 bg-zinc-950/50 px-5 py-4">
+                    {Array.from({ length: 5 }).map((_, index) => (
+                      <Skeleton key={index} className="h-3 w-16" />
+                    ))}
+                  </div>
+
+                  {Array.from({ length: 3 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="grid grid-cols-5 items-center gap-4 border-b border-zinc-800 px-5 py-5 last:border-b-0"
+                    >
+                      <Skeleton className="h-4 w-28" />
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                      <Skeleton className="h-4 w-24" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     );
   }
@@ -54,7 +185,7 @@ export default function MembershipPage() {
             {error ? "Unable to load membership" : "Membership unavailable"}
           </h2>
           <p className="mt-2 text-sm leading-6 text-zinc-400">
-            {error || "You do not have a player membership for this server."}
+            {error || "You're the owner of this server."}
           </p>
           <Link
             to="/dashboard"

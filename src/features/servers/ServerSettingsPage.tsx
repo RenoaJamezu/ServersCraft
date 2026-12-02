@@ -11,6 +11,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useServerSettings } from "./hooks/useServerSettings";
 import MembershipFeeForm from "./components/MembershipFeeForm";
 import PaymentMethodsManager from "./components/PaymentMethodsManager";
+import Skeleton from "../../components/ui/Skeleton";
 
 const inputClassName =
   "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-50";
@@ -72,11 +73,137 @@ export default function ServerSettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex items-center gap-3 text-sm text-zinc-400">
-          <LoaderCircle size={20} className="animate-spin text-emerald-400" />
-          Loading server settings...
+      <div className="mx-auto w-full max-w-4xl space-y-8 px-5 py-8 sm:px-8 sm:py-10">
+        {/* Page heading */}
+        <div>
+          <div className="mb-3 flex items-center gap-2">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-3 w-2" />
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-3 w-2" />
+            <Skeleton className="h-3 w-16" />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-8 w-52" />
+              <Skeleton className="h-4 w-full max-w-md" />
+            </div>
+          </div>
         </div>
+
+        {/* General settings */}
+        <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+          <div className="border-b border-zinc-800 px-5 py-4">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="mt-2 h-4 w-full max-w-sm" />
+          </div>
+
+          <div className="space-y-6 p-5">
+            <div className="w-full max-w-md space-y-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-10 w-full rounded-lg" />
+              <Skeleton className="h-3 w-56" />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+              <Skeleton className="h-32 w-full rounded-lg" />
+              <Skeleton className="h-3 w-full max-w-sm" />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-5">
+              <Skeleton className="h-3 w-52" />
+              <Skeleton className="h-10 w-32 rounded-lg" />
+            </div>
+          </div>
+        </section>
+
+        {/* Player payments */}
+        <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+          <div className="border-b border-zinc-800 px-5 py-4">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="mt-2 h-4 w-full max-w-sm" />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 p-5">
+            <div className="space-y-3">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-4 w-full max-w-lg" />
+              <Skeleton className="h-4 w-full max-w-md" />
+            </div>
+            <Skeleton className="h-7 w-12 rounded-full" />
+          </div>
+        </section>
+
+        {/* Membership fee */}
+        <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+          <div className="border-b border-zinc-800 px-5 py-4">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="mt-2 h-4 w-full max-w-sm" />
+          </div>
+
+          <div className="space-y-5 p-5">
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-10 w-full max-w-md rounded-lg" />
+            </div>
+            <div className="flex justify-end border-t border-zinc-800 pt-5">
+              <Skeleton className="h-10 w-32 rounded-lg" />
+            </div>
+          </div>
+        </section>
+
+        {/* Payment methods */}
+        <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-5 py-4">
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-4 w-full max-w-sm" />
+            </div>
+            <Skeleton className="h-9 w-32 rounded-lg" />
+          </div>
+
+          <div className="space-y-3 p-5">
+            {Array.from({ length: 2 }).map((_, index) => (
+              <div
+                key={index}
+                className="rounded-lg border border-zinc-800 p-4"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-48" />
+                  </div>
+                  <Skeleton className="h-7 w-12 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Important information */}
+        <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+          <div className="border-b border-zinc-800 px-5 py-4">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="mt-2 h-4 w-full max-w-sm" />
+          </div>
+          <div className="space-y-4 p-5">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="flex gap-3">
+                <Skeleton className="mt-1 h-2 w-2 shrink-0 rounded-full" />
+                <Skeleton className="h-4 w-full max-w-2xl" />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Back button */}
+        <Skeleton className="h-10 w-32 rounded-lg" />
       </div>
     );
   }

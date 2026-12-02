@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import {
@@ -19,6 +20,11 @@ type ServerInfo = {
   owner_user_id: string;
   currency_code: string;
   timezone: string;
+};
+
+type ReportsData = {
+  server: ServerInfo;
+  records: ReportRecord[];
 };
 
 const PAGE_SIZE = 1000;
@@ -56,31 +62,30 @@ async function fetchAllPages<T>(
 export function useReports() {
   const { serverId } = useParams<{ serverId: string }>();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  const requestIdRef = useRef(0);
-
-  const [server, setServer] = useState<ServerInfo | null>(null);
-  const [records, setRecords] = useState<ReportRecord[]>([]);
   const [period, setPeriod] = useState<ReportPeriod>("this_year");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const loadReports = useCallback(async () => {
-    const requestId = ++requestIdRef.current;
-    const isCurrentRequest = () => requestId === requestIdRef.current;
+  const queryKey = ["reports", user?.id, serverId] as const;
 
-    if (!serverId) {
-      setServer(null);
-      setRecords([]);
-      setError("Server information is missing.");
-      setLoading(false);
-      return;
-    }
+  const {
+    data,
+    error: queryError,
+    isPending,
+    refetch,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(serverId && user?.id),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<ReportsData> => {
+      if (!serverId || !user?.id) {
+        throw new Error(
+          !user?.id
+            ? "You must be logged in to access reports."
+            : "Server information is missing.",
+        );
+      }
 
-    setLoading(true);
-    setError(null);
-
-    try {
       const { data: serverData, error: serverError } = await supabase
         .from("servers")
         .select("id, name, owner_user_id, currency_code, timezone")
@@ -93,7 +98,7 @@ export function useReports() {
         throw new Error("Server not found or access denied.");
       }
 
-      if (serverData.owner_user_id !== user?.id) {
+      if (serverData.owner_user_id !== user.id) {
         throw new Error("Only the server owner can access reports.");
       }
 
@@ -138,8 +143,6 @@ export function useReports() {
         }),
       ]);
 
-      if (!isCurrentRequest()) return;
-
       const paymentRecords: ReportRecord[] = paymentData
         .filter((payment) => Boolean(payment.reviewed_at))
         .map((payment) => ({
@@ -169,35 +172,108 @@ export function useReports() {
         description: expense.description,
       }));
 
-      const allRecords = [
+      const records = [
         ...paymentRecords,
         ...incomeRecords,
         ...expenseRecords,
       ].sort((a, b) => b.date.localeCompare(a.date));
 
-      setServer(serverData);
-      setRecords(allRecords);
-    } catch (loadError) {
-      if (!isCurrentRequest()) return;
+      return {
+        server: serverData,
+        records,
+      };
+    },
+  });
 
-      console.error("Unable to load reports:", loadError);
-      setServer(null);
-      setRecords([]);
-      setError(getErrorMessage(loadError));
-    } finally {
-      if (isCurrentRequest()) {
-        setLoading(false);
-      }
-    }
-  }, [serverId, user?.id]);
+  const server = data?.server ?? null;
+  const records = data?.records ?? [];
 
+  const loadReports = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
+  // Refresh report data when its underlying financial records change.
   useEffect(() => {
-    void loadReports();
+    if (!serverId || !user?.id) return;
+
+    let active = true;
+
+    const invalidateReports = () => {
+      if (active) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    };
+
+    const channel = supabase
+      .channel(`reports-${serverId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_payments",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidateReports,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_income_entries",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidateReports,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_expense_entries",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidateReports,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "servers",
+          filter: `id=eq.${serverId}`,
+        },
+        invalidateReports,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Reports realtime subscription failed:", status);
+        }
+      });
 
     return () => {
-      requestIdRef.current += 1;
+      active = false;
+      void supabase.removeChannel(channel);
     };
-  }, [loadReports]);
+  }, [queryClient, serverId, user?.id]);
+
+  // Refresh quietly when the user returns to this browser tab.
+  useEffect(() => {
+    if (!serverId || !user?.id) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [queryClient, serverId, user?.id]);
 
   const dateRange = useMemo(
     () => getDateRange(period, server?.timezone ?? "Asia/Manila"),
@@ -291,8 +367,8 @@ export function useReports() {
     monthlyReports,
     period,
     setPeriod,
-    loading,
-    error,
+    loading: Boolean(serverId && user?.id && isPending),
+    error: queryError ? getErrorMessage(queryError) : null,
     refresh: loadReports,
   };
 }

@@ -7,11 +7,131 @@ import {
   Wallet,
   XCircle,
 } from "lucide-react";
+
+import Skeleton from "../../components/ui/Skeleton";
 import PaymentFilters from "./components/PaymentFilters";
 import PaymentRecordCard from "./components/PaymentRecordCard";
 import PaymentStatCard from "./components/PaymentStatCard";
 import ReceiptModal from "./components/ReceiptModal";
 import { usePayments } from "./hooks/usePayments";
+
+function PaymentsPageSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="h-3 w-2" />
+        <Skeleton className="h-3 w-28" />
+        <Skeleton className="h-3 w-2" />
+        <Skeleton className="h-3 w-16" />
+      </div>
+
+      {/* Page heading */}
+      <section className="mt-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
+            <Skeleton className="mt-3 h-4 w-72 max-w-full" />
+          </div>
+
+          <Skeleton className="h-10 w-28 rounded-lg" />
+        </div>
+      </section>
+
+      {/* Payment overview */}
+      <section className="mt-10 border-t border-zinc-800 pt-6">
+        <div className="mb-5 space-y-2">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4 w-64 max-w-full" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-24 max-w-full" />
+                <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
+              </div>
+
+              <Skeleton className="mt-4 h-8 w-14" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Payment records */}
+      <section className="mt-10 border-t border-zinc-800 pt-6">
+        <div className="mb-5 space-y-2">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4 w-72 max-w-full" />
+        </div>
+
+        {/* Search */}
+        <Skeleton className="h-[46px] w-full rounded-lg" />
+
+        {/* Filter buttons */}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {["w-24", "w-24", "w-28", "w-24"].map((width, index) => (
+            <Skeleton key={index} className={`h-9 ${width} rounded-lg`} />
+          ))}
+        </div>
+
+        {/* Payment record cards */}
+        <div className="mt-4 space-y-4">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <article
+              key={index}
+              className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6"
+            >
+              {/* Player and payment status */}
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-2">
+                  <Skeleton className="h-5 w-36 max-w-full" />
+                  <Skeleton className="h-4 w-32 max-w-full" />
+                  <Skeleton className="h-3 w-40 max-w-full" />
+                </div>
+
+                <Skeleton className="h-6 w-24 rounded-full" />
+              </div>
+
+              {/* Payment information: 2 columns, then 3 */}
+              <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-5 border-t border-zinc-800 pt-5 sm:grid-cols-3">
+                {["w-12", "w-28", "w-24", "w-32", "w-20", "w-24"].map(
+                  (width, fieldIndex) => (
+                    <div key={fieldIndex} className="min-w-0 space-y-2">
+                      <Skeleton className="h-3 w-24 max-w-full" />
+                      <Skeleton className={`h-4 ${width} max-w-full`} />
+                    </div>
+                  ),
+                )}
+              </div>
+
+              {/* Optional description */}
+              {index !== 1 && (
+                <div className="mt-5 rounded-lg border border-zinc-800 bg-zinc-950/40 p-4">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="mt-3 h-4 w-full" />
+                  <Skeleton className="mt-2 h-4 w-3/4" />
+                </div>
+              )}
+
+              {/* Receipt and review actions */}
+              <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-5">
+                <Skeleton className="h-10 w-32 rounded-lg" />
+                <Skeleton className="h-10 w-24 rounded-lg" />
+                <Skeleton className="h-10 w-28 rounded-lg" />
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
 
 export default function PaymentsPage() {
   const {
@@ -39,14 +159,7 @@ export default function PaymentsPage() {
   } = usePayments();
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex items-center gap-3 text-sm text-zinc-400">
-          <LoaderCircle size={21} className="animate-spin text-emerald-400" />
-          Loading payments...
-        </div>
-      </div>
-    );
+    return <PaymentsPageSkeleton />;
   }
 
   if (!server) {
@@ -79,7 +192,6 @@ export default function PaymentsPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      {/* Breadcrumb */}
       <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
         <Link to="/dashboard" className="transition hover:text-zinc-200">
           Dashboard
@@ -90,7 +202,6 @@ export default function PaymentsPage() {
         <span className="text-zinc-300">Payments</span>
       </div>
 
-      {/* Page heading */}
       <section className="mt-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -117,7 +228,6 @@ export default function PaymentsPage() {
         </div>
       </section>
 
-      {/* Notifications */}
       {(error || success) && (
         <div className="mt-8 space-y-3">
           {error && (
@@ -156,7 +266,6 @@ export default function PaymentsPage() {
         </div>
       )}
 
-      {/* Payment statistics */}
       <section className="mt-10 border-t border-zinc-800 pt-6">
         <div className="mb-5">
           <h2 className="text-sm font-semibold text-zinc-200">
@@ -195,7 +304,6 @@ export default function PaymentsPage() {
         </div>
       </section>
 
-      {/* Payment records */}
       <section className="mt-10 border-t border-zinc-800 pt-6">
         <div className="mb-5">
           <h2 className="text-sm font-semibold text-zinc-200">

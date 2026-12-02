@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
 import { useAuth } from "../../../contexts/AuthContext";
 import {
@@ -32,18 +33,20 @@ type PlayerInfo = {
   minecraft_username: string;
 };
 
+type TransactionsData = {
+  server: ServerInfo;
+  payments: PlayerPaymentRecord[];
+  manualIncome: ManualIncomeRecord[];
+};
+
 const PAYMENT_SELECT =
   "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, payment_method, status, description, receipt_path, created_at, reviewed_at";
 
 export function useTransactions() {
   const { serverId } = useParams<{ serverId: string }>();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  const [server, setServer] = useState<ServerInfo | null>(null);
-  const [payments, setPayments] = useState<PlayerPaymentRecord[]>([]);
-  const [manualIncome, setManualIncome] = useState<ManualIncomeRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [transactionFilter, setTransactionFilter] =
@@ -53,19 +56,22 @@ export function useTransactions() {
   );
   const [search, setSearch] = useState("");
 
-  const isOwner = Boolean(user?.id && server?.owner_user_id === user.id);
+  const queryKey = ["transactions", user?.id, serverId] as const;
 
-  const loadTransactions = useCallback(async () => {
-    if (!serverId) {
-      setError("Server not found.");
-      setLoading(false);
-      return;
-    }
+  const {
+    data,
+    error: queryError,
+    isPending,
+    refetch,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(serverId && user?.id),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<TransactionsData> => {
+      if (!serverId || !user?.id) {
+        throw new Error("Server not found.");
+      }
 
-    setLoading(true);
-    setError(null);
-
-    try {
       const [
         { data: serverData, error: serverError },
         { data: paymentData, error: paymentError },
@@ -101,7 +107,7 @@ export function useTransactions() {
         throw new Error("Server not found or you do not have access.");
       }
 
-      if (serverData.owner_user_id !== user?.id) {
+      if (serverData.owner_user_id !== user.id) {
         throw new Error("Only the server owner can access transactions.");
       }
 
@@ -147,20 +153,106 @@ export function useTransactions() {
         }),
       );
 
-      setServer(serverData);
-      setPayments(mappedPayments);
-      setManualIncome(mappedIncome);
-    } catch (loadError) {
-      console.error("Unable to load transactions:", loadError);
-      setError(getErrorMessage(loadError));
-    } finally {
-      setLoading(false);
-    }
-  }, [serverId, user?.id]);
+      return {
+        server: serverData,
+        payments: mappedPayments,
+        manualIncome: mappedIncome,
+      };
+    },
+  });
 
+  const server = data?.server ?? null;
+  const payments = data?.payments ?? [];
+  const manualIncome = data?.manualIncome ?? [];
+
+  const isOwner = Boolean(user?.id && server?.owner_user_id === user.id);
+
+  const loadTransactions = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
+  // Keep transaction data synchronized with database changes.
   useEffect(() => {
-    void loadTransactions();
-  }, [loadTransactions]);
+    if (!serverId || !user?.id) return;
+
+    let active = true;
+
+    const invalidateTransactions = () => {
+      if (active) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    };
+
+    const channel = supabase
+      .channel(`transactions-page-${serverId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_payments",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidateTransactions,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_income_entries",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidateTransactions,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "players",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidateTransactions,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "servers",
+          filter: `id=eq.${serverId}`,
+        },
+        invalidateTransactions,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Transactions realtime subscription failed:", status);
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient, serverId, user?.id]);
+
+  // Refresh quietly when the user returns to this browser tab.
+  useEffect(() => {
+    if (!serverId || !user?.id) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [queryClient, serverId, user?.id]);
 
   const transactions = useMemo<TransactionRecord[]>(() => {
     const paymentTransactions: TransactionRecord[] = payments.map(
@@ -318,6 +410,7 @@ export function useTransactions() {
           if (insertError) throw insertError;
         }
 
+        await queryClient.invalidateQueries({ queryKey });
         await loadTransactions();
       } catch (saveError) {
         throw new Error(getErrorMessage(saveError));
@@ -325,7 +418,7 @@ export function useTransactions() {
         setSaving(false);
       }
     },
-    [serverId, isOwner, loadTransactions],
+    [serverId, isOwner, queryClient, queryKey, loadTransactions],
   );
 
   const deleteManualIncome = useCallback(
@@ -345,6 +438,7 @@ export function useTransactions() {
 
         if (deleteError) throw deleteError;
 
+        await queryClient.invalidateQueries({ queryKey });
         await loadTransactions();
       } catch (deleteError) {
         throw new Error(getErrorMessage(deleteError));
@@ -352,7 +446,7 @@ export function useTransactions() {
         setSaving(false);
       }
     },
-    [serverId, isOwner, loadTransactions],
+    [serverId, isOwner, queryClient, queryKey, loadTransactions],
   );
 
   return {
@@ -362,8 +456,8 @@ export function useTransactions() {
     transactions,
     filteredTransactions,
     stats,
-    loading,
-    error,
+    loading: Boolean(serverId && user?.id && isPending),
+    error: queryError ? getErrorMessage(queryError) : null,
     saving,
     isOwner,
     transactionFilter,

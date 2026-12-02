@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useServerWorkspace } from "./hooks/useServerWorkspace";
+import Skeleton from "../../components/ui/Skeleton";
 
 const statusStyles: Record<string, string> = {
   active: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
@@ -22,11 +23,34 @@ export default function ServerWorkspacePage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex items-center gap-3 text-sm text-zinc-400">
-          <LoaderCircle size={21} className="animate-spin text-emerald-400" />
-          Loading server workspace...
+      <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-32" />
         </div>
+
+        {/* Server heading */}
+        <section className="mt-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Skeleton className="h-9 w-56 max-w-full" />
+            <Skeleton className="h-7 w-24 rounded-full" />
+          </div>
+
+          {/* Description */}
+          <div className="mt-6 max-w-4xl space-y-3">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-4/5" />
+          </div>
+        </section>
+
+        {/* Primary action */}
+        <section className="mt-10 border-t border-zinc-800 pt-6">
+          <Skeleton className="h-10 w-36 rounded-lg" />
+        </section>
       </div>
     );
   }

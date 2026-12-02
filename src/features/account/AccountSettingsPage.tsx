@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../utils/supabase";
+import Skeleton from "../../components/ui/Skeleton";
 
 export default function AccountSettingsPage() {
   const { user, updateUsername } = useAuth();
@@ -152,11 +153,7 @@ export default function AccountSettingsPage() {
 
         <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/20 bg-emerald-400/10 text-2xl font-bold text-emerald-400">
-            {loading ? (
-              <LoaderCircle size={25} className="animate-spin" />
-            ) : (
-              initials
-            )}
+            {loading ? <Skeleton className="h-8 w-8 rounded-lg" /> : initials}
           </div>
 
           <div className="min-w-0 flex-1">
@@ -164,9 +161,13 @@ export default function AccountSettingsPage() {
               Personal account
             </p>
 
-            <h2 className="mt-1 truncate text-xl font-semibold text-white">
-              {loading ? "Loading profile..." : currentUsername || "Account"}
-            </h2>
+            {loading ? (
+              <Skeleton className="mt-1 h-6 w-40" />
+            ) : (
+              <h2 className="mt-1 truncate text-xl font-semibold text-white">
+                {currentUsername || "Account"}
+              </h2>
+            )}
 
             <p className="mt-1 truncate text-sm text-zinc-400">
               {user?.email || "No email available"}
@@ -212,9 +213,9 @@ export default function AccountSettingsPage() {
 
             <div className="min-w-0">
               {loading ? (
-                <div className="flex items-center gap-2 py-2 text-sm text-zinc-500">
-                  <LoaderCircle size={16} className="animate-spin" />
-                  Loading username...
+                <div className="max-w-lg space-y-2">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-3 w-64" />
                 </div>
               ) : editing ? (
                 <form onSubmit={handleSave} className="max-w-lg space-y-4">

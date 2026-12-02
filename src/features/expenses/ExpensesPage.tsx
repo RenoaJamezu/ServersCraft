@@ -1,17 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  CircleAlert,
-  LoaderCircle,
-  Plus,
-  RefreshCw,
-} from "lucide-react";
+import { CircleAlert, Plus, RefreshCw } from "lucide-react";
 import ExpenseDialog from "./components/ExpenseDialog";
 import ExpenseFilters from "./components/ExpenseFilters";
 import ExpenseStats from "./components/ExpenseStats";
 import ExpenseTable from "./components/ExpenseTable";
 import { useExpenses } from "./hooks/useExpenses";
 import type { ExpenseRecord } from "./utils/expenseHelpers";
+import Skeleton from "../../components/ui/Skeleton";
 
 export default function ExpensesPage() {
   const {
@@ -98,10 +94,92 @@ export default function ExpensesPage() {
 
   if (loading && !server) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
-        <LoaderCircle size={28} className="animate-spin text-emerald-400" />
-        <p className="text-sm text-zinc-500">Loading expenses...</p>
-      </div>
+      <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
+        {/* Breadcrumb */}
+        <div className="mb-5 flex items-center gap-2">
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-4 w-16" />
+        </div>
+
+        {/* Heading and actions */}
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-3">
+            <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
+            <Skeleton className="h-4 w-72 max-w-full" />
+          </div>
+
+          <div className="flex shrink-0 gap-2">
+            <Skeleton className="h-10 w-24 rounded-lg" />
+            <Skeleton className="h-10 w-32 rounded-lg" />
+          </div>
+        </div>
+
+        {/* Expense overview */}
+        <section className="mt-10 border-t border-zinc-800 pt-6">
+          <Skeleton className="mb-4 h-4 w-32" />
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div
+                key={index}
+                className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-9 w-9 rounded-lg" />
+                </div>
+                <Skeleton className="mt-4 h-7 w-36" />
+                <Skeleton className="mt-3 h-3 w-32" />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Expense history */}
+        <section className="mt-10 border-t border-zinc-800 pt-6">
+          <div className="mb-5 space-y-2">
+            <Skeleton className="h-6 w-36" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+
+          <Skeleton className="h-11 w-full rounded-lg" />
+
+          <div className="mt-4 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+            <div className="overflow-x-auto">
+              <div className="min-w-[760px]">
+                <div className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
+                  {["w-24", "w-12", "w-16", "w-16", "w-16"].map(
+                    (width, index) => (
+                      <Skeleton key={index} className={`h-3 ${width}`} />
+                    ),
+                  )}
+                </div>
+
+                <div className="divide-y divide-zinc-800/70">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] items-center gap-4 px-5 py-5"
+                    >
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="ml-auto h-4 w-20" />
+                      <div className="flex justify-end gap-2">
+                        <Skeleton className="h-8 w-8 rounded-lg" />
+                        <Skeleton className="h-8 w-8 rounded-lg" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
     );
   }
 
@@ -268,12 +346,36 @@ export default function ExpensesPage() {
 
         <div className="mt-4">
           {loading ? (
-            <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/30">
-              <LoaderCircle
-                size={22}
-                className="animate-spin text-emerald-400"
-              />
-              <p className="mt-3 text-sm text-zinc-500">Loading expenses...</p>
+            <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+              <div className="overflow-x-auto">
+                <div className="min-w-[760px]">
+                  <div className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
+                    {["w-24", "w-12", "w-16", "w-16", "w-16"].map(
+                      (width, index) => (
+                        <Skeleton key={index} className={`h-3 ${width}`} />
+                      ),
+                    )}
+                  </div>
+
+                  <div className="divide-y divide-zinc-800/70">
+                    {Array.from({ length: 5 }).map((_, index) => (
+                      <div
+                        key={index}
+                        className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] items-center gap-4 px-5 py-5"
+                      >
+                        <Skeleton className="h-4 w-36" />
+                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="ml-auto h-4 w-20" />
+                        <div className="flex justify-end gap-2">
+                          <Skeleton className="h-8 w-8 rounded-lg" />
+                          <Skeleton className="h-8 w-8 rounded-lg" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           ) : (
             <ExpenseTable

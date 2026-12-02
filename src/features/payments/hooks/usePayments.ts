@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import {
@@ -11,107 +12,185 @@ import {
   type ServerRecord,
 } from "../utils/paymentHelpers";
 
+type PaymentsData = {
+  server: ServerRecord;
+  payments: PaymentRecord[];
+  players: Record<string, PlayerRecord>;
+};
+
 export function usePayments() {
   const { serverId } = useParams<{ serverId: string }>();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  const [server, setServer] = useState<ServerRecord | null>(null);
-  const [payments, setPayments] = useState<PaymentRecord[]>([]);
-  const [players, setPlayers] = useState<Record<string, PlayerRecord>>({});
   const [filter, setFilter] = useState<PaymentFilter>("pending");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [busyPaymentId, setBusyPaymentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [receiptUrl, setReceiptUrl] = useState("");
   const [receiptLoadingId, setReceiptLoadingId] = useState<string | null>(null);
 
-  const loadPayments = useCallback(
-    async (showRefresh = false) => {
+  const queryKey = ["payments", user?.id, serverId] as const;
+
+  const {
+    data,
+    error: queryError,
+    isPending,
+    isFetching,
+    refetch,
+  } = useQuery({
+    queryKey,
+    enabled: Boolean(serverId && user?.id),
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<PaymentsData> => {
       if (!serverId || !user?.id) {
-        setLoading(false);
-        return;
+        throw new Error("Server not found.");
       }
 
-      if (showRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
+      const { data: serverData, error: serverError } = await supabase
+        .from("servers")
+        .select("id, name, owner_user_id, currency_code")
+        .eq("id", serverId)
+        .maybeSingle();
+
+      if (serverError) throw serverError;
+
+      if (!serverData || serverData.owner_user_id !== user.id) {
+        throw new Error("Only the server owner can access payment records.");
       }
 
-      setError("");
+      const { data: paymentData, error: paymentError } = await supabase
+        .from("server_payments")
+        .select(
+          "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, payment_method, payment_reference, status, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
+        )
+        .eq("server_id", serverId)
+        .order("created_at", { ascending: false });
 
-      try {
-        const { data: serverData, error: serverError } = await supabase
-          .from("servers")
-          .select("id, name, owner_user_id, currency_code")
-          .eq("id", serverId)
-          .maybeSingle();
+      if (paymentError) throw paymentError;
 
-        if (serverError) throw serverError;
+      const records = (paymentData ?? []) as PaymentRecord[];
+      const playerIds = [
+        ...new Set(records.map((payment) => payment.player_id)),
+      ];
 
-        if (!serverData || serverData.owner_user_id !== user.id) {
-          setServer(null);
-          setPayments([]);
-          setPlayers({});
-          setError("Only the server owner can access payment records.");
-          return;
-        }
+      const playerMap: Record<string, PlayerRecord> = {};
 
-        setServer(serverData as ServerRecord);
-
-        const { data: paymentData, error: paymentError } = await supabase
-          .from("server_payments")
-          .select(
-            "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, payment_method, payment_reference, status, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
-          )
-          .eq("server_id", serverId)
-          .order("created_at", { ascending: false });
-
-        if (paymentError) throw paymentError;
-
-        const records = (paymentData ?? []) as PaymentRecord[];
-        setPayments(records);
-
-        const playerIds = [
-          ...new Set(records.map((payment) => payment.player_id)),
-        ];
-
-        if (playerIds.length === 0) {
-          setPlayers({});
-          return;
-        }
-
+      if (playerIds.length > 0) {
         const { data: playerData, error: playerError } = await supabase
           .from("players")
           .select("id, minecraft_username, discord_username")
+          .eq("server_id", serverId)
           .in("id", playerIds);
 
         if (playerError) throw playerError;
 
-        const playerMap: Record<string, PlayerRecord> = {};
-
         for (const player of (playerData ?? []) as PlayerRecord[]) {
           playerMap[player.id] = player;
         }
-
-        setPlayers(playerMap);
-      } catch (loadError) {
-        console.error("Unable to load payments:", loadError);
-        setError(getPaymentErrorMessage(loadError));
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
       }
+
+      return {
+        server: serverData as ServerRecord,
+        payments: records,
+        players: playerMap,
+      };
     },
-    [serverId, user?.id],
+  });
+
+  const server = data?.server ?? null;
+  const payments = data?.payments ?? [];
+  const players = data?.players ?? {};
+
+  const loadPayments = useCallback(
+    async (_showRefresh = false) => {
+      await refetch();
+    },
+    [refetch],
   );
 
+  // Subscribe to changes affecting payment records and player names.
   useEffect(() => {
-    void loadPayments();
-  }, [loadPayments]);
+    if (!serverId || !user?.id) return;
+
+    let active = true;
+
+    const invalidatePayments = () => {
+      if (active) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    };
+
+    const channel = supabase
+      .channel(`payments-page-${serverId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_payments",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidatePayments,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "players",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidatePayments,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "servers",
+          filter: `id=eq.${serverId}`,
+        },
+        invalidatePayments,
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Payments realtime subscription failed:", status);
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient, serverId, user?.id]);
+
+  // Refresh quietly when the user returns to the browser tab.
+  useEffect(() => {
+    if (!serverId || !user?.id) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [queryClient, serverId, user?.id]);
+
+  // Clear transient actions when changing account or server.
+  useEffect(() => {
+    setBusyPaymentId(null);
+    setReceiptUrl("");
+    setReceiptLoadingId(null);
+    setSuccess("");
+    setError("");
+  }, [serverId, user?.id]);
 
   const counts = useMemo(
     () => ({
@@ -185,6 +264,7 @@ export function usePayments() {
           : "Payment rejected successfully.",
       );
 
+      await queryClient.invalidateQueries({ queryKey });
       await loadPayments(true);
     } catch (reviewError) {
       console.error("Unable to review payment:", reviewError);
@@ -228,10 +308,10 @@ export function usePayments() {
     setFilter,
     search,
     setSearch,
-    loading,
-    refreshing,
+    loading: Boolean(serverId && user?.id && isPending),
+    refreshing: isFetching && !isPending,
     busyPaymentId,
-    error,
+    error: error || (queryError ? getPaymentErrorMessage(queryError) : ""),
     setError,
     success,
     setSuccess,

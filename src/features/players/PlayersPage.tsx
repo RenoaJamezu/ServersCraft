@@ -1,7 +1,8 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CircleAlert, LoaderCircle, Plus } from "lucide-react";
+import { ArrowLeft, CircleAlert, Plus } from "lucide-react";
 
+import Skeleton from "../../components/ui/Skeleton";
 import PlayerDialog from "./components/PlayerDialog";
 import PlayerStats from "./components/PlayerStats";
 import PlayerTable from "./components/PlayerTable";
@@ -15,6 +16,135 @@ import {
   type PlayerRecord,
   type StatusFilter,
 } from "./utils/playerHelpers";
+
+function PlayersPageSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="h-3 w-2" />
+        <Skeleton className="h-3 w-28" />
+        <Skeleton className="h-3 w-2" />
+        <Skeleton className="h-3 w-12" />
+      </div>
+
+      {/* Page heading */}
+      <section className="mt-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
+          <Skeleton className="mt-3 h-4 w-64 max-w-full" />
+        </div>
+
+        <Skeleton className="h-10 w-32 rounded-lg" />
+      </section>
+
+      {/* Player stats: 2 columns, 3 columns, then 5 columns */}
+      <section className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, index) => (
+          <div
+            key={index}
+            className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
+          >
+            <Skeleton
+              className={`h-3 ${index === 4 ? "w-32 max-w-full" : "w-24"}`}
+            />
+            <Skeleton className="mt-3 h-8 w-12" />
+          </div>
+        ))}
+      </section>
+
+      {/* Player toolbar and table */}
+      <section className="mt-8 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/30">
+        <div className="flex flex-col gap-3 border-b border-zinc-800 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <Skeleton className="h-10 w-full rounded-lg sm:max-w-xs" />
+          <Skeleton className="h-10 w-full rounded-lg sm:w-36" />
+        </div>
+
+        {/* Desktop table */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-zinc-900/70">
+              <tr>
+                {["w-16", "w-16", "w-14", "w-14", "w-20", "w-14"].map(
+                  (width, index) => (
+                    <th key={index} className="px-5 py-3.5">
+                      <Skeleton className={`h-3 ${width}`} />
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+
+            <tbody>
+              {Array.from({ length: 5 }).map((_, index) => (
+                <tr key={index} className="border-t border-zinc-800">
+                  <td className="px-5 py-4">
+                    <Skeleton className="h-4 w-28" />
+                    <Skeleton className="mt-2 h-3 w-36" />
+                  </td>
+
+                  <td className="px-5 py-4">
+                    <Skeleton className="h-3 w-24" />
+                  </td>
+
+                  <td className="px-5 py-4">
+                    <Skeleton className="h-3 w-20" />
+                  </td>
+
+                  <td className="px-5 py-4">
+                    <Skeleton className="h-6 w-16 rounded-full" />
+                  </td>
+
+                  <td className="px-5 py-4">
+                    <Skeleton className="h-6 w-20 rounded-full" />
+                    <Skeleton className="mt-2 h-3 w-24" />
+                  </td>
+
+                  <td className="px-5 py-4 text-right">
+                    <Skeleton className="ml-auto h-8 w-14 rounded-lg" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile player cards */}
+        <div className="divide-y divide-zinc-800 md:hidden">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="flex items-start gap-3 p-4">
+              <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-5 w-14 rounded-full" />
+                </div>
+
+                <Skeleton className="mt-2 h-3 w-32 max-w-full" />
+                <Skeleton className="mt-2 h-3 w-28" />
+
+                <div className="mt-3">
+                  <Skeleton className="h-6 w-24 rounded-full" />
+                  <Skeleton className="mt-2 h-3 w-28" />
+                </div>
+
+                <Skeleton className="mt-3 h-3 w-40 max-w-full" />
+                <Skeleton className="mt-3 h-3 w-20" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Table footer */}
+        <div className="border-t border-zinc-800 px-4 py-3">
+          <Skeleton className="h-3 w-36" />
+        </div>
+      </section>
+    </div>
+  );
+}
 
 export default function PlayersPage() {
   const { serverId } = useParams<{ serverId: string }>();
@@ -144,14 +274,7 @@ export default function PlayersPage() {
   }
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex items-center gap-3 text-sm text-zinc-400">
-          <LoaderCircle size={21} className="animate-spin text-emerald-400" />
-          Loading players...
-        </div>
-      </div>
-    );
+    return <PlayersPageSkeleton />;
   }
 
   if (error || !server) {

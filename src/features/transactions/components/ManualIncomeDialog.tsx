@@ -135,9 +135,9 @@ export default function ManualIncomeDialog({
         aria-modal="true"
         aria-labelledby="manual-income-title"
         aria-describedby="manual-income-description"
-        className="my-auto w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/40"
+        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/40"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-zinc-800 px-5 py-5 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800 px-5 py-5 sm:px-6">
           <div className="min-w-0">
             <h2
               id="manual-income-title"
@@ -165,8 +165,11 @@ export default function ManualIncomeDialog({
           </button>
         </div>
 
-        <form onSubmit={(event) => void handleSubmit(event)}>
-          <div className="space-y-5 p-5 sm:p-6">
+        <form
+          onSubmit={(event) => void handleSubmit(event)}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 sm:p-6">
             <div>
               <label htmlFor="income-amount" className={labelClassName}>
                 Amount ({currencyCode})
@@ -249,7 +252,7 @@ export default function ManualIncomeDialog({
             )}
           </div>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-zinc-800 bg-zinc-900/20 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+          <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-zinc-800 bg-zinc-900/20 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
             <button
               type="button"
               onClick={onClose}

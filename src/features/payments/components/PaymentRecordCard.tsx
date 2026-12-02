@@ -20,6 +20,9 @@ type PaymentRecordCardProps = {
   currency: string;
   busy: boolean;
   receiptLoading: boolean;
+  canViewReceipt: boolean;
+  canApprove: boolean;
+  canReject: boolean;
   onApprove: (payment: PaymentRecord) => void;
   onReject: (payment: PaymentRecord) => void;
   onViewReceipt: (payment: PaymentRecord) => void;
@@ -31,10 +34,16 @@ export default function PaymentRecordCard({
   currency,
   busy,
   receiptLoading,
+  canViewReceipt,
+  canApprove,
+  canReject,
   onApprove,
   onReject,
   onViewReceipt,
 }: PaymentRecordCardProps) {
+  const canReviewPendingPayment =
+    payment.status === "pending" && (canApprove || canReject);
+
   return (
     <article className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 transition-colors hover:border-zinc-700 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -97,24 +106,26 @@ export default function PaymentRecordCard({
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-5">
-        <button
-          type="button"
-          onClick={() => onViewReceipt(payment)}
-          disabled={!payment.receipt_path || receiptLoading}
-          className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {receiptLoading ? (
-            <Loader2 size={16} className="animate-spin" />
-          ) : (
-            <ImageIcon size={16} />
+      {(canViewReceipt || canReviewPendingPayment) && (
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-5">
+          {canViewReceipt && (
+            <button
+              type="button"
+              onClick={() => onViewReceipt(payment)}
+              disabled={!payment.receipt_path || receiptLoading}
+              className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {receiptLoading ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <ImageIcon size={16} />
+              )}
+              View receipt
+              {payment.receipt_path && <ExternalLink size={14} />}
+            </button>
           )}
-          View receipt
-          {payment.receipt_path && <ExternalLink size={14} />}
-        </button>
 
-        {payment.status === "pending" && (
-          <>
+          {payment.status === "pending" && canReject && (
             <button
               type="button"
               onClick={() => onReject(payment)}
@@ -128,7 +139,9 @@ export default function PaymentRecordCard({
               )}
               Reject
             </button>
+          )}
 
+          {payment.status === "pending" && canApprove && (
             <button
               type="button"
               onClick={() => onApprove(payment)}
@@ -142,9 +155,9 @@ export default function PaymentRecordCard({
               )}
               Approve
             </button>
-          </>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </article>
   );
 }

@@ -21,6 +21,10 @@ type ServerInfo = {
   timezone: string;
 };
 
+type ServerPermission = {
+  permission_key: string;
+};
+
 type ManualIncomeInput = {
   amount: number;
   date_received: string;
@@ -37,6 +41,9 @@ type TransactionsData = {
   server: ServerInfo;
   payments: PlayerPaymentRecord[];
   manualIncome: ManualIncomeRecord[];
+  canViewPayments: boolean;
+  canViewIncome: boolean;
+  canManageIncome: boolean;
 };
 
 const PAYMENT_SELECT =
@@ -72,91 +79,118 @@ export function useTransactions() {
         throw new Error("Server not found.");
       }
 
-      const [
-        { data: serverData, error: serverError },
-        { data: paymentData, error: paymentError },
-        { data: incomeData, error: incomeError },
-      ] = await Promise.all([
-        supabase
-          .from("servers")
-          .select("id, name, owner_user_id, currency_code, timezone")
-          .eq("id", serverId)
-          .maybeSingle(),
-
-        supabase
-          .from("server_payments")
-          .select(PAYMENT_SELECT)
-          .eq("server_id", serverId)
-          .order("created_at", { ascending: false }),
-
-        supabase
-          .from("server_income_entries")
-          .select(
-            "id, server_id, amount, date_received, description, notes, created_at, updated_at",
-          )
-          .eq("server_id", serverId)
-          .order("date_received", { ascending: false })
-          .order("created_at", { ascending: false }),
-      ]);
+      const { data: serverData, error: serverError } = await supabase
+        .from("servers")
+        .select("id, name, owner_user_id, currency_code, timezone")
+        .eq("id", serverId)
+        .maybeSingle();
 
       if (serverError) throw serverError;
-      if (paymentError) throw paymentError;
-      if (incomeError) throw incomeError;
 
       if (!serverData) {
         throw new Error("Server not found or you do not have access.");
       }
 
-      if (serverData.owner_user_id !== user.id) {
-        throw new Error("Only the server owner can access transactions.");
-      }
+      const isServerOwner = serverData.owner_user_id === user.id;
 
-      const paymentRows = paymentData ?? [];
-      const playerIds = [
-        ...new Set(paymentRows.map((payment) => payment.player_id)),
-      ];
+      let canViewPayments = isServerOwner;
+      let canViewIncome = isServerOwner;
+      let canManageIncome = isServerOwner;
 
-      let playerMap = new Map<string, string>();
+      if (!isServerOwner) {
+        const { data: permissionData, error: permissionError } =
+          await supabase.rpc("get_server_permissions", {
+            p_server_id: serverId,
+          });
 
-      if (playerIds.length > 0) {
-        const { data: playerData, error: playerError } = await supabase
-          .from("players")
-          .select("id, minecraft_username")
-          .eq("server_id", serverId)
-          .in("id", playerIds);
+        if (permissionError) throw permissionError;
 
-        if (playerError) throw playerError;
-
-        playerMap = new Map(
-          (playerData ?? []).map((player: PlayerInfo) => [
-            player.id,
-            player.minecraft_username,
-          ]),
+        const permissionKeys = new Set(
+          ((permissionData ?? []) as ServerPermission[]).map(
+            (permission) => permission.permission_key,
+          ),
         );
+
+        canViewPayments = permissionKeys.has("payments.view");
+        canViewIncome = permissionKeys.has("income.view");
+        canManageIncome = permissionKeys.has("income.manage");
       }
 
-      const mappedPayments: PlayerPaymentRecord[] = paymentRows.map(
-        (payment) => ({
+      if (!canViewPayments && !canViewIncome) {
+        throw new Error("You do not have permission to view transactions.");
+      }
+
+      let paymentRows: PlayerPaymentRecord[] = [];
+      let incomeRows: ManualIncomeRecord[] = [];
+
+      if (canViewPayments) {
+        const { data: paymentData, error: paymentError } = await supabase
+          .from("server_payments")
+          .select(PAYMENT_SELECT)
+          .eq("server_id", serverId)
+          .order("created_at", { ascending: false });
+
+        if (paymentError) throw paymentError;
+
+        const rows = paymentData ?? [];
+        const playerIds = [
+          ...new Set(rows.map((payment) => payment.player_id)),
+        ];
+
+        let playerMap = new Map<string, string>();
+
+        if (playerIds.length > 0) {
+          const { data: playerData, error: playerError } = await supabase
+            .from("players")
+            .select("id, minecraft_username")
+            .eq("server_id", serverId)
+            .in("id", playerIds);
+
+          if (playerError) throw playerError;
+
+          playerMap = new Map(
+            (playerData ?? []).map((player: PlayerInfo) => [
+              player.id,
+              player.minecraft_username,
+            ]),
+          );
+        }
+
+        paymentRows = rows.map((payment) => ({
           ...payment,
           amount: Number(payment.amount),
           monthly_fee_snapshot: Number(payment.monthly_fee_snapshot),
           months_purchased: Number(payment.months_purchased),
           status: payment.status as PaymentStatus,
           player_username: playerMap.get(payment.player_id) ?? "Unknown player",
-        }),
-      );
+        }));
+      }
 
-      const mappedIncome: ManualIncomeRecord[] = (incomeData ?? []).map(
-        (income) => ({
+      if (canViewIncome) {
+        const { data: incomeData, error: incomeError } = await supabase
+          .from("server_income_entries")
+          .select(
+            "id, server_id, amount, date_received, description, notes, created_at, updated_at",
+          )
+          .eq("server_id", serverId)
+          .order("date_received", { ascending: false })
+          .order("created_at", { ascending: false });
+
+        if (incomeError) throw incomeError;
+
+        incomeRows = (incomeData ?? []).map((income) => ({
           ...income,
           amount: Number(income.amount),
-        }),
-      );
+        }));
+      }
 
       return {
         server: serverData,
-        payments: mappedPayments,
-        manualIncome: mappedIncome,
+        payments: paymentRows,
+        manualIncome: incomeRows,
+        canViewPayments,
+        canViewIncome,
+        canManageIncome,
       };
     },
   });
@@ -166,6 +200,9 @@ export function useTransactions() {
   const manualIncome = data?.manualIncome ?? [];
 
   const isOwner = Boolean(user?.id && server?.owner_user_id === user.id);
+  const canViewPayments = data?.canViewPayments ?? false;
+  const canViewIncome = data?.canViewIncome ?? false;
+  const canManageIncome = data?.canManageIncome ?? false;
 
   const loadTransactions = useCallback(async () => {
     await refetch();
@@ -377,8 +414,8 @@ export function useTransactions() {
 
   const saveManualIncome = useCallback(
     async (input: ManualIncomeInput, entryId?: string) => {
-      if (!serverId || !isOwner) {
-        throw new Error("Only the server owner can manage manual income.");
+      if (!serverId || !canManageIncome) {
+        throw new Error("You do not have permission to manage manual income.");
       }
 
       setSaving(true);
@@ -418,13 +455,13 @@ export function useTransactions() {
         setSaving(false);
       }
     },
-    [serverId, isOwner, queryClient, queryKey, loadTransactions],
+    [serverId, canManageIncome, queryClient, queryKey, loadTransactions],
   );
 
   const deleteManualIncome = useCallback(
     async (entryId: string) => {
-      if (!serverId || !isOwner) {
-        throw new Error("Only the server owner can delete manual income.");
+      if (!serverId || !canManageIncome) {
+        throw new Error("You do not have permission to delete manual income.");
       }
 
       setSaving(true);
@@ -446,7 +483,7 @@ export function useTransactions() {
         setSaving(false);
       }
     },
-    [serverId, isOwner, queryClient, queryKey, loadTransactions],
+    [serverId, canManageIncome, queryClient, queryKey, loadTransactions],
   );
 
   return {
@@ -460,6 +497,9 @@ export function useTransactions() {
     error: queryError ? getErrorMessage(queryError) : null,
     saving,
     isOwner,
+    canViewPayments,
+    canViewIncome,
+    canManageIncome,
     transactionFilter,
     setTransactionFilter,
     statusFilter,

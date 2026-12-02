@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { CircleAlert, Plus, RefreshCw } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { Plus, RefreshCw } from "lucide-react";
 import ExpenseDialog from "./components/ExpenseDialog";
 import ExpenseFilters from "./components/ExpenseFilters";
 import ExpenseStats from "./components/ExpenseStats";
@@ -8,8 +8,13 @@ import ExpenseTable from "./components/ExpenseTable";
 import { useExpenses } from "./hooks/useExpenses";
 import type { ExpenseRecord } from "./utils/expenseHelpers";
 import Skeleton from "../../components/ui/Skeleton";
+import PageError from "../../components/ui/PageError";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import { showError, showSuccess } from "../../utils/toast";
 
 export default function ExpensesPage() {
+  const { serverId } = useParams<{ serverId: string }>();
+
   const {
     server,
     expenses,
@@ -23,31 +28,33 @@ export default function ExpensesPage() {
     refresh,
     saveExpense,
     deleteExpense,
-    isOwner,
+    canManageExpenses,
   } = useExpenses();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState<ExpenseRecord | null>(
     null,
   );
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [expenseToDelete, setExpenseToDelete] = useState<ExpenseRecord | null>(
+    null,
+  );
 
   function handleAddExpense() {
     setSelectedExpense(null);
-    setActionError(null);
     setDialogOpen(true);
   }
 
   function handleEditExpense(expenseId: string) {
+    if (!canManageExpenses) return;
+
     const expense = expenses.find((item) => item.id === expenseId);
 
     if (!expense) {
-      setActionError("This expense could not be found. Refresh the page.");
+      showError("Expense not found", "Refresh the page and try again.");
       return;
     }
 
     setSelectedExpense(expense);
-    setActionError(null);
     setDialogOpen(true);
   }
 
@@ -60,42 +67,69 @@ export default function ExpensesPage() {
     },
     expenseId?: string,
   ) {
-    await saveExpense(input, expenseId);
-    setDialogOpen(false);
-    setSelectedExpense(null);
-  }
-
-  async function handleDeleteExpense(expenseId: string) {
-    const expense = expenses.find((item) => item.id === expenseId);
-
-    if (!expense) {
-      setActionError("This expense could not be found. Refresh the page.");
+    if (!canManageExpenses) {
+      showError("Permission denied", "You cannot manage expenses.");
       return;
     }
 
-    const confirmed = window.confirm(
-      `Delete "${expense.description}"? This action cannot be undone.`,
-    );
-
-    if (!confirmed) return;
-
-    setActionError(null);
-
     try {
-      await deleteExpense(expenseId);
-    } catch (deleteError) {
-      setActionError(
-        deleteError instanceof Error
-          ? deleteError.message
-          : "Unable to delete this expense.",
+      await saveExpense(input, expenseId);
+
+      setDialogOpen(false);
+      setSelectedExpense(null);
+
+      showSuccess(
+        expenseId ? "Expense updated" : "Expense added",
+        expenseId
+          ? "The expense has been updated successfully."
+          : "The new expense has been recorded.",
+      );
+    } catch (saveError) {
+      showError(
+        "Unable to save expense",
+        saveError instanceof Error ? saveError.message : "Please try again.",
       );
     }
   }
 
-  if (loading && !server) {
+  function handleRequestDelete(expenseId: string) {
+    if (!canManageExpenses) return;
+
+    const expense = expenses.find((item) => item.id === expenseId);
+
+    if (!expense) {
+      showError("Expense not found", "Refresh the page and try again.");
+      return;
+    }
+
+    setExpenseToDelete(expense);
+  }
+
+  async function handleConfirmDelete() {
+    if (!expenseToDelete || !canManageExpenses) return;
+
+    try {
+      await deleteExpense(expenseToDelete.id);
+
+      showSuccess(
+        "Expense deleted",
+        `"${expenseToDelete.description}" has been deleted.`,
+      );
+
+      setExpenseToDelete(null);
+    } catch (deleteError) {
+      showError(
+        "Unable to delete expense",
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Please try again.",
+      );
+    }
+  }
+
+  if (loading && !server && !error) {
     return (
       <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-        {/* Breadcrumb */}
         <div className="mb-5 flex items-center gap-2">
           <Skeleton className="h-4 w-16" />
           <Skeleton className="h-3 w-2" />
@@ -104,7 +138,6 @@ export default function ExpensesPage() {
           <Skeleton className="h-4 w-16" />
         </div>
 
-        {/* Heading and actions */}
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1 space-y-3">
             <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
@@ -117,7 +150,6 @@ export default function ExpensesPage() {
           </div>
         </div>
 
-        {/* Expense overview */}
         <section className="mt-10 border-t border-zinc-800 pt-6">
           <Skeleton className="mb-4 h-4 w-32" />
 
@@ -138,7 +170,6 @@ export default function ExpensesPage() {
           </div>
         </section>
 
-        {/* Expense history */}
         <section className="mt-10 border-t border-zinc-800 pt-6">
           <div className="mb-5 space-y-2">
             <Skeleton className="h-6 w-36" />
@@ -185,27 +216,21 @@ export default function ExpensesPage() {
 
   if (error && !server) {
     return (
-      <div className="mx-auto flex min-h-[60vh] w-full max-w-md flex-col items-center justify-center px-5">
-        <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 p-7 text-center">
-          <CircleAlert size={28} className="mx-auto text-red-400" />
+      <PageError
+        title="Unable to load expenses"
+        description={error}
+        serverId={serverId}
+      />
+    );
+  }
 
-          <h1 className="mt-4 text-lg font-semibold text-zinc-100">
-            Unable to load expenses
-          </h1>
-
-          <p className="mt-2 text-sm leading-6 text-zinc-400">{error}</p>
-
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={loading}
-            className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-            Try again
-          </button>
-        </div>
-      </div>
+  if (!server) {
+    return (
+      <PageError
+        title="Unable to open expenses"
+        description="This server is unavailable."
+        serverId={serverId}
+      />
     );
   }
 
@@ -221,18 +246,12 @@ export default function ExpensesPage() {
 
         <span aria-hidden="true">/</span>
 
-        {server?.id ? (
-          <Link
-            to={`/servers/${server.id}`}
-            className="max-w-[180px] truncate transition hover:text-zinc-200"
-          >
-            {server.name}
-          </Link>
-        ) : (
-          <span className="max-w-[180px] truncate text-zinc-400">
-            {server?.name ?? "Server"}
-          </span>
-        )}
+        <Link
+          to={`/servers/${server.id}`}
+          className="max-w-[180px] truncate transition hover:text-zinc-200"
+        >
+          {server.name}
+        </Link>
 
         <span aria-hidden="true">/</span>
         <span className="text-zinc-300">Expenses</span>
@@ -245,8 +264,7 @@ export default function ExpensesPage() {
           </h1>
 
           <p className="mt-2 text-sm leading-7 text-zinc-400">
-            Track your server's operating expenses
-            {server?.name ? ` for ${server.name}` : ""}.
+            Track your server's operating expenses for {server.name}.
           </p>
         </div>
 
@@ -261,7 +279,7 @@ export default function ExpensesPage() {
             Refresh
           </button>
 
-          {isOwner && (
+          {canManageExpenses && (
             <button
               type="button"
               onClick={handleAddExpense}
@@ -278,25 +296,12 @@ export default function ExpensesPage() {
       {error && (
         <div
           role="alert"
-          className="mt-8 flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/5 p-4"
+          className="mt-8 rounded-xl border border-red-500/20 bg-red-500/5 p-4"
         >
-          <CircleAlert size={18} className="mt-0.5 shrink-0 text-red-400" />
-
-          <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-semibold text-red-400">
-              Unable to refresh expenses
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-zinc-400">{error}</p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={loading}
-            className="shrink-0 rounded-lg border border-red-400/20 px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:opacity-50"
-          >
-            Retry
-          </button>
+          <h2 className="text-sm font-semibold text-red-400">
+            Unable to refresh expenses
+          </h2>
+          <p className="mt-1 text-sm leading-6 text-zinc-400">{error}</p>
         </div>
       )}
 
@@ -307,7 +312,7 @@ export default function ExpensesPage() {
 
         <ExpenseStats
           stats={stats}
-          currencyCode={server?.currency_code ?? "PHP"}
+          currencyCode={server.currency_code ?? "PHP"}
         />
       </section>
 
@@ -325,24 +330,6 @@ export default function ExpensesPage() {
         </div>
 
         <ExpenseFilters search={search} onSearchChange={setSearch} />
-
-        {actionError && (
-          <div
-            role="alert"
-            className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400"
-          >
-            <p>{actionError}</p>
-
-            <button
-              type="button"
-              onClick={() => setActionError(null)}
-              aria-label="Dismiss error"
-              className="shrink-0 rounded p-1 text-red-400/70 transition hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50"
-            >
-              ×
-            </button>
-          </div>
-        )}
 
         <div className="mt-4">
           {loading ? (
@@ -380,28 +367,47 @@ export default function ExpensesPage() {
           ) : (
             <ExpenseTable
               expenses={filteredExpenses}
-              currencyCode={server?.currency_code ?? "PHP"}
-              timezone={server?.timezone ?? "Asia/Manila"}
+              currencyCode={server.currency_code ?? "PHP"}
+              timezone={server.timezone ?? "Asia/Manila"}
+              canManageExpenses={canManageExpenses}
               onEdit={handleEditExpense}
-              onDelete={(id) => void handleDeleteExpense(id)}
+              onDelete={handleRequestDelete}
               saving={saving}
             />
           )}
         </div>
       </section>
 
-      <ExpenseDialog
-        open={dialogOpen}
-        expense={selectedExpense}
-        currencyCode={server?.currency_code ?? "PHP"}
-        saving={saving}
-        onClose={() => {
-          if (saving) return;
-          setDialogOpen(false);
-          setSelectedExpense(null);
-        }}
-        onSave={handleSaveExpense}
-      />
+      {canManageExpenses && (
+        <ExpenseDialog
+          open={dialogOpen}
+          expense={selectedExpense}
+          currencyCode={server.currency_code ?? "PHP"}
+          saving={saving}
+          onClose={() => {
+            if (saving) return;
+            setDialogOpen(false);
+            setSelectedExpense(null);
+          }}
+          onSave={handleSaveExpense}
+        />
+      )}
+
+      {expenseToDelete && (
+        <ConfirmDialog
+          title="Delete expense?"
+          description={`Are you sure you want to delete "${expenseToDelete.description}"? This action cannot be undone.`}
+          confirmLabel="Delete expense"
+          cancelLabel="Keep expense"
+          variant="danger"
+          busy={saving}
+          onCancel={() => {
+            if (saving) return;
+            setExpenseToDelete(null);
+          }}
+          onConfirm={() => void handleConfirmDelete()}
+        />
+      )}
     </main>
   );
 }

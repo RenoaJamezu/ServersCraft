@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, CheckCheck, LoaderCircle, X } from "lucide-react";
+import { Bell, Check, CheckCheck, LoaderCircle, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   useNotifications,
@@ -21,41 +21,89 @@ function formatNotificationDate(value: string) {
 
 type NotificationItemProps = {
   notification: UserNotification;
+  responding: boolean;
   onClick: () => void;
+  onRespond: (accept: boolean) => void;
 };
 
-function NotificationItem({ notification, onClick }: NotificationItemProps) {
+function NotificationItem({
+  notification,
+  responding,
+  onClick,
+  onRespond,
+}: NotificationItemProps) {
   const isUnread = notification.read_at === null;
+  const notificationType = notification.notification_type;
+
+  const isStaffInvitation = notificationType === "staff_invitation";
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex w-full gap-3 border-b border-zinc-800/80 px-4 py-3 text-left transition last:border-b-0 hover:bg-zinc-800/60 ${
+    <div
+      className={`border-b border-zinc-800/80 px-4 py-3 last:border-b-0 ${
         isUnread ? "bg-emerald-400/[0.04]" : ""
       }`}
     >
-      <span
-        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-          isUnread ? "bg-emerald-400" : "bg-transparent"
-        }`}
-        aria-hidden="true"
-      />
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex w-full gap-3 text-left transition hover:opacity-80"
+      >
+        <span
+          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+            isUnread ? "bg-emerald-400" : "bg-transparent"
+          }`}
+          aria-hidden="true"
+        />
 
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-zinc-100">
-          {notification.title}
-        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-zinc-100">
+            {notification.title}
+          </span>
 
-        <span className="mt-1 block text-xs leading-5 text-zinc-400">
-          {notification.message}
-        </span>
+          <span className="mt-1 block text-xs leading-5 text-zinc-400">
+            {notification.message}
+          </span>
 
-        <span className="mt-2 block text-[11px] text-zinc-600">
-          {formatNotificationDate(notification.created_at)}
+          <span className="mt-2 block text-[11px] text-zinc-600">
+            {formatNotificationDate(notification.created_at)}
+          </span>
         </span>
-      </span>
-    </button>
+      </button>
+
+      {isStaffInvitation && (
+        <div className="ml-5 mt-3">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onRespond(true)}
+              disabled={responding}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-400 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {responding ? (
+                <LoaderCircle size={14} className="animate-spin" />
+              ) : (
+                <Check size={14} />
+              )}
+              Accept
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onRespond(false)}
+              disabled={responding}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {responding ? (
+                <LoaderCircle size={14} className="animate-spin" />
+              ) : (
+                <X size={14} />
+              )}
+              Reject
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -70,8 +118,11 @@ export default function NotificationBell() {
     unreadCount,
     loading,
     error,
+    actionError,
+    respondingInvitationId,
     markAsRead,
     markAllAsRead,
+    respondToStaffInvitation,
   } = useNotifications();
 
   useEffect(() => {
@@ -102,6 +153,11 @@ export default function NotificationBell() {
   }, [open]);
 
   async function handleNotificationClick(notification: UserNotification) {
+    // Pending invitations have their own Accept/Reject actions.
+    if (notification.notification_type === "staff_invitation") {
+      return;
+    }
+
     if (notification.read_at === null) {
       const success = await markAsRead(notification.id);
 
@@ -109,7 +165,17 @@ export default function NotificationBell() {
     }
 
     setOpen(false);
-    navigate(notification.action_url);
+
+    if (notification.action_url) {
+      navigate(notification.action_url);
+    }
+  }
+
+  async function handleInvitationResponse(
+    notification: UserNotification,
+    accept: boolean,
+  ) {
+    await respondToStaffInvitation(notification, accept);
   }
 
   async function handleMarkAllAsRead() {
@@ -178,6 +244,15 @@ export default function NotificationBell() {
             </div>
           </div>
 
+          {actionError && (
+            <div
+              role="alert"
+              className="border-b border-red-500/20 bg-red-500/10 px-4 py-3 text-xs text-red-300"
+            >
+              {actionError}
+            </div>
+          )}
+
           <div className="max-h-[420px] overflow-y-auto">
             {loading ? (
               <div className="flex items-center justify-center gap-2 px-4 py-10 text-sm text-zinc-500">
@@ -207,7 +282,13 @@ export default function NotificationBell() {
                 <NotificationItem
                   key={notification.id}
                   notification={notification}
+                  responding={
+                    respondingInvitationId === notification.related_id
+                  }
                   onClick={() => void handleNotificationClick(notification)}
+                  onRespond={(accept) =>
+                    void handleInvitationResponse(notification, accept)
+                  }
                 />
               ))
             )}

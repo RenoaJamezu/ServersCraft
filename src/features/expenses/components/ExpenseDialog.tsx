@@ -139,9 +139,9 @@ export default function ExpenseDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="expense-dialog-title"
-        className="my-auto w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-5 sm:px-6">
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 px-5 py-5 sm:px-6">
           <div>
             <h2
               id="expense-dialog-title"
@@ -166,110 +166,115 @@ export default function ExpenseDialog({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 p-5 sm:p-6">
-          <div>
-            <label
-              htmlFor="expense-amount"
-              className="mb-2 block text-sm font-medium text-zinc-300"
-            >
-              Amount ({currencyCode})
-            </label>
+        <form
+          onSubmit={handleSubmit}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 sm:p-6">
+            <div>
+              <label
+                htmlFor="expense-amount"
+                className="mb-2 block text-sm font-medium text-zinc-300"
+              >
+                Amount ({currencyCode})
+              </label>
 
-            <input
-              id="expense-amount"
-              type="number"
-              min="0.01"
-              step="0.01"
-              inputMode="decimal"
-              required
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              placeholder="0.00"
-              disabled={saving}
-              className={inputClassName}
-            />
+              <input
+                id="expense-amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                required
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                placeholder="0.00"
+                disabled={saving}
+                className={inputClassName}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="expense-date"
+                className="mb-2 block text-sm font-medium text-zinc-300"
+              >
+                Date incurred
+              </label>
+
+              <input
+                id="expense-date"
+                type="date"
+                required
+                max={getTodayDate()}
+                value={dateIncurred}
+                onChange={(event) => setDateIncurred(event.target.value)}
+                disabled={saving}
+                className={inputClassName}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="expense-description"
+                className="mb-2 block text-sm font-medium text-zinc-300"
+              >
+                Description
+              </label>
+
+              <input
+                id="expense-description"
+                type="text"
+                required
+                maxLength={200}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="e.g. Server hosting"
+                disabled={saving}
+                className={inputClassName}
+              />
+
+              <p className="mt-1.5 text-right text-xs text-zinc-500">
+                {description.length}/200
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="expense-notes"
+                className="mb-2 block text-sm font-medium text-zinc-300"
+              >
+                Notes{" "}
+                <span className="font-normal text-zinc-500">(optional)</span>
+              </label>
+
+              <textarea
+                id="expense-notes"
+                rows={3}
+                maxLength={2000}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Additional details..."
+                disabled={saving}
+                className={`${inputClassName} resize-y`}
+              />
+
+              <p className="mt-1.5 text-right text-xs text-zinc-500">
+                {notes.length}/2000
+              </p>
+            </div>
+
+            {(validationError || saveError) && (
+              <p
+                role="alert"
+                className="rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-sm text-red-400"
+              >
+                {validationError || saveError}
+              </p>
+            )}
           </div>
 
-          <div>
-            <label
-              htmlFor="expense-date"
-              className="mb-2 block text-sm font-medium text-zinc-300"
-            >
-              Date incurred
-            </label>
-
-            <input
-              id="expense-date"
-              type="date"
-              required
-              max={getTodayDate()}
-              value={dateIncurred}
-              onChange={(event) => setDateIncurred(event.target.value)}
-              disabled={saving}
-              className={inputClassName}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="expense-description"
-              className="mb-2 block text-sm font-medium text-zinc-300"
-            >
-              Description
-            </label>
-
-            <input
-              id="expense-description"
-              type="text"
-              required
-              maxLength={200}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="e.g. Server hosting"
-              disabled={saving}
-              className={inputClassName}
-            />
-
-            <p className="mt-1.5 text-right text-xs text-zinc-500">
-              {description.length}/200
-            </p>
-          </div>
-
-          <div>
-            <label
-              htmlFor="expense-notes"
-              className="mb-2 block text-sm font-medium text-zinc-300"
-            >
-              Notes{" "}
-              <span className="font-normal text-zinc-500">(optional)</span>
-            </label>
-
-            <textarea
-              id="expense-notes"
-              rows={3}
-              maxLength={2000}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              placeholder="Additional details..."
-              disabled={saving}
-              className={`${inputClassName} resize-y`}
-            />
-
-            <p className="mt-1.5 text-right text-xs text-zinc-500">
-              {notes.length}/2000
-            </p>
-          </div>
-
-          {(validationError || saveError) && (
-            <p
-              role="alert"
-              className="rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-sm text-red-400"
-            >
-              {validationError || saveError}
-            </p>
-          )}
-
-          <div className="flex flex-col-reverse gap-2 border-t border-zinc-800 pt-5 sm:flex-row sm:justify-end">
+          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-zinc-800 p-5 sm:flex-row sm:justify-end sm:px-6">
             <button
               type="button"
               onClick={onClose}

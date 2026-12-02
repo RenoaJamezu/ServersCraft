@@ -1,13 +1,16 @@
 import { RefreshCw } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import MonthlyReportChart from "./components/MonthlyReportChart";
 import ReportBreakdown from "./components/ReportBreakdown";
 import ReportPeriodFilter from "./components/ReportPeriodFilter";
 import ReportStats from "./components/ReportStats";
 import { useReports } from "./hooks/useReports";
 import Skeleton from "../../components/ui/Skeleton";
+import PageError from "../../components/ui/PageError";
 
 export default function ReportsPage() {
+  const { serverId } = useParams<{ serverId: string }>();
+
   const {
     server,
     summary,
@@ -22,7 +25,6 @@ export default function ReportsPage() {
   if (loading && !server) {
     return (
       <main className="mx-auto max-w-5xl space-y-8 px-5 py-8 sm:px-8 sm:py-10">
-        {/* Breadcrumb and heading */}
         <div className="space-y-5">
           <nav className="flex items-center gap-2">
             <Skeleton className="h-3 w-16" />
@@ -45,7 +47,6 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        {/* Financial overview */}
         <section className="space-y-4">
           <div>
             <Skeleton className="h-5 w-40" />
@@ -71,7 +72,6 @@ export default function ReportsPage() {
           </div>
         </section>
 
-        {/* Monthly comparison chart */}
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -108,7 +108,6 @@ export default function ReportsPage() {
           </div>
         </section>
 
-        {/* Financial breakdown */}
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
           <div>
             <Skeleton className="h-5 w-44" />
@@ -156,23 +155,11 @@ export default function ReportsPage() {
 
   if (error || !server) {
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-5xl items-center justify-center px-5 py-8 sm:px-8 sm:py-10">
-        <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
-          <h2 className="font-semibold text-red-400">Unable to load reports</h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-400">
-            {error || "Server information is unavailable."}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            className="mt-5 inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
-          >
-            <RefreshCw size={15} />
-            Try again
-          </button>
-        </div>
-      </div>
+      <PageError
+        title="Unable to load reports"
+        description={error || "Server information is unavailable."}
+        serverId={serverId}
+      />
     );
   }
 
@@ -211,7 +198,7 @@ export default function ReportsPage() {
               disabled={loading}
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <RefreshCw size={15} />
+              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
               Refresh
             </button>
           </div>

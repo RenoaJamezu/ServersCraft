@@ -11,6 +11,7 @@ type TransactionTableProps = {
   transactions: TransactionRecord[];
   currencyCode?: string;
   timezone?: string;
+  canManageIncome?: boolean;
   onEditManualIncome: (id: string) => void;
   onDeleteManualIncome: (id: string) => void;
 };
@@ -36,6 +37,7 @@ export default function TransactionTable({
   transactions,
   currencyCode = "PHP",
   timezone = "Asia/Manila",
+  canManageIncome = false,
   onEditManualIncome,
   onDeleteManualIncome,
 }: TransactionTableProps) {
@@ -79,7 +81,7 @@ export default function TransactionTable({
                 Amount
               </th>
               <th className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Actions
+                {canManageIncome ? "Actions" : " "}
               </th>
             </tr>
           </thead>
@@ -150,7 +152,7 @@ export default function TransactionTable({
                   </td>
 
                   <td className="px-5 py-4">
-                    {isManualIncome ? (
+                    {isManualIncome && canManageIncome ? (
                       <div className="flex justify-end gap-1">
                         <button
                           type="button"

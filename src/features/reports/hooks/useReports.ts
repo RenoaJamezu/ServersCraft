@@ -99,7 +99,22 @@ export function useReports() {
       }
 
       if (serverData.owner_user_id !== user.id) {
-        throw new Error("Only the server owner can access reports.");
+        const { data: permissionsData, error: permissionsError } =
+          await supabase.rpc("get_server_permissions", {
+            p_server_id: serverId,
+          });
+
+        if (permissionsError) throw permissionsError;
+
+        const permissionKeys = new Set(
+          ((permissionsData ?? []) as { permission_key: string }[]).map(
+            (permission) => permission.permission_key,
+          ),
+        );
+
+        if (!permissionKeys.has("reports.view")) {
+          throw new Error("You do not have permission to view reports.");
+        }
       }
 
       const timezone = serverData.timezone || "Asia/Manila";

@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
+import { showError, showSuccess } from "../../../utils/toast";
 import {
   getErrorMessage,
   type JoinRequest,
@@ -28,8 +29,6 @@ export function useJoinRequests() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState("");
-  const [actionSuccess, setActionSuccess] = useState("");
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(
     null,
   );
@@ -155,8 +154,6 @@ export function useJoinRequests() {
     setProcessingId(null);
     setPendingAction(null);
     setRejectionReason("");
-    setActionError("");
-    setActionSuccess("");
   }, [serverId, user?.id]);
 
   const filteredRequests = useMemo(() => {
@@ -200,8 +197,6 @@ export function useJoinRequests() {
   ) => {
     if (processingId || request.status !== "pending") return;
 
-    setActionError("");
-    setActionSuccess("");
     setPendingAction({ request, action });
     setRejectionReason("");
   };
@@ -220,7 +215,7 @@ export function useJoinRequests() {
     if (!serverId || !user?.id || processingId) return;
 
     if (request.status !== "pending") {
-      setActionError("This application is no longer pending.");
+      showError("This application is no longer pending.");
       return;
     }
 
@@ -236,18 +231,16 @@ export function useJoinRequests() {
     const reason = rejectionReason.trim();
 
     if (action === "reject" && !reason) {
-      setActionError("Please provide a reason for rejecting this application.");
+      showError("A rejection reason is required.");
       return;
     }
 
     if (action === "reject" && reason.length > 500) {
-      setActionError("The rejection reason must not exceed 500 characters.");
+      showError("The rejection reason must not exceed 500 characters.");
       return;
     }
 
     setProcessingId(request.request_id);
-    setActionError("");
-    setActionSuccess("");
 
     try {
       if (action === "approve") {
@@ -273,17 +266,17 @@ export function useJoinRequests() {
 
       setPendingAction(null);
       setRejectionReason("");
-      setActionSuccess(
+
+      showSuccess(
         action === "approve"
           ? `${request.minecraft_username} has been approved.`
           : `${request.minecraft_username}'s application has been rejected.`,
       );
 
-      await queryClient.invalidateQueries({ queryKey });
-      await loadData();
+      void queryClient.invalidateQueries({ queryKey });
     } catch (err) {
       console.error(`Unable to ${action} join request:`, err);
-      setActionError(getErrorMessage(err));
+      showError(`Unable to ${action} application`, getErrorMessage(err));
     } finally {
       setProcessingId(null);
     }
@@ -304,8 +297,6 @@ export function useJoinRequests() {
     statusFilter,
     setStatusFilter,
     processingId,
-    actionError,
-    actionSuccess,
     pendingAction,
     rejectionReason,
     setRejectionReason,

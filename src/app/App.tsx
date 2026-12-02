@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Toaster } from "sonner";
+
 import { AuthProvider } from "../contexts/AuthContext";
 import ProtectedRoute from "./ProtectedRoute";
 import AppLayout from "../components/layout/AppLayout";
@@ -44,6 +46,7 @@ const TransactionsPage = lazy(
 );
 const ExpensesPage = lazy(() => import("../features/expenses/ExpensesPage"));
 const ReportsPage = lazy(() => import("../features/reports/ReportsPage"));
+const StaffPage = lazy(() => import("../features/staff/StaffPage"));
 
 function PageLoader() {
   return (
@@ -58,6 +61,14 @@ export default function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
+          <Toaster
+            position="top-right"
+            theme="dark"
+            richColors
+            closeButton
+            duration={4000}
+          />
+
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/login" element={<AuthPage />} />
@@ -102,6 +113,10 @@ export default function App() {
                   <Route
                     path="/servers/:serverId/reports"
                     element={<ReportsPage />}
+                  />
+                  <Route
+                    path="/servers/:serverId/staff"
+                    element={<StaffPage />}
                   />
                   <Route
                     path="/servers/:serverId/settings"

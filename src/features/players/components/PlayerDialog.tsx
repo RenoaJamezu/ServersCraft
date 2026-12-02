@@ -113,7 +113,7 @@ export default function PlayerDialog({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+        if (event.target === event.currentTarget && !saving) {
           onClose();
         }
       }}
@@ -125,9 +125,9 @@ export default function PlayerDialog({
         aria-labelledby="player-modal-title"
         aria-describedby="player-modal-description"
         tabIndex={-1}
-        className="my-auto w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl outline-none"
+        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl outline-none"
       >
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 px-5 py-4 sm:px-6">
           <div>
             <h2 id="player-modal-title" className="text-base font-semibold">
               {editingPlayer ? "Edit player" : "Add player"}
@@ -152,122 +152,127 @@ export default function PlayerDialog({
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="space-y-4 p-5 sm:p-6">
-          <div>
-            <label
-              htmlFor="minecraft_username"
-              className="mb-2 block text-sm font-medium text-zinc-300"
-            >
-              Minecraft username <span className="text-red-400">*</span>
-            </label>
-
-            <input
-              id="minecraft_username"
-              maxLength={32}
-              required
-              value={form.minecraft_username}
-              onChange={(event) =>
-                onUpdateForm("minecraft_username", event.target.value)
-              }
-              placeholder="Enter Minecraft username"
-              className={inputClassName}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="discord_username"
-              className="mb-2 block text-sm font-medium text-zinc-300"
-            >
-              Discord username
-            </label>
-
-            <input
-              id="discord_username"
-              maxLength={100}
-              value={form.discord_username}
-              onChange={(event) =>
-                onUpdateForm("discord_username", event.target.value)
-              }
-              placeholder="Optional"
-              className={inputClassName}
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
+        <form
+          onSubmit={onSubmit}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 sm:p-6">
             <div>
               <label
-                htmlFor="player_status"
+                htmlFor="minecraft_username"
                 className="mb-2 block text-sm font-medium text-zinc-300"
               >
-                Status
-              </label>
-
-              <select
-                id="player_status"
-                value={form.status}
-                onChange={(event) =>
-                  onUpdateForm("status", event.target.value as PlayerStatus)
-                }
-                className={inputClassName}
-              >
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-                <option value="banned">Banned</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="joined_at"
-                className="mb-2 block text-sm font-medium text-zinc-300"
-              >
-                Join date
+                Minecraft username <span className="text-red-400">*</span>
               </label>
 
               <input
-                id="joined_at"
-                type="date"
+                id="minecraft_username"
+                maxLength={32}
                 required
-                value={form.joined_at}
+                value={form.minecraft_username}
                 onChange={(event) =>
-                  onUpdateForm("joined_at", event.target.value)
+                  onUpdateForm("minecraft_username", event.target.value)
                 }
+                placeholder="Enter Minecraft username"
                 className={inputClassName}
               />
             </div>
-          </div>
 
-          <div>
-            <label
-              htmlFor="player_notes"
-              className="mb-2 block text-sm font-medium text-zinc-300"
-            >
-              Notes
-            </label>
+            <div>
+              <label
+                htmlFor="discord_username"
+                className="mb-2 block text-sm font-medium text-zinc-300"
+              >
+                Discord username
+              </label>
 
-            <textarea
-              id="player_notes"
-              rows={3}
-              maxLength={2000}
-              value={form.notes}
-              onChange={(event) => onUpdateForm("notes", event.target.value)}
-              placeholder="Optional notes about this player..."
-              className={`${inputClassName} resize-y`}
-            />
-          </div>
-
-          {formError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400"
-            >
-              <CircleAlert size={17} className="mt-0.5 shrink-0" />
-              <p>{formError}</p>
+              <input
+                id="discord_username"
+                maxLength={100}
+                value={form.discord_username}
+                onChange={(event) =>
+                  onUpdateForm("discord_username", event.target.value)
+                }
+                placeholder="Optional"
+                className={inputClassName}
+              />
             </div>
-          )}
 
-          <div className="flex flex-col-reverse gap-2 border-t border-zinc-800 pt-4 sm:flex-row sm:justify-end">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="player_status"
+                  className="mb-2 block text-sm font-medium text-zinc-300"
+                >
+                  Status
+                </label>
+
+                <select
+                  id="player_status"
+                  value={form.status}
+                  onChange={(event) =>
+                    onUpdateForm("status", event.target.value as PlayerStatus)
+                  }
+                  className={inputClassName}
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="banned">Banned</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="joined_at"
+                  className="mb-2 block text-sm font-medium text-zinc-300"
+                >
+                  Join date
+                </label>
+
+                <input
+                  id="joined_at"
+                  type="date"
+                  required
+                  value={form.joined_at}
+                  onChange={(event) =>
+                    onUpdateForm("joined_at", event.target.value)
+                  }
+                  className={inputClassName}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="player_notes"
+                className="mb-2 block text-sm font-medium text-zinc-300"
+              >
+                Notes
+              </label>
+
+              <textarea
+                id="player_notes"
+                rows={3}
+                maxLength={2000}
+                value={form.notes}
+                onChange={(event) => onUpdateForm("notes", event.target.value)}
+                placeholder="Optional notes about this player..."
+                className={`${inputClassName} resize-y`}
+              />
+            </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400"
+              >
+                <CircleAlert size={17} className="mt-0.5 shrink-0" />
+                <p>{formError}</p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-zinc-800 p-5 sm:flex-row sm:justify-end sm:px-6">
             <button
               type="button"
               onClick={onClose}

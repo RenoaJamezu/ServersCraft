@@ -10,6 +10,7 @@ import {
   LogOut,
   Receipt,
   Settings,
+  Shield,
   UserRound,
   Users,
   Wallet,
@@ -22,6 +23,7 @@ type AppSidebarProps = {
   open: boolean;
   onClose: () => void;
   isServerOwner: boolean;
+  permissions?: string[];
   showJoinRequestsNotification?: boolean;
   showPaymentsNotification?: boolean;
 };
@@ -35,6 +37,7 @@ export default function AppSidebar({
   open,
   onClose,
   isServerOwner,
+  permissions = [],
   showJoinRequestsNotification = false,
   showPaymentsNotification = false,
 }: AppSidebarProps) {
@@ -44,6 +47,9 @@ export default function AppSidebar({
   const username = profileUsername || user?.email?.split("@")[0] || "Account";
 
   const isServerWorkspace = Boolean(serverId);
+
+  const can = (permission: string) =>
+    isServerOwner || permissions.includes(permission);
 
   async function handleSignOut() {
     try {
@@ -129,111 +135,134 @@ export default function AppSidebar({
                   Overview
                 </NavLink>
 
-                <NavLink
-                  to={`/servers/${serverId}/membership`}
-                  onClick={onClose}
-                  className={linkClass}
-                >
-                  <CreditCard size={18} />
-                  Membership
-                </NavLink>
-
-                {isServerOwner && (
-                  <>
-                    <NavLink
-                      to={`/servers/${serverId}/players`}
-                      onClick={onClose}
-                      className={linkClass}
-                    >
-                      <Users size={18} />
-                      Players
-                    </NavLink>
-
-                    <NavLink
-                      to={`/servers/${serverId}/join-requests`}
-                      onClick={onClose}
-                      className={notificationLinkClass}
-                    >
-                      <span className="flex items-center gap-3">
-                        <ClipboardList size={18} />
-                        Join Requests
-                      </span>
-
-                      {showJoinRequestsNotification && (
-                        <span
-                          role="img"
-                          aria-label="New join requests"
-                          className="h-2 w-2 shrink-0 rounded-full bg-red-500"
-                        />
-                      )}
-                    </NavLink>
-
-                    <NavLink
-                      to={`/servers/${serverId}/payments`}
-                      onClick={onClose}
-                      className={notificationLinkClass}
-                    >
-                      <span className="flex items-center gap-3">
-                        <Wallet size={18} />
-                        Payments
-                      </span>
-
-                      {showPaymentsNotification && (
-                        <span
-                          role="img"
-                          aria-label="New payment submissions"
-                          className="h-2 w-2 shrink-0 rounded-full bg-red-500"
-                        />
-                      )}
-                    </NavLink>
-
-                    <NavLink
-                      to={`/servers/${serverId}/transactions`}
-                      onClick={onClose}
-                      className={linkClass}
-                    >
-                      <ArrowLeftRight size={18} />
-                      Transactions
-                    </NavLink>
-
-                    <NavLink
-                      to={`/servers/${serverId}/expenses`}
-                      onClick={onClose}
-                      className={linkClass}
-                    >
-                      <Receipt size={18} />
-                      Expenses
-                    </NavLink>
-
-                    <NavLink
-                      to={`/servers/${serverId}/reports`}
-                      onClick={onClose}
-                      className={linkClass}
-                    >
-                      <ChartNoAxesCombined size={18} />
-                      Reports
-                    </NavLink>
-                  </>
-                )}
-              </nav>
-
-              <div className="my-6 border-t border-zinc-800" />
-
-              <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
-                Configuration
-              </p>
-
-              {isServerOwner && (
-                <nav className="space-y-1">
+                {can("membership.view") && (
                   <NavLink
-                    to={`/servers/${serverId}/settings`}
+                    to={`/servers/${serverId}/membership`}
                     onClick={onClose}
                     className={linkClass}
                   >
-                    <Settings size={18} />
-                    Server settings
+                    <CreditCard size={18} />
+                    Membership
                   </NavLink>
-                </nav>
+                )}
+
+                {can("players.view") && (
+                  <NavLink
+                    to={`/servers/${serverId}/players`}
+                    onClick={onClose}
+                    className={linkClass}
+                  >
+                    <Users size={18} />
+                    Players
+                  </NavLink>
+                )}
+
+                {can("join_requests.view") && (
+                  <NavLink
+                    to={`/servers/${serverId}/join-requests`}
+                    onClick={onClose}
+                    className={notificationLinkClass}
+                  >
+                    <span className="flex items-center gap-3">
+                      <ClipboardList size={18} />
+                      Join Requests
+                    </span>
+
+                    {showJoinRequestsNotification && (
+                      <span
+                        role="img"
+                        aria-label="New join requests"
+                        className="h-2 w-2 shrink-0 rounded-full bg-red-500"
+                      />
+                    )}
+                  </NavLink>
+                )}
+
+                {can("payments.view") && (
+                  <NavLink
+                    to={`/servers/${serverId}/payments`}
+                    onClick={onClose}
+                    className={notificationLinkClass}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Wallet size={18} />
+                      Payments
+                    </span>
+
+                    {showPaymentsNotification && (
+                      <span
+                        role="img"
+                        aria-label="New payment submissions"
+                        className="h-2 w-2 shrink-0 rounded-full bg-red-500"
+                      />
+                    )}
+                  </NavLink>
+                )}
+
+                {(can("income.view") || can("payments.view")) && (
+                  <NavLink
+                    to={`/servers/${serverId}/transactions`}
+                    onClick={onClose}
+                    className={linkClass}
+                  >
+                    <ArrowLeftRight size={18} />
+                    Transactions
+                  </NavLink>
+                )}
+
+                {can("expenses.view") && (
+                  <NavLink
+                    to={`/servers/${serverId}/expenses`}
+                    onClick={onClose}
+                    className={linkClass}
+                  >
+                    <Receipt size={18} />
+                    Expenses
+                  </NavLink>
+                )}
+
+                {can("reports.view") && (
+                  <NavLink
+                    to={`/servers/${serverId}/reports`}
+                    onClick={onClose}
+                    className={linkClass}
+                  >
+                    <ChartNoAxesCombined size={18} />
+                    Reports
+                  </NavLink>
+                )}
+
+                {(isServerOwner || can("staff.view")) && (
+                  <NavLink
+                    to={`/servers/${serverId}/staff`}
+                    onClick={onClose}
+                    className={linkClass}
+                  >
+                    <Shield size={18} />
+                    Staff
+                  </NavLink>
+                )}
+              </nav>
+
+              {isServerOwner && (
+                <>
+                  <div className="my-6 border-t border-zinc-800" />
+
+                  <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+                    Configuration
+                  </p>
+
+                  <nav className="space-y-1">
+                    <NavLink
+                      to={`/servers/${serverId}/settings`}
+                      onClick={onClose}
+                      className={linkClass}
+                    >
+                      <Settings size={18} />
+                      Server settings
+                    </NavLink>
+                  </nav>
+                </>
               )}
             </>
           ) : (

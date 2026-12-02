@@ -9,6 +9,7 @@ type ExpenseTableProps = {
   expenses: ExpenseRecord[];
   currencyCode: string;
   timezone: string;
+  canManageExpenses?: boolean;
   onEdit: (expenseId: string) => void;
   onDelete: (expenseId: string) => void;
   saving: boolean;
@@ -18,6 +19,7 @@ export default function ExpenseTable({
   expenses,
   currencyCode,
   timezone,
+  canManageExpenses = false,
   onEdit,
   onDelete,
   saving,
@@ -34,7 +36,9 @@ export default function ExpenseTable({
         </h3>
 
         <p className="mt-1 text-sm leading-6 text-zinc-500">
-          Add an expense or adjust your search.
+          {canManageExpenses
+            ? "Add an expense or adjust your search."
+            : "Expenses matching your search will appear here."}
         </p>
       </div>
     );
@@ -59,7 +63,7 @@ export default function ExpenseTable({
                 Amount
               </th>
               <th className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Actions
+                {canManageExpenses ? "Actions" : ""}
               </th>
             </tr>
           </thead>
@@ -94,29 +98,31 @@ export default function ExpenseTable({
                 </td>
 
                 <td className="px-5 py-4">
-                  <div className="flex items-center justify-end gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onEdit(expense.id)}
-                      disabled={saving}
-                      aria-label={`Edit ${expense.description}`}
-                      title="Edit expense"
-                      className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Pencil size={16} />
-                    </button>
+                  {canManageExpenses && (
+                    <div className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(expense.id)}
+                        disabled={saving}
+                        aria-label={`Edit ${expense.description}`}
+                        title="Edit expense"
+                        className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Pencil size={16} />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onDelete(expense.id)}
-                      disabled={saving}
-                      aria-label={`Delete ${expense.description}`}
-                      title="Delete expense"
-                      className="rounded-lg p-2 text-zinc-500 transition hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(expense.id)}
+                        disabled={saving}
+                        aria-label={`Delete ${expense.description}`}
+                        title="Delete expense"
+                        className="rounded-lg p-2 text-zinc-500 transition hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}

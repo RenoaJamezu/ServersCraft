@@ -8,7 +8,13 @@ export type NotificationType =
   | "join_request_rejected"
   | "payment_submitted"
   | "payment_approved"
-  | "payment_rejected";
+  | "payment_rejected"
+  | "staff_invitation"
+  | "staff_invitation_accepted"
+  | "staff_invitation_rejected"
+  | "staff_invitation_cancelled"
+  | "staff_role_changed"
+  | "staff_access_removed";
 
 export type UserNotification = {
   id: string;
@@ -23,6 +29,8 @@ export type UserNotification = {
   read_at: string | null;
 };
 
+export type StaffInvitationResponse = "accepted" | "rejected";
+
 const NOTIFICATION_LIMIT = 30;
 
 export function useNotifications() {
@@ -32,12 +40,17 @@ export function useNotifications() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [respondingInvitationId, setRespondingInvitationId] = useState<
+    string | null
+  >(null);
 
   const loadNotifications = useCallback(async () => {
     if (!user?.id) {
       setNotifications([]);
       setUnreadCount(0);
       setLoading(false);
+      setError(null);
       return;
     }
 
@@ -149,13 +162,82 @@ export function useNotifications() {
     return true;
   }, [loadNotifications]);
 
+  const respondToStaffInvitation = useCallback(
+    async (
+      notification: UserNotification,
+      accept: boolean,
+    ): Promise<StaffInvitationResponse | null> => {
+      if (
+        notification.notification_type !== "staff_invitation" ||
+        !notification.related_id
+      ) {
+        setActionError("This staff invitation is invalid or unavailable.");
+        return null;
+      }
+
+      if (respondingInvitationId) return null;
+
+      setActionError(null);
+      setRespondingInvitationId(notification.related_id);
+
+      try {
+        const { data, error: rpcError } = await supabase.rpc(
+          "respond_server_staff_invitation",
+          {
+            p_invitation_id: notification.related_id,
+            p_accept: accept,
+          },
+        );
+
+        if (rpcError) throw rpcError;
+
+        if (data !== "accepted" && data !== "rejected") {
+          throw new Error("The server returned an unexpected response.");
+        }
+
+        // The database updates the original notification type.
+        // Reloading retrieves the persisted response status.
+        const { error: readError } = await supabase.rpc(
+          "mark_notification_read",
+          {
+            p_notification_id: notification.id,
+          },
+        );
+
+        if (readError) {
+          console.error(
+            "Invitation response succeeded, but notification could not be marked as read:",
+            readError,
+          );
+        }
+
+        await loadNotifications();
+        return data;
+      } catch (err) {
+        console.error("Unable to respond to staff invitation:", err);
+        setActionError(
+          err instanceof Error
+            ? err.message
+            : "Unable to respond to the staff invitation. It may have already been handled.",
+        );
+        return null;
+      } finally {
+        setRespondingInvitationId(null);
+      }
+    },
+    [loadNotifications, respondingInvitationId],
+  );
+
   return {
     notifications,
     unreadCount,
     loading,
     error,
+    actionError,
+    respondingInvitationId,
     markAsRead,
     markAllAsRead,
+    respondToStaffInvitation,
     refresh: loadNotifications,
   };
 }

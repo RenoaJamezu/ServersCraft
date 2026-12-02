@@ -17,16 +17,17 @@ export default function ReceiptModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/80 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="receipt-modal-title"
-        className="relative my-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
+        className="relative my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-zinc-800 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-zinc-800 px-5 py-4">
           <div>
             <h2
               id="receipt-modal-title"
@@ -61,11 +62,11 @@ export default function ReceiptModal({
           </div>
         </div>
 
-        <div className="flex max-h-[80vh] items-center justify-center overflow-auto overscroll-contain bg-zinc-900/40 p-4 sm:p-6">
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto overscroll-contain bg-zinc-900/40 p-4 sm:p-6">
           <img
             src={receiptUrl}
             alt="Payment receipt"
-            className="max-h-[72vh] max-w-full rounded-lg object-contain"
+            className="max-h-full max-w-full rounded-lg object-contain"
           />
         </div>
       </div>

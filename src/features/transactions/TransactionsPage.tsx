@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import ManualIncomeDialog from "./components/ManualIncomeDialog";
 import TransactionFilters from "./components/TransactionFilters";
 import TransactionStats from "./components/TransactionStats";
@@ -8,8 +8,13 @@ import TransactionTable from "./components/TransactionTable";
 import { useTransactions } from "./hooks/useTransactions";
 import type { ManualIncomeRecord } from "./utils/transactionHelpers";
 import Skeleton from "../../components/ui/Skeleton";
+import PageError from "../../components/ui/PageError";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import { showError, showSuccess } from "../../utils/toast";
 
 export default function TransactionsPage() {
+  const { serverId } = useParams<{ serverId: string }>();
+
   const {
     server,
     manualIncome,
@@ -18,7 +23,7 @@ export default function TransactionsPage() {
     loading,
     error,
     saving,
-    isOwner,
+    canManageIncome,
     transactionFilter,
     setTransactionFilter,
     statusFilter,
@@ -34,24 +39,28 @@ export default function TransactionsPage() {
   const [selectedEntry, setSelectedEntry] = useState<ManualIncomeRecord | null>(
     null,
   );
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ManualIncomeRecord | null>(
+    null,
+  );
 
   function handleAddIncome() {
+    if (!canManageIncome) return;
+
     setSelectedEntry(null);
-    setActionError(null);
     setDialogOpen(true);
   }
 
   function handleEditIncome(entryId: string) {
+    if (!canManageIncome) return;
+
     const entry = manualIncome.find((item) => item.id === entryId);
 
     if (!entry) {
-      setActionError("This income entry could not be found. Refresh the page.");
+      showError("Income entry not found", "Refresh the page and try again.");
       return;
     }
 
     setSelectedEntry(entry);
-    setActionError(null);
     setDialogOpen(true);
   }
 
@@ -64,34 +73,54 @@ export default function TransactionsPage() {
     },
     entryId?: string,
   ) {
+    if (!canManageIncome) {
+      throw new Error("You do not have permission to manage manual income.");
+    }
+
     await saveManualIncome(input, entryId);
+
     setDialogOpen(false);
     setSelectedEntry(null);
+
+    showSuccess(
+      entryId ? "Income entry updated" : "Income recorded",
+      entryId
+        ? "The income entry has been updated."
+        : "The new income entry has been recorded.",
+    );
   }
 
-  async function handleDeleteIncome(entryId: string) {
+  function handleRequestDelete(entryId: string) {
+    if (!canManageIncome) return;
+
     const entry = manualIncome.find((item) => item.id === entryId);
 
     if (!entry) {
-      setActionError("This income entry could not be found. Refresh the page.");
+      showError("Income entry not found", "Refresh the page and try again.");
       return;
     }
 
-    const confirmed = window.confirm(
-      `Delete "${entry.description}"? This action cannot be undone.`,
-    );
+    setDeleteTarget(entry);
+  }
 
-    if (!confirmed) return;
-
-    setActionError(null);
+  async function handleConfirmDelete() {
+    if (!canManageIncome || !deleteTarget) return;
 
     try {
-      await deleteManualIncome(entryId);
+      await deleteManualIncome(deleteTarget.id);
+
+      showSuccess(
+        "Income entry deleted",
+        `"${deleteTarget.description}" has been deleted.`,
+      );
+
+      setDeleteTarget(null);
     } catch (deleteError) {
-      setActionError(
+      showError(
+        "Unable to delete income entry",
         deleteError instanceof Error
           ? deleteError.message
-          : "Unable to delete this income entry.",
+          : "Something went wrong. Please try again.",
       );
     }
   }
@@ -102,14 +131,12 @@ export default function TransactionsPage() {
   if (loading && !server && !error) {
     return (
       <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-        {/* Breadcrumb */}
         <div className="mb-8 flex items-center gap-2">
           <Skeleton className="h-4 w-16" />
           <Skeleton className="h-3 w-2" />
           <Skeleton className="h-4 w-28" />
         </div>
 
-        {/* Header */}
         <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="w-full">
             <Skeleton className="h-8 w-44 sm:h-9" />
@@ -122,7 +149,6 @@ export default function TransactionsPage() {
           </div>
         </header>
 
-        {/* Income overview */}
         <section className="mt-10 border-t border-zinc-800 pt-6">
           <div className="mb-5">
             <Skeleton className="h-6 w-40" />
@@ -146,14 +172,12 @@ export default function TransactionsPage() {
           </div>
         </section>
 
-        {/* Transaction history */}
         <section className="mt-10 border-t border-zinc-800 pt-6">
           <div className="mb-5">
             <Skeleton className="h-6 w-44" />
             <Skeleton className="mt-2 h-4 w-24" />
           </div>
 
-          {/* Filters */}
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
               {Array.from({ length: 3 }).map((_, index) => (
@@ -170,7 +194,6 @@ export default function TransactionsPage() {
             </div>
           </div>
 
-          {/* Table */}
           <div className="mt-5 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
             <div className="overflow-x-auto">
               <div className="min-w-[850px]">
@@ -209,6 +232,26 @@ export default function TransactionsPage() {
     );
   }
 
+  if (error) {
+    return (
+      <PageError
+        title="Unable to load transactions"
+        description={error}
+        serverId={server?.id ?? serverId}
+      />
+    );
+  }
+
+  if (!server) {
+    return (
+      <PageError
+        title="Unable to open transactions"
+        description="This server is unavailable."
+        serverId={serverId}
+      />
+    );
+  }
+
   return (
     <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
       <div className="mb-8 flex flex-wrap items-center gap-2 text-sm text-zinc-500">
@@ -216,17 +259,13 @@ export default function TransactionsPage() {
           Dashboard
         </Link>
         <span>/</span>
-        {server && (
-          <>
-            <Link
-              to={`/servers/${server.id}`}
-              className="max-w-[180px] truncate transition hover:text-zinc-200"
-            >
-              {server.name}
-            </Link>
-            <span>/</span>
-          </>
-        )}
+        <Link
+          to={`/servers/${server.id}`}
+          className="max-w-[180px] truncate transition hover:text-zinc-200"
+        >
+          {server.name}
+        </Link>
+        <span>/</span>
         <span className="text-zinc-300">Transactions</span>
       </div>
 
@@ -236,8 +275,7 @@ export default function TransactionsPage() {
             Transactions
           </h1>
           <p className="mt-2 text-sm leading-7 text-zinc-400">
-            Track player payments and other income
-            {server?.name ? ` for ${server.name}` : ""}.
+            Track player payments and other income for {server.name}.
           </p>
         </div>
 
@@ -252,7 +290,7 @@ export default function TransactionsPage() {
             Refresh
           </button>
 
-          {isOwner && (
+          {canManageIncome && (
             <button
               type="button"
               onClick={handleAddIncome}
@@ -266,139 +304,119 @@ export default function TransactionsPage() {
         </div>
       </header>
 
-      {error ? (
-        <section className="mt-10 rounded-2xl border border-red-500/20 bg-red-500/5 p-6 sm:p-7">
-          <h2 className="text-base font-semibold text-red-400">
-            Unable to load transactions
+      <section className="mt-10 border-t border-zinc-800 pt-6">
+        <div className="mb-5">
+          <h2 className="text-lg font-semibold text-zinc-100">
+            Income overview
           </h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-400">{error}</p>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={loading}
-            className="mt-5 inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2.5 text-sm font-medium text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-            Try again
-          </button>
-        </section>
-      ) : (
-        <>
-          <section className="mt-10 border-t border-zinc-800 pt-6">
-            <div className="mb-5">
-              <h2 className="text-lg font-semibold text-zinc-100">
-                Income overview
-              </h2>
-              <p className="mt-1 text-sm text-zinc-500">
-                Summary of player payments and manually recorded income
-              </p>
-            </div>
+          <p className="mt-1 text-sm text-zinc-500">
+            Summary of player payments and manually recorded income
+          </p>
+        </div>
 
-            <TransactionStats stats={stats} currencyCode={currencyCode} />
-          </section>
+        <TransactionStats stats={stats} currencyCode={currencyCode} />
+      </section>
 
-          <section className="mt-10 border-t border-zinc-800 pt-6">
-            <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-zinc-100">
-                  Transaction history
-                </h2>
-                <p className="mt-1 text-sm text-zinc-500">
-                  {filteredTransactions.length.toLocaleString("en-PH")}{" "}
-                  {filteredTransactions.length === 1
-                    ? "transaction"
-                    : "transactions"}
-                </p>
+      <section className="mt-10 border-t border-zinc-800 pt-6">
+        <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-zinc-100">
+              Transaction history
+            </h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              {filteredTransactions.length.toLocaleString("en-PH")}{" "}
+              {filteredTransactions.length === 1
+                ? "transaction"
+                : "transactions"}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-5">
+          <TransactionFilters
+            transactionFilter={transactionFilter}
+            onTransactionFilterChange={setTransactionFilter}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            search={search}
+            onSearchChange={setSearch}
+          />
+
+          {loading ? (
+            <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+              <div className="overflow-x-auto">
+                <div className="min-w-[850px]">
+                  <div className="grid grid-cols-6 gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
+                    {[1, 2, 3, 4, 5, 6].map((item) => (
+                      <Skeleton
+                        key={item}
+                        className={`h-3 w-20 ${
+                          item === 5 || item === 6 ? "ml-auto" : ""
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="grid grid-cols-6 items-center gap-4 border-b border-zinc-800/70 px-5 py-5 last:border-b-0"
+                    >
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-36" />
+                        <Skeleton className="h-3 w-24" />
+                      </div>
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-4 w-28" />
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                      <Skeleton className="ml-auto h-4 w-24" />
+                      <Skeleton className="ml-auto h-8 w-16 rounded-lg" />
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
+          ) : (
+            <TransactionTable
+              transactions={filteredTransactions}
+              currencyCode={currencyCode}
+              timezone={timezone}
+              onEditManualIncome={handleEditIncome}
+              onDeleteManualIncome={handleRequestDelete}
+            />
+          )}
+        </div>
+      </section>
 
-            <div className="space-y-5">
-              <TransactionFilters
-                transactionFilter={transactionFilter}
-                onTransactionFilterChange={setTransactionFilter}
-                statusFilter={statusFilter}
-                onStatusFilterChange={setStatusFilter}
-                search={search}
-                onSearchChange={setSearch}
-              />
-
-              {actionError && (
-                <div
-                  role="alert"
-                  className="flex items-start justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-400"
-                >
-                  <p>{actionError}</p>
-                  <button
-                    type="button"
-                    onClick={() => setActionError(null)}
-                    aria-label="Dismiss error"
-                    className="shrink-0 text-red-400/70 transition hover:text-red-300"
-                  >
-                    ×
-                  </button>
-                </div>
-              )}
-
-              {loading ? (
-                <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-                  <div className="overflow-x-auto">
-                    <div className="min-w-[850px]">
-                      <div className="grid grid-cols-6 gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
-                        {[1, 2, 3, 4, 5, 6].map((item) => (
-                          <Skeleton
-                            key={item}
-                            className={`h-3 w-20 ${
-                              item === 5 || item === 6 ? "ml-auto" : ""
-                            }`}
-                          />
-                        ))}
-                      </div>
-
-                      {Array.from({ length: 5 }).map((_, index) => (
-                        <div
-                          key={index}
-                          className="grid grid-cols-6 items-center gap-4 border-b border-zinc-800/70 px-5 py-5 last:border-b-0"
-                        >
-                          <div className="space-y-2">
-                            <Skeleton className="h-4 w-36" />
-                            <Skeleton className="h-3 w-24" />
-                          </div>
-                          <Skeleton className="h-4 w-24" />
-                          <Skeleton className="h-4 w-28" />
-                          <Skeleton className="h-6 w-20 rounded-full" />
-                          <Skeleton className="ml-auto h-4 w-24" />
-                          <Skeleton className="ml-auto h-8 w-16 rounded-lg" />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <TransactionTable
-                  transactions={filteredTransactions}
-                  currencyCode={currencyCode}
-                  timezone={timezone}
-                  onEditManualIncome={handleEditIncome}
-                  onDeleteManualIncome={(id) => void handleDeleteIncome(id)}
-                />
-              )}
-            </div>
-          </section>
-        </>
+      {canManageIncome && (
+        <ManualIncomeDialog
+          open={dialogOpen}
+          entry={selectedEntry}
+          currencyCode={currencyCode}
+          saving={saving}
+          onClose={() => {
+            if (saving) return;
+            setDialogOpen(false);
+            setSelectedEntry(null);
+          }}
+          onSave={handleSaveIncome}
+        />
       )}
 
-      <ManualIncomeDialog
-        open={dialogOpen}
-        entry={selectedEntry}
-        currencyCode={currencyCode}
-        saving={saving}
-        onClose={() => {
-          if (saving) return;
-          setDialogOpen(false);
-          setSelectedEntry(null);
-        }}
-        onSave={handleSaveIncome}
-      />
+      {canManageIncome && deleteTarget && (
+        <ConfirmDialog
+          title="Delete income entry?"
+          description={`Are you sure you want to delete "${deleteTarget.description}"? This action cannot be undone.`}
+          confirmLabel="Delete income"
+          busy={saving}
+          variant="danger"
+          onCancel={() => {
+            if (saving) return;
+            setDeleteTarget(null);
+          }}
+          onConfirm={() => void handleConfirmDelete()}
+        />
+      )}
     </main>
   );
 }

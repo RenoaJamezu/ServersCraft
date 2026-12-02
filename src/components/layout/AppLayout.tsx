@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router-dom";
 import AppHeader from "./AppHeader";
 import AppSidebar from "./AppSidebar";
@@ -15,6 +15,15 @@ type NotificationRecord = {
   status?: string;
 };
 
+type ServerPermission = {
+  permission_key: string;
+};
+
+type PermissionNotification = {
+  server_id?: string;
+  notification_type?: string;
+};
+
 function getNotificationStorageKey(
   serverId: string,
   type: "join-requests" | "payments",
@@ -28,7 +37,6 @@ function getLastViewedAt(key: string): string {
 
     if (stored) return stored;
 
-    // First-time setup: don't treat existing records as new.
     const now = new Date().toISOString();
     localStorage.setItem(key, now);
 
@@ -46,6 +54,22 @@ function markNotificationViewed(key: string) {
   }
 }
 
+const PAGE_PERMISSIONS: Record<string, string[]> = {
+  players: ["players.view"],
+  "join-requests": ["join_requests.view"],
+  payments: ["payments.view"],
+  transactions: ["income.view", "payments.view"],
+  expenses: ["expenses.view"],
+  reports: ["reports.view"],
+  staff: ["staff.view"],
+};
+
+const PERMISSION_NOTIFICATION_TYPES = [
+  "staff_invitation_accepted",
+  "staff_role_changed",
+  "staff_access_removed",
+];
+
 export default function AppLayout() {
   const { serverId } = useParams<{ serverId: string }>();
   const location = useLocation();
@@ -56,6 +80,10 @@ export default function AppLayout() {
   const [serverLoading, setServerLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [permissionsLoading, setPermissionsLoading] = useState(false);
+  const [permissionsError, setPermissionsError] = useState<string | null>(null);
+
   const [showJoinRequestsNotification, setShowJoinRequestsNotification] =
     useState(false);
   const [showPaymentsNotification, setShowPaymentsNotification] =
@@ -65,14 +93,18 @@ export default function AppLayout() {
     setSidebarOpen(false);
   }, [location.pathname]);
 
+  // Load the current server.
   useEffect(() => {
     let cancelled = false;
 
     async function loadServer() {
       setServer(null);
       setServerError(null);
+      setPermissions([]);
+      setPermissionsError(null);
+      setPermissionsLoading(false);
 
-      if (!serverId) {
+      if (!serverId || !user?.id) {
         setServerLoading(false);
         return;
       }
@@ -119,7 +151,7 @@ export default function AppLayout() {
     return () => {
       cancelled = true;
     };
-  }, [serverId]);
+  }, [serverId, user?.id]);
 
   const isServerOwner = Boolean(
     user?.id &&
@@ -127,6 +159,120 @@ export default function AppLayout() {
     server.id === serverId &&
     server.owner_user_id === user.id,
   );
+
+  // Load permissions and subscribe to staff permission changes.
+  useEffect(() => {
+    let active = true;
+    let requestId = 0;
+
+    async function refreshPermissions() {
+      if (!serverId || !user?.id || !server || server.id !== serverId) {
+        return;
+      }
+
+      const currentRequestId = ++requestId;
+
+      setPermissionsLoading(true);
+      setPermissionsError(null);
+
+      try {
+        const { data, error } = await supabase.rpc("get_server_permissions", {
+          p_server_id: serverId,
+        });
+
+        if (!active || currentRequestId !== requestId) return;
+
+        if (error) {
+          console.error("Unable to load server permissions:", error);
+          setPermissionsError(
+            "Unable to verify your server permissions. Please try again.",
+          );
+          return;
+        }
+
+        const rows = (data ?? []) as ServerPermission[];
+
+        setPermissions(rows.map((permission) => permission.permission_key));
+      } catch (error) {
+        if (!active || currentRequestId !== requestId) return;
+
+        console.error("Unable to load server permissions:", error);
+        setPermissionsError(
+          "Unable to verify your server permissions. Please try again.",
+        );
+      } finally {
+        if (active && currentRequestId === requestId) {
+          setPermissionsLoading(false);
+        }
+      }
+    }
+
+    if (!serverId || !user?.id || !server || server.id !== serverId) {
+      setPermissions([]);
+      setPermissionsLoading(false);
+      setPermissionsError(null);
+
+      return () => {
+        active = false;
+        requestId++;
+      };
+    }
+
+    if (server.owner_user_id === user.id) {
+      setPermissions([]);
+      setPermissionsLoading(false);
+      setPermissionsError(null);
+
+      return () => {
+        active = false;
+        requestId++;
+      };
+    }
+
+    // Initial permission load.
+    void refreshPermissions();
+
+    // Staff permissions are refreshed through notification INSERT events.
+    const channel = supabase
+      .channel(`staff-permission-updates-${serverId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "notifications",
+          filter: `recipient_user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          const notification = payload.new as PermissionNotification;
+
+          if (
+            notification.server_id !== serverId ||
+            !PERMISSION_NOTIFICATION_TYPES.includes(
+              notification.notification_type ?? "",
+            )
+          ) {
+            return;
+          }
+
+          void refreshPermissions();
+        },
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Staff permission subscription failed:", status);
+        }
+      });
+
+    return () => {
+      active = false;
+      requestId++;
+      void supabase.removeChannel(channel);
+    };
+  }, [serverId, server?.id, server?.owner_user_id, user?.id]);
+
+  const can = (permission: string) =>
+    isServerOwner || permissions.includes(permission);
 
   const isDashboard = location.pathname === "/dashboard";
   const isAccountSettings = location.pathname === "/account/settings";
@@ -136,7 +282,21 @@ export default function AppLayout() {
   const isExpensesPage = location.pathname.endsWith("/expenses");
   const isReportsPage = location.pathname.endsWith("/reports");
   const isJoinRequestsPage = location.pathname.endsWith("/join-requests");
+  const isStaffPage = location.pathname.endsWith("/staff");
 
+  const activeProtectedPage = useMemo(() => {
+    const page = Object.keys(PAGE_PERMISSIONS).find((key) =>
+      location.pathname.endsWith(`/${key}`),
+    );
+
+    return page ?? null;
+  }, [location.pathname]);
+
+  const hasPagePermission = activeProtectedPage
+    ? PAGE_PERMISSIONS[activeProtectedPage].some(can)
+    : true;
+
+  // Owner-only join request and payment notification indicators.
   useEffect(() => {
     setShowJoinRequestsNotification(false);
     setShowPaymentsNotification(false);
@@ -272,14 +432,13 @@ export default function AppLayout() {
     };
   }, [serverId, isServerOwner, user?.id, isJoinRequestsPage, isPaymentsPage]);
 
-  const isOwnerOnlyPage =
-    Boolean(serverId) &&
-    (isPlayersPage ||
-      isJoinRequestsPage ||
-      isPaymentsPage ||
-      isTransactionsPage ||
-      isExpensesPage ||
-      isReportsPage);
+  const isPermissionProtectedPage = Boolean(serverId && activeProtectedPage);
+
+  const isPermissionLoading =
+    isPermissionProtectedPage && (serverLoading || permissionsLoading);
+
+  const isPermissionError =
+    isPermissionProtectedPage && (serverError || permissionsError);
 
   const title = isDashboard
     ? "Personal workspace"
@@ -295,7 +454,11 @@ export default function AppLayout() {
               ? "Expenses"
               : isReportsPage
                 ? "Reports"
-                : server?.name || "Server workspace";
+                : isJoinRequestsPage
+                  ? "Join Requests"
+                  : isStaffPage
+                    ? "Staff"
+                    : server?.name || "Server workspace";
 
   const subtitle = isDashboard
     ? "Manage your Minecraft communities"
@@ -306,7 +469,8 @@ export default function AppLayout() {
           isTransactionsPage ||
           isExpensesPage ||
           isReportsPage ||
-          isJoinRequestsPage
+          isJoinRequestsPage ||
+          isStaffPage
         ? server?.name || "Server management"
         : "Server overview";
 
@@ -316,6 +480,7 @@ export default function AppLayout() {
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         isServerOwner={isServerOwner}
+        permissions={permissions}
         showJoinRequestsNotification={showJoinRequestsNotification}
         showPaymentsNotification={showPaymentsNotification}
       />
@@ -327,20 +492,20 @@ export default function AppLayout() {
           onMenuClick={() => setSidebarOpen(true)}
         />
 
-        {isOwnerOnlyPage && serverLoading ? (
+        {isPermissionLoading ? (
           <div className="flex min-h-[60vh] items-center justify-center">
             <div className="text-sm text-zinc-400">
-              Verifying server access...
+              Verifying server permissions...
             </div>
           </div>
-        ) : isOwnerOnlyPage && serverError ? (
+        ) : isPermissionError ? (
           <div className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-5 py-12">
             <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/40 p-8 text-center">
               <h2 className="text-lg font-semibold text-white">
                 Unable to verify access
               </h2>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                {serverError}
+                {serverError || permissionsError}
               </p>
               <button
                 type="button"
@@ -351,7 +516,7 @@ export default function AppLayout() {
               </button>
             </div>
           </div>
-        ) : isOwnerOnlyPage && !isServerOwner ? (
+        ) : isPermissionProtectedPage && !hasPagePermission ? (
           <div className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-5 py-12">
             <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/40 p-8 text-center">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-400/10 text-amber-400">
@@ -359,11 +524,12 @@ export default function AppLayout() {
               </div>
 
               <h2 className="text-lg font-semibold text-white">
-                Owner access required
+                Permission required
               </h2>
 
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Only the server owner can access this page.
+                Your assigned staff role does not have permission to access this
+                page.
               </p>
             </div>
           </div>

@@ -27,6 +27,8 @@ type ExpenseInput = {
 type ExpensesData = {
   server: ServerInfo;
   expenses: ExpenseRecord[];
+  canViewExpenses: boolean;
+  canManageExpenses: boolean;
 };
 
 const EXPENSE_SELECT =
@@ -68,8 +70,31 @@ export function useExpenses() {
         throw new Error("Server not found or access denied.");
       }
 
-      if (serverData.owner_user_id !== user.id) {
-        throw new Error("Only the server owner can access expenses.");
+      const isOwner = serverData.owner_user_id === user.id;
+
+      let canViewExpenses = isOwner;
+      let canManageExpenses = isOwner;
+
+      if (!isOwner) {
+        const { data: permissionsData, error: permissionsError } =
+          await supabase.rpc("get_server_permissions", {
+            p_server_id: serverId,
+          });
+
+        if (permissionsError) throw permissionsError;
+
+        const permissionKeys = new Set(
+          ((permissionsData ?? []) as { permission_key: string }[]).map(
+            (permission) => permission.permission_key,
+          ),
+        );
+
+        canViewExpenses = permissionKeys.has("expenses.view");
+        canManageExpenses = permissionKeys.has("expenses.manage");
+      }
+
+      if (!canViewExpenses) {
+        throw new Error("You don't have permission to view expenses.");
       }
 
       const { data: expenseData, error: expenseError } = await supabase
@@ -87,12 +112,16 @@ export function useExpenses() {
           ...entry,
           amount: Number(entry.amount),
         })) as ExpenseRecord[],
+        canViewExpenses,
+        canManageExpenses,
       };
     },
   });
 
   const server = data?.server ?? null;
   const expenses = data?.expenses ?? [];
+  const canViewExpenses = data?.canViewExpenses ?? false;
+  const canManageExpenses = data?.canManageExpenses ?? false;
 
   const loadExpenses = useCallback(async () => {
     await refetch();
@@ -215,6 +244,10 @@ export function useExpenses() {
         throw new Error("You must be logged in to save expenses.");
       }
 
+      if (!canManageExpenses) {
+        throw new Error("You don't have permission to manage expenses.");
+      }
+
       setSaving(true);
 
       try {
@@ -251,13 +284,28 @@ export function useExpenses() {
         setSaving(false);
       }
     },
-    [serverId, user?.id, queryClient, queryKey, loadExpenses],
+    [
+      serverId,
+      user?.id,
+      canManageExpenses,
+      queryClient,
+      queryKey,
+      loadExpenses,
+    ],
   );
 
   const deleteExpense = useCallback(
     async (expenseId: string) => {
       if (!serverId) {
         throw new Error("Server information is missing.");
+      }
+
+      if (!user?.id) {
+        throw new Error("You must be logged in to delete expenses.");
+      }
+
+      if (!canManageExpenses) {
+        throw new Error("You don't have permission to manage expenses.");
       }
 
       setSaving(true);
@@ -277,7 +325,14 @@ export function useExpenses() {
         setSaving(false);
       }
     },
-    [serverId, queryClient, queryKey, loadExpenses],
+    [
+      serverId,
+      user?.id,
+      canManageExpenses,
+      queryClient,
+      queryKey,
+      loadExpenses,
+    ],
   );
 
   return {
@@ -293,6 +348,8 @@ export function useExpenses() {
     refresh: loadExpenses,
     saveExpense,
     deleteExpense,
+    canViewExpenses,
+    canManageExpenses,
     isOwner: Boolean(server && server.owner_user_id === user?.id),
   };
 }

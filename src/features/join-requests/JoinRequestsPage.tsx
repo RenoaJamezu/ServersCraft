@@ -1,9 +1,10 @@
-import { ArrowLeft, CircleAlert, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import JoinRequestList from "./components/JoinRequestList";
 import JoinRequestStats from "./components/JoinRequestStats";
 import { useJoinRequests } from "./hooks/useJoinRequests";
 import Skeleton from "../../components/ui/Skeleton";
+import PageError from "../../components/ui/PageError";
 
 export default function JoinRequestsPage() {
   const {
@@ -17,8 +18,6 @@ export default function JoinRequestsPage() {
     statusFilter,
     setStatusFilter,
     processingId,
-    actionError,
-    actionSuccess,
     pendingAction,
     rejectionReason,
     setRejectionReason,
@@ -119,35 +118,11 @@ export default function JoinRequestsPage() {
 
   if (error || !server) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center px-5">
-        <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/50 p-7 text-center">
-          <CircleAlert className="mx-auto text-red-400" size={28} />
-          <h1 className="mt-4 text-lg font-semibold">
-            Unable to load join requests
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-zinc-400">
-            {error || "This server is unavailable."}
-          </p>
-
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => void loadData()}
-              className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-800"
-            >
-              Try again
-            </button>
-
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
-            >
-              <ArrowLeft size={16} />
-              Dashboard
-            </Link>
-          </div>
-        </div>
-      </div>
+      <PageError
+        title="Unable to load join requests"
+        description={error || "This server is unavailable."}
+        serverId={serverId}
+      />
     );
   }
 
@@ -191,8 +166,6 @@ export default function JoinRequestsPage() {
         requests={requests}
         filteredRequests={filteredRequests}
         processingId={processingId}
-        actionError={actionError}
-        actionSuccess={actionSuccess}
         pendingAction={pendingAction}
         rejectionReason={rejectionReason}
         onRejectionReasonChange={setRejectionReason}

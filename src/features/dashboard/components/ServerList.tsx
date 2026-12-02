@@ -1,4 +1,4 @@
-import { CircleAlert, Plus, Server } from "lucide-react";
+import { CircleAlert, Compass, Plus, Server } from "lucide-react";
 import type { ServerRecord } from "../hooks/useServers";
 import ServerCard from "./ServerCard";
 import Skeleton from "../../../components/ui/Skeleton";
@@ -96,16 +96,26 @@ export default function ServerList({
           to create your own server workspace.
         </p>
 
-        <button
-          type="button"
-          onClick={onCreateServer}
-          disabled
-          title="Purchase a plan to unlock server creation"
-          className="mt-7 inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-500 opacity-70"
-        >
-          <Plus size={17} />
-          Create your first server
-        </button>
+        <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={onCreateServer}
+            disabled
+            title="Purchase a plan to unlock server creation"
+            className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-500 opacity-70"
+          >
+            <Plus size={17} />
+            Create your first server
+          </button>
+
+          <a
+            href="/discover"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Compass size={17} />
+            Discover servers
+          </a>
+        </div>
 
         <p className="mt-5 text-xs text-zinc-600">
           Server creation requires a ServersCraft plan.

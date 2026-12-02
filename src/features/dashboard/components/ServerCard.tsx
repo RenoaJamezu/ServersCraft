@@ -40,7 +40,12 @@ export default function ServerCard({ server }: ServerCardProps) {
         {server.name}
       </h3>
 
-      <p className="mt-1 truncate text-xs text-zinc-500">/{server.slug}</p>
+      <p className="mt-1 truncate text-xs text-zinc-500">
+        Owner{" "}
+        <span className="font-medium text-zinc-300">
+          {server.owner_username}
+        </span>
+      </p>
 
       <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-5 text-zinc-400">
         {server.description || "No description provided."}

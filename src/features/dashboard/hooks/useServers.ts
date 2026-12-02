@@ -13,6 +13,7 @@ export type ServerRecord = {
   timezone: string;
   status: string;
   created_at: string;
+  owner_username: string;
 };
 
 export type CreateServerInput = {
@@ -92,13 +93,7 @@ export function useServers() {
     enabled: Boolean(userId),
     refetchOnWindowFocus: false,
     queryFn: async (): Promise<ServerRecord[]> => {
-      const { data, error } = await supabase
-        .from("servers")
-        .select(
-          "id, name, slug, description, payment_enabled, currency_code, timezone, status, created_at",
-        )
-        .neq("status", "deleted")
-        .order("created_at", { ascending: false });
+      const { data, error } = await supabase.rpc("list_accessible_servers");
 
       if (error) throw error;
 

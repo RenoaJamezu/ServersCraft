@@ -54,7 +54,12 @@ export default function ServerCard({
           {server.name}
         </h3>
 
-        <p className="mt-1 truncate text-xs text-zinc-500">/{server.slug}</p>
+        <p className="mt-1 truncate text-xs text-zinc-500">
+          Owner{" "}
+          <span className="font-medium text-zinc-300">
+            {server.owner_username}
+          </span>
+        </p>
       </div>
 
       <p className="mt-4 line-clamp-3 min-h-[4.5rem] whitespace-pre-line text-sm leading-6 text-zinc-400">

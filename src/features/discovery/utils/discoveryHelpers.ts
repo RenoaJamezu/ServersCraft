@@ -5,6 +5,7 @@ export type ServerRecord = {
   description: string | null;
   currency_code: string;
   monthly_fee: number;
+  owner_username: string;
 };
 
 export type ApplicationRecord = {

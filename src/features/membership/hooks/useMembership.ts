@@ -9,12 +9,26 @@ import {
   type ServerMembershipInfo,
 } from "../utils/membershipHelpers";
 
+export type ServerPaymentMethod = {
+  id: string;
+  name: string;
+  account_name: string | null;
+  account_number: string | null;
+  payment_link: string | null;
+  instructions: string | null;
+  is_enabled: boolean;
+  sort_order: number;
+};
+
 export function useMembership(serverId: string | undefined) {
   const { user } = useAuth();
 
   const [player, setPlayer] = useState<PlayerMembership | null>(null);
   const [server, setServer] = useState<ServerMembershipInfo | null>(null);
   const [payments, setPayments] = useState<MembershipPayment[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<ServerPaymentMethod[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -55,6 +69,8 @@ export function useMembership(serverId: string | undefined) {
         setPlayer(null);
         setServer(null);
         setPayments([]);
+        setPaymentMethods([]);
+        setPaymentMethod("");
         return;
       }
 
@@ -78,9 +94,31 @@ export function useMembership(serverId: string | undefined) {
 
       if (paymentError) throw paymentError;
 
+      const { data: methodData, error: methodError } = await supabase
+        .from("server_payment_methods")
+        .select(
+          "id, name, account_name, account_number, payment_link, instructions, is_enabled, sort_order",
+        )
+        .eq("server_id", serverId)
+        .eq("is_enabled", true)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
+      if (methodError) throw methodError;
+
+      const enabledMethods = (methodData ?? []) as ServerPaymentMethod[];
+
       setPlayer(playerData as PlayerMembership);
       setServer(serverData as ServerMembershipInfo);
       setPayments((paymentData || []) as MembershipPayment[]);
+      setPaymentMethods(enabledMethods);
+
+      // Keep the current selection if it is still enabled.
+      setPaymentMethod((current) =>
+        enabledMethods.some((method) => method.name === current)
+          ? current
+          : (enabledMethods[0]?.name ?? ""),
+      );
     } catch (err) {
       console.error("Unable to load membership:", err);
       setError(
@@ -141,8 +179,12 @@ export function useMembership(serverId: string | undefined) {
       return;
     }
 
-    if (!paymentMethod.trim() || paymentMethod.trim().length > 50) {
-      setSubmitError("Enter a payment method between 1 and 50 characters.");
+    const selectedMethod = paymentMethods.find(
+      (method) => method.is_enabled && method.name === paymentMethod,
+    );
+
+    if (!selectedMethod) {
+      setSubmitError("Choose an available payment method.");
       return;
     }
 
@@ -199,7 +241,7 @@ export function useMembership(serverId: string | undefined) {
         {
           p_player_id: player.id,
           p_amount: amount,
-          p_payment_method: paymentMethod.trim(),
+          p_payment_method: selectedMethod.name,
           p_receipt_path: receiptPath,
           p_description: description.trim() || null,
         },
@@ -211,7 +253,6 @@ export function useMembership(serverId: string | undefined) {
         "Your payment and receipt have been submitted. Waiting for owner approval.",
       );
       setMonths("1");
-      setPaymentMethod("");
       setDescription("");
       setReceipt(null);
 
@@ -264,6 +305,7 @@ export function useMembership(serverId: string | undefined) {
     player,
     server,
     payments,
+    paymentMethods,
     loading,
     error,
     months,

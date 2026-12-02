@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Check, CircleAlert, Globe, LoaderCircle, X } from "lucide-react";
 import type { CreateServerInput } from "../hooks/useServers";
+import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
 
 type CreateServerModalProps = {
   onClose: () => void;
@@ -35,6 +36,8 @@ export default function CreateServerModal({
   const [paymentEnabled, setPaymentEnabled] = useState(false);
   const [currency, setCurrency] = useState("PHP");
   const [timezone, setTimezone] = useState("Asia/Manila");
+
+  useBodyScrollLock(true);
 
   function handleNameChange(value: string) {
     setName(value);
@@ -81,7 +84,7 @@ export default function CreateServerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) handleClose();
       }}

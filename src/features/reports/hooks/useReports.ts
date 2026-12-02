@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
@@ -21,11 +21,43 @@ type ServerInfo = {
   timezone: string;
 };
 
+const PAGE_SIZE = 1000;
 const PAYMENT_SELECT = "id, amount, status, reviewed_at";
+
+async function fetchAllPages<T>(
+  fetchPage: (
+    from: number,
+    to: number,
+  ) => Promise<{
+    data: T[] | null;
+    error: { message: string } | null;
+  }>,
+): Promise<T[]> {
+  const allRecords: T[] = [];
+  let from = 0;
+
+  while (true) {
+    const to = from + PAGE_SIZE - 1;
+    const { data, error } = await fetchPage(from, to);
+
+    if (error) throw error;
+
+    const page = data ?? [];
+    allRecords.push(...page);
+
+    if (page.length < PAGE_SIZE) break;
+
+    from += PAGE_SIZE;
+  }
+
+  return allRecords;
+}
 
 export function useReports() {
   const { serverId } = useParams<{ serverId: string }>();
   const { user } = useAuth();
+
+  const requestIdRef = useRef(0);
 
   const [server, setServer] = useState<ServerInfo | null>(null);
   const [records, setRecords] = useState<ReportRecord[]>([]);
@@ -33,11 +65,10 @@ export function useReports() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const isOwner = Boolean(
-    server && user?.id && server.owner_user_id === user.id,
-  );
-
   const loadReports = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    const isCurrentRequest = () => requestId === requestIdRef.current;
+
     if (!serverId) {
       setServer(null);
       setRecords([]);
@@ -66,35 +97,50 @@ export function useReports() {
         throw new Error("Only the server owner can access reports.");
       }
 
-      const [
-        { data: paymentData, error: paymentError },
-        { data: incomeData, error: incomeError },
-        { data: expenseData, error: expenseError },
-      ] = await Promise.all([
-        supabase
-          .from("server_payments")
-          .select(PAYMENT_SELECT)
-          .eq("server_id", serverId)
-          .eq("status", "approved"),
-
-        supabase
-          .from("server_income_entries")
-          .select("id, amount, date_received, description")
-          .eq("server_id", serverId),
-
-        supabase
-          .from("server_expense_entries")
-          .select("id, amount, date_incurred, description")
-          .eq("server_id", serverId),
-      ]);
-
-      if (paymentError) throw paymentError;
-      if (incomeError) throw incomeError;
-      if (expenseError) throw expenseError;
-
       const timezone = serverData.timezone || "Asia/Manila";
 
-      const paymentRecords: ReportRecord[] = (paymentData ?? [])
+      // Validate the timezone even when there are no payment records.
+      getDateInTimezone(new Date(), timezone);
+
+      const [paymentData, incomeData, expenseData] = await Promise.all([
+        fetchAllPages(async (from, to) => {
+          const { data, error } = await supabase
+            .from("server_payments")
+            .select(PAYMENT_SELECT)
+            .eq("server_id", serverId)
+            .eq("status", "approved")
+            .order("id", { ascending: true })
+            .range(from, to);
+
+          return { data, error };
+        }),
+
+        fetchAllPages(async (from, to) => {
+          const { data, error } = await supabase
+            .from("server_income_entries")
+            .select("id, amount, date_received, description")
+            .eq("server_id", serverId)
+            .order("id", { ascending: true })
+            .range(from, to);
+
+          return { data, error };
+        }),
+
+        fetchAllPages(async (from, to) => {
+          const { data, error } = await supabase
+            .from("server_expense_entries")
+            .select("id, amount, date_incurred, description")
+            .eq("server_id", serverId)
+            .order("id", { ascending: true })
+            .range(from, to);
+
+          return { data, error };
+        }),
+      ]);
+
+      if (!isCurrentRequest()) return;
+
+      const paymentRecords: ReportRecord[] = paymentData
         .filter((payment) => Boolean(payment.reviewed_at))
         .map((payment) => ({
           id: payment.id,
@@ -107,25 +153,21 @@ export function useReports() {
           description: "Player membership payment",
         }));
 
-      const incomeRecords: ReportRecord[] = (incomeData ?? []).map(
-        (income) => ({
-          id: income.id,
-          type: "manual_income",
-          amount: Number(income.amount),
-          date: income.date_received,
-          description: income.description,
-        }),
-      );
+      const incomeRecords: ReportRecord[] = incomeData.map((income) => ({
+        id: income.id,
+        type: "manual_income",
+        amount: Number(income.amount),
+        date: income.date_received,
+        description: income.description,
+      }));
 
-      const expenseRecords: ReportRecord[] = (expenseData ?? []).map(
-        (expense) => ({
-          id: expense.id,
-          type: "expense",
-          amount: Number(expense.amount),
-          date: expense.date_incurred,
-          description: expense.description,
-        }),
-      );
+      const expenseRecords: ReportRecord[] = expenseData.map((expense) => ({
+        id: expense.id,
+        type: "expense",
+        amount: Number(expense.amount),
+        date: expense.date_incurred,
+        description: expense.description,
+      }));
 
       const allRecords = [
         ...paymentRecords,
@@ -136,17 +178,25 @@ export function useReports() {
       setServer(serverData);
       setRecords(allRecords);
     } catch (loadError) {
+      if (!isCurrentRequest()) return;
+
       console.error("Unable to load reports:", loadError);
       setServer(null);
       setRecords([]);
       setError(getErrorMessage(loadError));
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) {
+        setLoading(false);
+      }
     }
   }, [serverId, user?.id]);
 
   useEffect(() => {
     void loadReports();
+
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadReports]);
 
   const dateRange = useMemo(
@@ -243,7 +293,6 @@ export function useReports() {
     setPeriod,
     loading,
     error,
-    isOwner,
     refresh: loadReports,
   };
 }

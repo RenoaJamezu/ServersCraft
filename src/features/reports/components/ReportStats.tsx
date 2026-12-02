@@ -45,17 +45,18 @@ export default function ReportStats({
         return (
           <div
             key={card.label}
-            className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5"
+            className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 transition-colors hover:border-zinc-700"
           >
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-zinc-400">{card.label}</p>
-              <div className="rounded-lg bg-zinc-800 p-2 text-zinc-400">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium text-zinc-400">{card.label}</p>
+
+              <div className="shrink-0 rounded-lg bg-zinc-800 p-2 text-zinc-400">
                 <Icon size={17} />
               </div>
             </div>
 
             <p
-              className={`mt-4 break-words text-2xl font-bold tracking-tight ${card.valueClass}`}
+              className={`mt-4 break-words text-2xl font-bold tracking-tight tabular-nums ${card.valueClass}`}
             >
               {formatReportCurrency(card.value, currencyCode)}
             </p>
@@ -63,19 +64,20 @@ export default function ReportStats({
         );
       })}
 
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-zinc-400">Income records</p>
-          <div className="rounded-lg bg-zinc-800 p-2 text-zinc-400">
+      <div className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 transition-colors hover:border-zinc-700">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium text-zinc-400">Income records</p>
+
+          <div className="shrink-0 rounded-lg bg-zinc-800 p-2 text-zinc-400">
             <Wallet size={17} />
           </div>
         </div>
 
-        <p className="mt-4 text-2xl font-bold tracking-tight text-white">
+        <p className="mt-4 text-2xl font-bold tracking-tight tabular-nums text-zinc-100">
           {incomeRecordCount.toLocaleString("en-PH")}
         </p>
 
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs leading-5 text-zinc-500">
           {summary.approvedPaymentCount.toLocaleString("en-PH")} player payments
           {" · "}
           {summary.manualIncomeCount.toLocaleString("en-PH")} manual income

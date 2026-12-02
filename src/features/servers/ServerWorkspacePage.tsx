@@ -1,48 +1,19 @@
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CircleAlert, LoaderCircle, CreditCard } from "lucide-react";
+import {
+  ArrowLeft,
+  CircleAlert,
+  CreditCard,
+  LoaderCircle,
+  Users,
+} from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useServerWorkspace } from "./hooks/useServerWorkspace";
-import ServerOverview from "./components/ServerOverview";
-import WorkspaceReadyCard from "./components/WorkspaceReadyCard";
 
 const statusStyles: Record<string, string> = {
   active: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
   suspended: "border-amber-500/20 bg-amber-500/10 text-amber-400",
   deleted: "border-zinc-700 bg-zinc-800/50 text-zinc-400",
 };
-
-function PlayerMembershipCard({ serverId }: { serverId: string }) {
-  return (
-    <section className="mt-8 rounded-xl border border-zinc-800 bg-zinc-900/30 p-6">
-      <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-400/10 text-emerald-400">
-          <CreditCard size={20} />
-        </div>
-
-        <div>
-          <h2 className="text-sm font-semibold text-zinc-100">
-            Your membership
-          </h2>
-
-          <p className="mt-1 text-sm leading-6 text-zinc-500">
-            View your membership status, check your payment history, and submit
-            membership payments for this server.
-          </p>
-
-          <Link
-            to={`/servers/${serverId}/membership`}
-            className="mt-4 inline-flex items-center text-sm font-medium text-emerald-400 transition hover:text-emerald-300"
-          >
-            View membership
-            <span className="ml-2" aria-hidden="true">
-              →
-            </span>
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 export default function ServerWorkspacePage() {
   const { serverId } = useParams<{ serverId: string }>();
@@ -93,50 +64,69 @@ export default function ServerWorkspacePage() {
     "border-zinc-700 bg-zinc-800/50 text-zinc-400";
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
-      <section>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-          <Link to="/dashboard" className="transition hover:text-white">
-            Your servers
-          </Link>
-          <span>/</span>
-          <span className="text-zinc-300">{server.name}</span>
-        </div>
+    <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
+      {/* Breadcrumb */}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+        <Link to="/dashboard" className="transition hover:text-zinc-200">
+          Dashboard
+        </Link>
+        <span>/</span>
+        <span className="text-zinc-300">{server.name}</span>
+      </div>
 
-        <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              {server.name}
-            </h1>
-
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-              {server.description ||
-                "Manage your Minecraft community from this workspace."}
-            </p>
-          </div>
+      {/* Server heading */}
+      <section className="mt-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+            {server.name}
+          </h1>
 
           <span
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium capitalize ${statusClass}`}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium capitalize ${statusClass}`}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-current" />
             {server.status}
           </span>
         </div>
+
+        {/* Server description */}
+        {server.description ? (
+          <div className="mt-6 max-w-4xl">
+            <h2 className="text-sm font-semibold text-zinc-200">
+              About this server
+            </h2>
+
+            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-zinc-400">
+              {server.description}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm leading-6 text-zinc-500">
+            Manage your Minecraft community from this workspace.
+          </p>
+        )}
       </section>
 
-      <ServerOverview server={server} />
-
-      {isOwner ? (
-        <WorkspaceReadyCard serverId={server.id} />
-      ) : (
-        <PlayerMembershipCard serverId={server.id} />
-      )}
-
-      <footer className="mt-12 border-t border-zinc-800 pt-6">
-        <p className="text-center text-xs text-zinc-600">
-          ServersCraft · {server.name}
-        </p>
-      </footer>
+      {/* Primary action */}
+      <section className="mt-10 border-t border-zinc-800 pt-6">
+        {isOwner ? (
+          <Link
+            to={`/servers/${server.id}/players`}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+          >
+            <Users size={17} />
+            Manage players
+          </Link>
+        ) : (
+          <Link
+            to={`/servers/${server.id}/membership`}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+          >
+            <CreditCard size={17} />
+            View membership
+          </Link>
+        )}
+      </section>
     </div>
   );
 }

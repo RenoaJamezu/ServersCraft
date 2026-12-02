@@ -5,6 +5,7 @@ import type {
   PlayerRecord,
   PlayerStatus,
 } from "../utils/playerHelpers";
+import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
 
 const inputClassName =
   "w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/60";
@@ -40,6 +41,8 @@ export default function PlayerDialog({
   onUpdateForm,
 }: PlayerDialogProps) {
   const modalRef = useRef<HTMLDivElement>(null);
+
+  useBodyScrollLock(true);
 
   useEffect(() => {
     const previouslyFocused = document.activeElement;
@@ -108,7 +111,7 @@ export default function PlayerDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();

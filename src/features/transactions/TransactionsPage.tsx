@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { LoaderCircle, Plus, RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
 import ManualIncomeDialog from "./components/ManualIncomeDialog";
 import TransactionFilters from "./components/TransactionFilters";
 import TransactionStats from "./components/TransactionStats";
@@ -94,25 +95,58 @@ export default function TransactionsPage() {
     }
   }
 
+  const currencyCode = server?.currency_code ?? "PHP";
+  const timezone = server?.timezone ?? "Asia/Manila";
+
+  if (loading && !server && !error) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <LoaderCircle size={28} className="animate-spin text-emerald-400" />
+          <p className="text-sm text-zinc-500">Loading transactions...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <main className="space-y-6 p-4 sm:p-6 lg:p-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
+      <div className="mb-8 flex flex-wrap items-center gap-2 text-sm text-zinc-500">
+        <Link to="/dashboard" className="transition hover:text-zinc-200">
+          Dashboard
+        </Link>
+        <span>/</span>
+        {server && (
+          <>
+            <Link
+              to={`/servers/${server.id}`}
+              className="max-w-[180px] truncate transition hover:text-zinc-200"
+            >
+              {server.name}
+            </Link>
+            <span>/</span>
+          </>
+        )}
+        <span className="text-zinc-300">Transactions</span>
+      </div>
+
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
             Transactions
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-2 text-sm leading-7 text-zinc-400">
             Track player payments and other income
             {server?.name ? ` for ${server.name}` : ""}.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void refresh()}
             disabled={loading || saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900/60 px-3 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900/60 px-3.5 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
             Refresh
@@ -130,37 +164,46 @@ export default function TransactionsPage() {
             </button>
           )}
         </div>
-      </div>
+      </header>
 
       {error ? (
-        <div className="rounded-xl border border-red-400/20 bg-red-400/5 p-5">
-          <h2 className="text-sm font-semibold text-red-400">
+        <section className="mt-10 rounded-2xl border border-red-500/20 bg-red-500/5 p-6 sm:p-7">
+          <h2 className="text-base font-semibold text-red-400">
             Unable to load transactions
           </h2>
-          <p className="mt-2 text-sm text-zinc-400">{error}</p>
+          <p className="mt-2 text-sm leading-6 text-zinc-400">{error}</p>
           <button
             type="button"
             onClick={() => void refresh()}
             disabled={loading}
-            className="mt-4 rounded-lg border border-red-400/20 px-3 py-2 text-sm font-medium text-red-400 transition hover:bg-red-400/10 disabled:opacity-50"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2.5 text-sm font-medium text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
           >
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
             Try again
           </button>
-        </div>
+        </section>
       ) : (
         <>
-          <TransactionStats
-            stats={stats}
-            currencyCode={server?.currency_code ?? "PHP"}
-          />
+          <section className="mt-10 border-t border-zinc-800 pt-6">
+            <div className="mb-5">
+              <h2 className="text-lg font-semibold text-zinc-100">
+                Income overview
+              </h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                Summary of player payments and manually recorded income
+              </p>
+            </div>
 
-          <section className="space-y-4">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <TransactionStats stats={stats} currencyCode={currencyCode} />
+          </section>
+
+          <section className="mt-10 border-t border-zinc-800 pt-6">
+            <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="text-lg font-semibold text-white">
+                <h2 className="text-lg font-semibold text-zinc-100">
                   Transaction history
                 </h2>
-                <p className="text-sm text-zinc-500">
+                <p className="mt-1 text-sm text-zinc-500">
                   {filteredTransactions.length.toLocaleString("en-PH")}{" "}
                   {filteredTransactions.length === 1
                     ? "transaction"
@@ -169,51 +212,53 @@ export default function TransactionsPage() {
               </div>
             </div>
 
-            <TransactionFilters
-              transactionFilter={transactionFilter}
-              onTransactionFilterChange={setTransactionFilter}
-              statusFilter={statusFilter}
-              onStatusFilterChange={setStatusFilter}
-              search={search}
-              onSearchChange={setSearch}
-            />
-
-            {actionError && (
-              <div
-                role="alert"
-                className="flex items-start justify-between gap-3 rounded-lg border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-400"
-              >
-                <p>{actionError}</p>
-                <button
-                  type="button"
-                  onClick={() => setActionError(null)}
-                  aria-label="Dismiss error"
-                  className="shrink-0 text-red-400/70 transition hover:text-red-400"
-                >
-                  ×
-                </button>
-              </div>
-            )}
-
-            {loading ? (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-5 py-16 text-center">
-                <RefreshCw
-                  size={20}
-                  className="mx-auto animate-spin text-zinc-500"
-                />
-                <p className="mt-3 text-sm text-zinc-500">
-                  Loading transactions...
-                </p>
-              </div>
-            ) : (
-              <TransactionTable
-                transactions={filteredTransactions}
-                currencyCode={server?.currency_code ?? "PHP"}
-                timezone={server?.timezone ?? "Asia/Manila"}
-                onEditManualIncome={handleEditIncome}
-                onDeleteManualIncome={(id) => void handleDeleteIncome(id)}
+            <div className="space-y-5">
+              <TransactionFilters
+                transactionFilter={transactionFilter}
+                onTransactionFilterChange={setTransactionFilter}
+                statusFilter={statusFilter}
+                onStatusFilterChange={setStatusFilter}
+                search={search}
+                onSearchChange={setSearch}
               />
-            )}
+
+              {actionError && (
+                <div
+                  role="alert"
+                  className="flex items-start justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-400"
+                >
+                  <p>{actionError}</p>
+                  <button
+                    type="button"
+                    onClick={() => setActionError(null)}
+                    aria-label="Dismiss error"
+                    className="shrink-0 text-red-400/70 transition hover:text-red-300"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+
+              {loading ? (
+                <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/30">
+                  <LoaderCircle
+                    size={22}
+                    className="animate-spin text-emerald-400"
+                  />
+                  <p className="mt-3 text-sm text-zinc-500">
+                    Loading transactions...
+                  </p>
+                </div>
+              ) : (
+                <TransactionTable
+                  transactions={filteredTransactions}
+                  currencyCode={currencyCode}
+                  timezone={timezone}
+                  onEditManualIncome={handleEditIncome}
+                  onDeleteManualIncome={(id) => void handleDeleteIncome(id)}
+                />
+              )}
+            </div>
           </section>
         </>
       )}
@@ -221,7 +266,7 @@ export default function TransactionsPage() {
       <ManualIncomeDialog
         open={dialogOpen}
         entry={selectedEntry}
-        currencyCode={server?.currency_code ?? "PHP"}
+        currencyCode={currencyCode}
         saving={saving}
         onClose={() => {
           if (saving) return;

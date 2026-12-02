@@ -1,4 +1,4 @@
-import { Send, Server, Users } from "lucide-react";
+import { ArrowRight, Server, Users } from "lucide-react";
 import type { ServerRecord } from "../utils/discoveryHelpers";
 
 type ServerStatus = {
@@ -12,7 +12,7 @@ type ServerStatus = {
 type ServerCardProps = {
   server: ServerRecord;
   status: ServerStatus;
-  onApply: (server: ServerRecord) => void;
+  onViewDetails: (server: ServerRecord) => void;
 };
 
 function formatFee(amount: number, currency: string) {
@@ -30,7 +30,7 @@ function formatFee(amount: number, currency: string) {
 export default function ServerCard({
   server,
   status,
-  onApply,
+  onViewDetails,
 }: ServerCardProps) {
   const StatusIcon = status.icon;
 
@@ -53,16 +53,18 @@ export default function ServerCard({
         <h3 className="truncate text-base font-semibold text-zinc-100">
           {server.name}
         </h3>
+
         <p className="mt-1 truncate text-xs text-zinc-500">/{server.slug}</p>
       </div>
 
-      <p className="mt-4 line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-zinc-400">
+      <p className="mt-4 line-clamp-3 min-h-[4.5rem] whitespace-pre-line text-sm leading-6 text-zinc-400">
         {server.description || "No description provided."}
       </p>
 
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-zinc-800 pt-4">
         <div>
           <p className="text-xs text-zinc-500">Monthly membership</p>
+
           <p className="mt-1 text-base font-semibold text-zinc-100">
             {Number(server.monthly_fee) === 0
               ? "Free"
@@ -78,12 +80,11 @@ export default function ServerCard({
 
       <button
         type="button"
-        disabled={status.disabled}
-        onClick={() => onApply(server)}
-        className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-80 ${status.buttonStyle}`}
+        onClick={() => onViewDetails(server)}
+        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800/70 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
       >
-        {status.disabled ? <StatusIcon size={16} /> : <Send size={15} />}
-        {status.label}
+        View details
+        <ArrowRight size={16} />
       </button>
     </article>
   );

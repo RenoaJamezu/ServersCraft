@@ -36,20 +36,20 @@ export default function PaymentRecordCard({
   onViewReceipt,
 }: PaymentRecordCardProps) {
   return (
-    <article className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+    <article className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 transition-colors hover:border-zinc-700 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h3 className="break-words text-base font-semibold text-white">
+          <h3 className="break-words text-base font-semibold text-zinc-100">
             {player?.minecraft_username || "Unknown player"}
           </h3>
 
           {player?.discord_username && (
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 break-words text-sm text-zinc-400">
               Discord: {player.discord_username}
             </p>
           )}
 
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-2 text-xs text-zinc-500">
             Submitted {formatPaymentDate(payment.created_at)}
           </p>
         </div>
@@ -57,7 +57,7 @@ export default function PaymentRecordCard({
         <StatusBadge status={payment.status} />
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
+      <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-5 border-t border-zinc-800 pt-5 sm:grid-cols-3">
         <PaymentInfoItem
           label="Amount"
           value={formatPaymentMoney(Number(payment.amount), currency)}
@@ -89,20 +89,20 @@ export default function PaymentRecordCard({
       </div>
 
       {payment.description && (
-        <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/50 p-3">
-          <p className="text-xs text-zinc-500">Description</p>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-300">
+        <div className="mt-5 rounded-lg border border-zinc-800 bg-zinc-950/40 p-4">
+          <p className="text-xs font-medium text-zinc-500">Description</p>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-300">
             {payment.description}
           </p>
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center gap-2">
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-5">
         <button
           type="button"
           onClick={() => onViewReceipt(payment)}
           disabled={!payment.receipt_path || receiptLoading}
-          className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           {receiptLoading ? (
             <Loader2 size={16} className="animate-spin" />
@@ -119,7 +119,7 @@ export default function PaymentRecordCard({
               type="button"
               onClick={() => onReject(payment)}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-3 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-3.5 py-2.5 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? (
                 <Loader2 size={16} className="animate-spin" />
@@ -133,7 +133,7 @@ export default function PaymentRecordCard({
               type="button"
               onClick={() => onApprove(payment)}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-3.5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? (
                 <Loader2 size={16} className="animate-spin" />

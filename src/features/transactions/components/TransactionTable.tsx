@@ -18,14 +18,14 @@ type TransactionTableProps = {
 function StatusBadge({ status }: { status: PaymentStatus | "recorded" }) {
   const classes =
     status === "recorded"
-      ? "border-blue-400/20 bg-blue-400/10 text-blue-400"
+      ? "border-blue-500/20 bg-blue-500/10 text-blue-400"
       : getPaymentStatusClasses(status);
 
   const label = status === "recorded" ? "Recorded" : status;
 
   return (
     <span
-      className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${classes}`}
+      className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${classes}`}
     >
       {label}
     </span>
@@ -42,15 +42,15 @@ export default function TransactionTable({
   if (transactions.length === 0) {
     return (
       <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-5 py-14 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-zinc-800/70 text-zinc-500">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/50 text-zinc-500">
           <Wallet size={21} />
         </div>
 
-        <h3 className="mt-4 text-sm font-semibold text-white">
+        <h3 className="mt-4 text-sm font-semibold text-zinc-100">
           No transactions found
         </h3>
 
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm leading-6 text-zinc-500">
           Transactions matching your filters will appear here.
         </p>
       </div>
@@ -58,7 +58,7 @@ export default function TransactionTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/30">
+    <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[850px] text-left">
           <thead className="border-b border-zinc-800 bg-zinc-900/70">
@@ -91,7 +91,7 @@ export default function TransactionTable({
               return (
                 <tr
                   key={`${transaction.type}-${transaction.id}`}
-                  className="transition hover:bg-zinc-900/60"
+                  className="transition-colors hover:bg-zinc-800/20"
                 >
                   <td className="max-w-xs px-5 py-4">
                     <p className="truncate text-sm font-medium text-zinc-200">
@@ -121,9 +121,15 @@ export default function TransactionTable({
                   <td className="px-5 py-4">
                     <span className="inline-flex items-center gap-2 text-sm text-zinc-300">
                       {isManualIncome ? (
-                        <ArrowDownLeft size={15} className="text-blue-400" />
+                        <ArrowDownLeft
+                          size={15}
+                          className="shrink-0 text-blue-400"
+                        />
                       ) : (
-                        <Wallet size={15} className="text-emerald-400" />
+                        <Wallet
+                          size={15}
+                          className="shrink-0 text-emerald-400"
+                        />
                       )}
                       {isManualIncome ? "Manual income" : "Player payment"}
                     </span>
@@ -151,7 +157,7 @@ export default function TransactionTable({
                           onClick={() => onEditManualIncome(transaction.id)}
                           title="Edit income"
                           aria-label="Edit manual income"
-                          className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
+                          className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
                         >
                           <Pencil size={16} />
                         </button>
@@ -161,7 +167,7 @@ export default function TransactionTable({
                           onClick={() => onDeleteManualIncome(transaction.id)}
                           title="Delete income"
                           aria-label="Delete manual income"
-                          className="rounded-lg p-2 text-zinc-500 transition hover:bg-red-400/10 hover:text-red-400"
+                          className="rounded-lg p-2 text-zinc-500 transition hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50"
                         >
                           <Trash2 size={16} />
                         </button>

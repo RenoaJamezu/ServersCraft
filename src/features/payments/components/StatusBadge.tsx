@@ -1,4 +1,4 @@
-import { Check, Clock, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, XCircle } from "lucide-react";
 import type { PaymentStatus } from "../utils/paymentHelpers";
 
 type StatusBadgeProps = {
@@ -7,17 +7,21 @@ type StatusBadgeProps = {
 
 const STATUS_STYLES: Record<
   PaymentStatus,
-  { label: string; className: string; icon: typeof Check }
+  {
+    label: string;
+    className: string;
+    icon: typeof CheckCircle2;
+  }
 > = {
   pending: {
     label: "Pending",
     className: "border-amber-500/20 bg-amber-500/10 text-amber-400",
-    icon: Clock,
+    icon: Clock3,
   },
   approved: {
     label: "Approved",
     className: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
-    icon: Check,
+    icon: CheckCircle2,
   },
   rejected: {
     label: "Rejected",
@@ -32,7 +36,7 @@ export default function StatusBadge({ status }: StatusBadgeProps) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${config.className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${config.className}`}
     >
       <Icon size={13} />
       {config.label}

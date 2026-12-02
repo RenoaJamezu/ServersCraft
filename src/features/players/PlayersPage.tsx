@@ -192,7 +192,7 @@ export default function PlayersPage() {
     <div className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
       <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
         <Link to="/dashboard" className="hover:text-white">
-          Your servers
+          Dashboard
         </Link>
         <span>/</span>
         <Link to={`/servers/${serverId}`} className="hover:text-white">

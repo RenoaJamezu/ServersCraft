@@ -20,15 +20,16 @@ export default function PaymentFilters({
     <div className="space-y-4">
       <div className="relative">
         <Search
-          size={18}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+          size={17}
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
         />
+
         <input
           type="text"
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder="Search players or payment details..."
-          className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-3 pl-10 pr-4 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-emerald-500"
+          className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 py-3 pl-10 pr-4 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 hover:border-zinc-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
         />
       </div>
 
@@ -41,18 +42,20 @@ export default function PaymentFilters({
               key={option.value}
               type="button"
               onClick={() => onFilterChange(option.value)}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition ${
+              aria-pressed={isActive}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${
                 isActive
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                  : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-white"
+                  : "border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
               }`}
             >
               {option.label}
+
               <span
-                className={`rounded-md px-1.5 py-0.5 text-xs ${
+                className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${
                   isActive
                     ? "bg-emerald-500/10 text-emerald-300"
-                    : "bg-zinc-800 text-zinc-400"
+                    : "bg-zinc-800 text-zinc-500"
                 }`}
               >
                 {counts[option.value]}

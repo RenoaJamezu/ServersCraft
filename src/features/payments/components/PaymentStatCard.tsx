@@ -14,13 +14,18 @@ export default function PaymentStatCard({
   iconClassName,
 }: PaymentStatCardProps) {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-zinc-400">{label}</p>
-        <Icon size={18} className={iconClassName} />
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-700 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-zinc-400">{label}</p>
+
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950/50">
+          <Icon size={17} className={iconClassName} />
+        </div>
       </div>
 
-      <p className="mt-3 text-2xl font-semibold text-white">{value}</p>
+      <p className="mt-4 text-2xl font-semibold tabular-nums tracking-tight text-zinc-100">
+        {value.toLocaleString()}
+      </p>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import type { ExpenseRecord } from "../utils/expenseHelpers";
+import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
 
 type ExpenseDialogProps = {
   open: boolean;
@@ -29,7 +30,7 @@ function getTodayDate() {
 }
 
 const inputClassName =
-  "w-full rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10";
+  "w-full rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 hover:border-zinc-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function ExpenseDialog({
   open,
@@ -45,6 +46,8 @@ export default function ExpenseDialog({
   const [notes, setNotes] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -127,7 +130,7 @@ export default function ExpenseDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !saving) onClose();
       }}
@@ -136,17 +139,18 @@ export default function ExpenseDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="expense-dialog-title"
-        className="my-auto w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+        className="my-auto w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-5 sm:px-6">
           <div>
             <h2
               id="expense-dialog-title"
-              className="text-lg font-semibold text-white"
+              className="text-lg font-semibold tracking-tight text-zinc-100"
             >
               {expense ? "Edit expense" : "Add expense"}
             </h2>
-            <p className="mt-1 text-xs text-zinc-500">
+
+            <p className="mt-1 text-sm text-zinc-500">
               Record an expense for your server.
             </p>
           </div>
@@ -156,13 +160,13 @@ export default function ExpenseDialog({
             onClick={onClose}
             disabled={saving}
             aria-label="Close dialog"
-            className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-white disabled:opacity-50"
+            className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+        <form onSubmit={handleSubmit} className="space-y-5 p-5 sm:p-6">
           <div>
             <label
               htmlFor="expense-amount"
@@ -170,6 +174,7 @@ export default function ExpenseDialog({
             >
               Amount ({currencyCode})
             </label>
+
             <input
               id="expense-amount"
               type="number"
@@ -180,6 +185,7 @@ export default function ExpenseDialog({
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               placeholder="0.00"
+              disabled={saving}
               className={inputClassName}
             />
           </div>
@@ -191,6 +197,7 @@ export default function ExpenseDialog({
             >
               Date incurred
             </label>
+
             <input
               id="expense-date"
               type="date"
@@ -198,6 +205,7 @@ export default function ExpenseDialog({
               max={getTodayDate()}
               value={dateIncurred}
               onChange={(event) => setDateIncurred(event.target.value)}
+              disabled={saving}
               className={inputClassName}
             />
           </div>
@@ -209,6 +217,7 @@ export default function ExpenseDialog({
             >
               Description
             </label>
+
             <input
               id="expense-description"
               type="text"
@@ -217,9 +226,11 @@ export default function ExpenseDialog({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="e.g. Server hosting"
+              disabled={saving}
               className={inputClassName}
             />
-            <p className="mt-1 text-right text-xs text-zinc-600">
+
+            <p className="mt-1.5 text-right text-xs text-zinc-500">
               {description.length}/200
             </p>
           </div>
@@ -232,6 +243,7 @@ export default function ExpenseDialog({
               Notes{" "}
               <span className="font-normal text-zinc-500">(optional)</span>
             </label>
+
             <textarea
               id="expense-notes"
               rows={3}
@@ -239,9 +251,11 @@ export default function ExpenseDialog({
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               placeholder="Additional details..."
+              disabled={saving}
               className={`${inputClassName} resize-y`}
             />
-            <p className="mt-1 text-right text-xs text-zinc-600">
+
+            <p className="mt-1.5 text-right text-xs text-zinc-500">
               {notes.length}/2000
             </p>
           </div>
@@ -255,12 +269,12 @@ export default function ExpenseDialog({
             </p>
           )}
 
-          <div className="flex flex-col-reverse gap-2 border-t border-zinc-800 pt-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 border-t border-zinc-800 pt-5 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-900 disabled:opacity-50"
+              className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-900 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancel
             </button>
@@ -268,7 +282,7 @@ export default function ExpenseDialog({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? "Saving..." : expense ? "Save changes" : "Add expense"}
             </button>

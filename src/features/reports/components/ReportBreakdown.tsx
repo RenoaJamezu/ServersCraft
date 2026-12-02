@@ -35,16 +35,18 @@ export default function ReportBreakdown({
   ];
 
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
-      <h2 className="text-base font-semibold text-white">
-        Financial breakdown
-      </h2>
-      <p className="mt-1 text-sm text-zinc-500">
-        Income sources and recorded expenses
-      </p>
+    <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
+      <div>
+        <h2 className="text-base font-semibold text-zinc-100">
+          Financial breakdown
+        </h2>
+        <p className="mt-1 text-sm text-zinc-500">
+          Income sources and recorded expenses
+        </p>
+      </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <div className="mb-3 flex items-center gap-2">
             <ArrowUpRight size={17} className="text-emerald-400" />
             <h3 className="text-sm font-semibold text-zinc-200">
@@ -52,17 +54,17 @@ export default function ReportBreakdown({
             </h3>
           </div>
 
-          <div className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+          <div className="overflow-hidden rounded-lg border border-zinc-800">
             {incomeItems.map((item) => {
               const Icon = item.icon;
 
               return (
                 <div
                   key={item.label}
-                  className="flex items-center justify-between gap-3 p-4"
+                  className="flex items-center justify-between gap-3 border-b border-zinc-800 p-4"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="rounded-lg bg-zinc-800 p-2 text-zinc-400">
+                    <div className="shrink-0 rounded-lg bg-zinc-800 p-2 text-zinc-400">
                       <Icon size={16} />
                     </div>
 
@@ -76,7 +78,7 @@ export default function ReportBreakdown({
                     </div>
                   </div>
 
-                  <p className="shrink-0 text-sm font-semibold tabular-nums text-emerald-400">
+                  <p className="shrink-0 break-words text-right text-sm font-semibold tabular-nums text-emerald-400">
                     {formatReportCurrency(item.amount, currencyCode)}
                   </p>
                 </div>
@@ -84,24 +86,26 @@ export default function ReportBreakdown({
             })}
 
             <div className="flex items-center justify-between gap-3 bg-zinc-900/70 p-4">
-              <p className="text-sm font-semibold text-white">Total income</p>
-              <p className="text-sm font-bold tabular-nums text-emerald-400">
+              <p className="text-sm font-semibold text-zinc-100">
+                Total income
+              </p>
+              <p className="shrink-0 text-right text-sm font-bold tabular-nums text-emerald-400">
                 {formatReportCurrency(summary.totalIncome, currencyCode)}
               </p>
             </div>
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <div className="mb-3 flex items-center gap-2">
             <ArrowDownRight size={17} className="text-red-400" />
             <h3 className="text-sm font-semibold text-zinc-200">Expenses</h3>
           </div>
 
-          <div className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
-            <div className="flex items-center justify-between gap-3 p-4">
+          <div className="overflow-hidden rounded-lg border border-zinc-800">
+            <div className="flex items-center justify-between gap-3 border-b border-zinc-800 p-4">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="rounded-lg bg-zinc-800 p-2 text-zinc-400">
+                <div className="shrink-0 rounded-lg bg-zinc-800 p-2 text-zinc-400">
                   <Receipt size={16} />
                 </div>
 
@@ -115,14 +119,16 @@ export default function ReportBreakdown({
                 </div>
               </div>
 
-              <p className="shrink-0 text-sm font-semibold tabular-nums text-red-400">
+              <p className="shrink-0 text-right text-sm font-semibold tabular-nums text-red-400">
                 {formatReportCurrency(summary.totalExpenses, currencyCode)}
               </p>
             </div>
 
             <div className="flex items-center justify-between gap-3 bg-zinc-900/70 p-4">
-              <p className="text-sm font-semibold text-white">Total expenses</p>
-              <p className="text-sm font-bold tabular-nums text-red-400">
+              <p className="text-sm font-semibold text-zinc-100">
+                Total expenses
+              </p>
+              <p className="shrink-0 text-right text-sm font-bold tabular-nums text-red-400">
                 {formatReportCurrency(summary.totalExpenses, currencyCode)}
               </p>
             </div>

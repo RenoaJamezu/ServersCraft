@@ -14,7 +14,7 @@ type ServerListProps = {
     style: string;
     buttonStyle: string;
   };
-  onApply: (server: ServerRecord) => void;
+  onViewDetails: (server: ServerRecord) => void;
   onClearSearch: () => void;
 };
 
@@ -24,7 +24,7 @@ export default function ServerList({
   pageError,
   search,
   getServerStatus,
-  onApply,
+  onViewDetails,
   onClearSearch,
 }: ServerListProps) {
   return (
@@ -87,7 +87,7 @@ export default function ServerList({
               key={server.server_id}
               server={server}
               status={getServerStatus(server.server_id)}
-              onApply={onApply}
+              onViewDetails={onViewDetails}
             />
           ))}
         </div>

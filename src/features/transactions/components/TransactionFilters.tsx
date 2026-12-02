@@ -42,10 +42,10 @@ export default function TransactionFilters({
               type="button"
               onClick={() => onTransactionFilterChange(option.value)}
               aria-pressed={isActive}
-              className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+              className={`inline-flex items-center rounded-lg border px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${
                 isActive
-                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
-                  : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-white"
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                  : "border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
               }`}
             >
               {option.label}
@@ -58,7 +58,7 @@ export default function TransactionFilters({
         <div className="relative min-w-0 flex-1">
           <Search
             size={17}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
           />
 
           <input
@@ -67,7 +67,7 @@ export default function TransactionFilters({
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search transactions..."
             aria-label="Search transactions"
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 py-2.5 pl-10 pr-10 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 py-3 pl-10 pr-10 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 hover:border-zinc-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
           />
 
           {search && (
@@ -75,7 +75,7 @@ export default function TransactionFilters({
               type="button"
               onClick={() => onSearchChange("")}
               aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 transition hover:text-white"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-500 transition hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
             >
               <X size={16} />
             </button>
@@ -89,7 +89,7 @@ export default function TransactionFilters({
           }
           disabled={transactionFilter === "manual_income"}
           aria-label="Filter by payment status"
-          className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-sm text-zinc-300 outline-none transition focus:border-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-40 sm:w-48"
+          className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 px-3.5 py-3 text-sm text-zinc-300 outline-none transition hover:border-zinc-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-40 sm:w-52"
         >
           <option value="all">All payment statuses</option>
           <option value="approved">Approved</option>

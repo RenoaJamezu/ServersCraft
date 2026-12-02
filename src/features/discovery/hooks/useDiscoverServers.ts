@@ -44,9 +44,11 @@ export function useDiscoverServers() {
   const [pageError, setPageError] = useState("");
   const [actionError, setActionError] = useState("");
 
+  const [viewingServer, setViewingServer] = useState<ServerRecord | null>(null);
   const [selectedServer, setSelectedServer] = useState<ServerRecord | null>(
     null,
   );
+
   const [form, setForm] = useState<ApplicationForm>(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
 
@@ -145,6 +147,12 @@ export function useDiscoverServers() {
     );
   }, [memberships]);
 
+  const isActiveMember = useCallback(
+    (serverId: string) =>
+      membershipByServer.get(serverId)?.access_status === "active",
+    [membershipByServer],
+  );
+
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setRefreshing(true);
@@ -158,6 +166,14 @@ export function useDiscoverServers() {
     } finally {
       setRefreshing(false);
     }
+  }
+
+  function openServerDetails(server: ServerRecord) {
+    setViewingServer(server);
+  }
+
+  function closeServerDetails() {
+    setViewingServer(null);
   }
 
   function openApplication(server: ServerRecord) {
@@ -289,12 +305,16 @@ export function useDiscoverServers() {
     setPageError,
     actionError,
     setActionError,
+    viewingServer,
+    openServerDetails,
+    closeServerDetails,
     selectedServer,
     form,
     setForm,
     submitting,
     loadData,
     loadServers,
+    isActiveMember,
     handleSearch,
     openApplication,
     closeApplication,

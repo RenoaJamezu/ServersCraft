@@ -5,6 +5,7 @@ export type ServerSettingsRecord = {
   id: string;
   owner_user_id: string;
   name: string;
+  description: string | null;
   monthly_fee: number;
   currency_code: string;
   payment_enabled: boolean;
@@ -25,12 +26,19 @@ function getErrorMessage(error: unknown): string {
 
 export function useServerSettings(serverId: string | undefined) {
   const [server, setServer] = useState<ServerSettingsRecord | null>(null);
+  const [serverName, setServerName] = useState("");
+  const [serverDescription, setServerDescription] = useState("");
   const [monthlyFee, setMonthlyFee] = useState("0");
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingGeneralSettings, setSavingGeneralSettings] = useState(false);
   const [savingPaymentEnabled, setSavingPaymentEnabled] = useState(false);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [generalSettingsError, setGeneralSettingsError] = useState("");
+  const [generalSettingsSuccess, setGeneralSettingsSuccess] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -49,7 +57,7 @@ export function useServerSettings(serverId: string | undefined) {
         const { data, error: queryError } = await supabase
           .from("servers")
           .select(
-            "id, owner_user_id, name, monthly_fee, currency_code, payment_enabled",
+            "id, owner_user_id, name, description, monthly_fee, currency_code, payment_enabled",
           )
           .eq("id", serverId)
           .maybeSingle();
@@ -64,7 +72,10 @@ export function useServerSettings(serverId: string | undefined) {
 
         if (!cancelled) {
           const record = data as ServerSettingsRecord;
+
           setServer(record);
+          setServerName(record.name);
+          setServerDescription(record.description ?? "");
           setMonthlyFee(String(record.monthly_fee));
         }
       } catch (err) {
@@ -83,6 +94,89 @@ export function useServerSettings(serverId: string | undefined) {
       cancelled = true;
     };
   }, [serverId]);
+
+  function updateServerName(value: string) {
+    setServerName(value);
+    setGeneralSettingsError("");
+    setGeneralSettingsSuccess("");
+  }
+
+  function updateServerDescription(value: string) {
+    setServerDescription(value);
+    setGeneralSettingsError("");
+    setGeneralSettingsSuccess("");
+  }
+
+  async function saveGeneralSettings(): Promise<void> {
+    if (
+      !server ||
+      !serverId ||
+      saving ||
+      savingGeneralSettings ||
+      savingPaymentEnabled
+    ) {
+      return;
+    }
+
+    const name = serverName.trim();
+    const description = serverDescription.trim();
+
+    if (name.length < 2 || name.length > 80) {
+      setGeneralSettingsError(
+        "Server name must be between 2 and 80 characters.",
+      );
+      setGeneralSettingsSuccess("");
+      return;
+    }
+
+    if (description.length > 2000) {
+      setGeneralSettingsError(
+        "Server description must not exceed 2000 characters.",
+      );
+      setGeneralSettingsSuccess("");
+      return;
+    }
+
+    setSavingGeneralSettings(true);
+    setGeneralSettingsError("");
+    setGeneralSettingsSuccess("");
+
+    try {
+      const { data, error: rpcError } = await supabase.rpc(
+        "update_server_details",
+        {
+          p_server_id: serverId,
+          p_name: name,
+          p_description: description || null,
+        },
+      );
+
+      if (rpcError) throw rpcError;
+
+      const savedDetails = data as {
+        name: string;
+        description: string | null;
+      };
+
+      setServer((current) =>
+        current
+          ? {
+              ...current,
+              name: savedDetails.name,
+              description: savedDetails.description,
+            }
+          : current,
+      );
+
+      setServerName(savedDetails.name);
+      setServerDescription(savedDetails.description ?? "");
+      setGeneralSettingsSuccess("Server details updated successfully.");
+    } catch (err) {
+      setGeneralSettingsError(getErrorMessage(err));
+    } finally {
+      setSavingGeneralSettings(false);
+    }
+  }
 
   function updateMonthlyFee(value: string) {
     setMonthlyFee(value);
@@ -174,13 +268,24 @@ export function useServerSettings(serverId: string | undefined) {
 
   return {
     server,
+    serverName,
+    serverDescription,
     monthlyFee,
     loading,
     saving,
+    savingGeneralSettings,
     savingPaymentEnabled,
     error,
     success,
+    generalSettingsError,
+    generalSettingsSuccess,
     hasChanges: Number(monthlyFee) !== (server?.monthly_fee ?? 0),
+    hasGeneralSettingsChanges:
+      serverName.trim() !== (server?.name ?? "") ||
+      serverDescription.trim() !== (server?.description ?? ""),
+    updateServerName,
+    updateServerDescription,
+    saveGeneralSettings,
     updateMonthlyFee,
     saveMonthlyFee,
     updatePaymentEnabled,

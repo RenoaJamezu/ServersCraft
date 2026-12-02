@@ -19,10 +19,10 @@ export default function MonthlyReportChart({
   );
 
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-white">
+          <h2 className="text-base font-semibold text-zinc-100">
             Monthly comparison
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
@@ -32,33 +32,45 @@ export default function MonthlyReportChart({
 
         <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-400">
           <span className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" />
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 rounded-sm bg-emerald-400"
+            />
             Income
           </span>
+
           <span className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-sm bg-red-400" />
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 rounded-sm bg-red-400"
+            />
             Expenses
           </span>
         </div>
       </div>
 
       {reports.length === 0 ? (
-        <div className="py-14 text-center">
-          <p className="text-sm text-zinc-500">
-            No financial records for this period.
-          </p>
+        <div className="flex min-h-40 items-center justify-center py-10 text-center">
+          <div>
+            <p className="text-sm font-medium text-zinc-300">
+              No financial records
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              There are no records for the selected period.
+            </p>
+          </div>
         </div>
       ) : (
-        <div className="mt-6 space-y-6">
+        <div className="mt-7 space-y-7">
           {reports.map((report) => (
             <div key={report.month} className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium text-zinc-300">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-zinc-200">
                   {formatMonthLabel(report.month)}
                 </p>
 
                 <p
-                  className={`text-xs font-medium ${
+                  className={`text-xs font-medium tabular-nums ${
                     report.profit >= 0 ? "text-emerald-400" : "text-red-400"
                   }`}
                 >
@@ -66,37 +78,51 @@ export default function MonthlyReportChart({
                 </p>
               </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center gap-3">
-                  <span className="w-16 shrink-0 text-xs text-zinc-500">
-                    Income
-                  </span>
-                  <div className="h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-800">
+              <div className="space-y-3">
+                <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)_8rem]">
+                  <span className="text-xs text-zinc-500">Income</span>
+
+                  <div
+                    role="progressbar"
+                    aria-label={`${formatMonthLabel(report.month)} income`}
+                    aria-valuemin={0}
+                    aria-valuemax={maxValue}
+                    aria-valuenow={report.income}
+                    className="h-3 min-w-0 overflow-hidden rounded-full bg-zinc-800"
+                  >
                     <div
-                      className="h-full rounded-full bg-emerald-400 transition-all"
+                      className="h-full rounded-full bg-emerald-400 transition-all duration-500"
                       style={{
-                        width: `${(report.income / maxValue) * 100}%`,
+                        width: `${Math.min(100, Math.max(0, (report.income / maxValue) * 100))}%`,
                       }}
                     />
                   </div>
-                  <span className="w-28 shrink-0 text-right text-xs tabular-nums text-zinc-400">
+
+                  <span className="col-start-2 text-right text-xs tabular-nums text-zinc-400 sm:col-start-auto">
                     {formatReportCurrency(report.income, currencyCode)}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="w-16 shrink-0 text-xs text-zinc-500">
-                    Expenses
-                  </span>
-                  <div className="h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)_8rem]">
+                  <span className="text-xs text-zinc-500">Expenses</span>
+
+                  <div
+                    role="progressbar"
+                    aria-label={`${formatMonthLabel(report.month)} expenses`}
+                    aria-valuemin={0}
+                    aria-valuemax={maxValue}
+                    aria-valuenow={report.expenses}
+                    className="h-3 min-w-0 overflow-hidden rounded-full bg-zinc-800"
+                  >
                     <div
-                      className="h-full rounded-full bg-red-400 transition-all"
+                      className="h-full rounded-full bg-red-400 transition-all duration-500"
                       style={{
-                        width: `${(report.expenses / maxValue) * 100}%`,
+                        width: `${Math.min(100, Math.max(0, (report.expenses / maxValue) * 100))}%`,
                       }}
                     />
                   </div>
-                  <span className="w-28 shrink-0 text-right text-xs tabular-nums text-zinc-400">
+
+                  <span className="col-start-2 text-right text-xs tabular-nums text-zinc-400 sm:col-start-auto">
                     {formatReportCurrency(report.expenses, currencyCode)}
                   </span>
                 </div>

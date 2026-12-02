@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import type { ManualIncomeRecord } from "../utils/transactionHelpers";
+import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
 
 type ManualIncomeInput = {
   amount: number;
@@ -27,6 +28,11 @@ function getTodayDate() {
   return `${year}-${month}-${day}`;
 }
 
+const inputClassName =
+  "w-full rounded-lg border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 hover:border-zinc-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+
+const labelClassName = "mb-2 block text-sm font-medium text-zinc-300";
+
 export default function ManualIncomeDialog({
   open,
   entry = null,
@@ -42,6 +48,8 @@ export default function ManualIncomeDialog({
   const [formError, setFormError] = useState<string | null>(null);
 
   const isEditing = Boolean(entry);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -115,7 +123,7 @@ export default function ManualIncomeDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !saving) {
           onClose();
@@ -126,17 +134,22 @@ export default function ManualIncomeDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="manual-income-title"
-        className="my-auto w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+        aria-describedby="manual-income-description"
+        className="my-auto w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/40"
       >
-        <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-5">
-          <div>
+        <div className="flex items-start justify-between gap-4 border-b border-zinc-800 px-5 py-5 sm:px-6">
+          <div className="min-w-0">
             <h2
               id="manual-income-title"
-              className="text-lg font-semibold text-white"
+              className="text-lg font-semibold tracking-tight text-zinc-100"
             >
               {isEditing ? "Edit manual income" : "Add manual income"}
             </h2>
-            <p className="mt-1 text-sm text-zinc-500">
+
+            <p
+              id="manual-income-description"
+              className="mt-1 text-sm leading-6 text-zinc-500"
+            >
               Record income received outside player membership payments.
             </p>
           </div>
@@ -146,21 +159,19 @@ export default function ManualIncomeDialog({
             onClick={onClose}
             disabled={saving}
             aria-label="Close dialog"
-            className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-white disabled:opacity-50"
+            className="shrink-0 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={(event) => void handleSubmit(event)}>
-          <div className="space-y-5 p-6">
+          <div className="space-y-5 p-5 sm:p-6">
             <div>
-              <label
-                htmlFor="income-amount"
-                className="mb-2 block text-sm font-medium text-zinc-300"
-              >
+              <label htmlFor="income-amount" className={labelClassName}>
                 Amount ({currencyCode})
               </label>
+
               <input
                 id="income-amount"
                 type="number"
@@ -171,35 +182,30 @@ export default function ManualIncomeDialog({
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 placeholder="0.00"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
+                className={inputClassName}
               />
             </div>
 
             <div>
-              <label
-                htmlFor="income-date"
-                className="mb-2 block text-sm font-medium text-zinc-300"
-              >
+              <label htmlFor="income-date" className={labelClassName}>
                 Date received
               </label>
+
               <input
                 id="income-date"
                 type="date"
                 required
                 value={dateReceived}
                 onChange={(event) => setDateReceived(event.target.value)}
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
+                className={inputClassName}
               />
             </div>
 
             <div>
-              <label
-                htmlFor="income-description"
-                className="mb-2 block text-sm font-medium text-zinc-300"
-              >
-                Description
-                <span className="ml-1 text-red-400">*</span>
+              <label htmlFor="income-description" className={labelClassName}>
+                Description <span className="text-red-400">*</span>
               </label>
+
               <input
                 id="income-description"
                 type="text"
@@ -208,20 +214,20 @@ export default function ManualIncomeDialog({
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="e.g. Server sponsorship"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
+                className={inputClassName}
               />
-              <p className="mt-1 text-right text-xs text-zinc-600">
+
+              <p className="mt-1.5 text-right text-xs tabular-nums text-zinc-600">
                 {description.length}/200
               </p>
             </div>
 
             <div>
-              <label
-                htmlFor="income-notes"
-                className="mb-2 block text-sm font-medium text-zinc-300"
-              >
-                Notes <span className="text-zinc-600">(optional)</span>
+              <label htmlFor="income-notes" className={labelClassName}>
+                Notes{" "}
+                <span className="font-normal text-zinc-500">(optional)</span>
               </label>
+
               <textarea
                 id="income-notes"
                 rows={3}
@@ -229,26 +235,26 @@ export default function ManualIncomeDialog({
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
                 placeholder="Additional details..."
-                className="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
+                className={`${inputClassName} min-h-24 resize-y`}
               />
             </div>
 
             {formError && (
               <p
                 role="alert"
-                className="rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-sm text-red-400"
+                className="rounded-lg border border-red-500/20 bg-red-500/10 px-3.5 py-3 text-sm leading-6 text-red-400"
               >
                 {formError}
               </p>
             )}
           </div>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-zinc-800 px-6 py-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-3 border-t border-zinc-800 bg-zinc-900/20 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-900 disabled:opacity-50"
+              className="rounded-lg border border-zinc-700 bg-zinc-900/50 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancel
             </button>
@@ -256,7 +262,7 @@ export default function ManualIncomeDialog({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? "Saving..." : isEditing ? "Save changes" : "Add income"}
             </button>

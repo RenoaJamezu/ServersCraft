@@ -32,6 +32,11 @@ export type ReportSummary = {
   expenseCount: number;
 };
 
+export type DateRange = {
+  start: string | null;
+  end: string | null;
+};
+
 export function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
 
@@ -51,12 +56,24 @@ export function getDateInTimezone(
   date: Date,
   timezone = "Asia/Manila",
 ): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error("Unable to determine the report date.");
+  }
+
+  let parts: Intl.DateTimeFormatPart[];
+
+  try {
+    parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+  } catch {
+    throw new Error(
+      "The server timezone is invalid. Please check server settings.",
+    );
+  }
 
   const year = parts.find((part) => part.type === "year")?.value;
   const month = parts.find((part) => part.type === "month")?.value;
@@ -73,7 +90,7 @@ export function getDateRange(
   period: ReportPeriod,
   timezone = "Asia/Manila",
   now = new Date(),
-): { start: string | null; end: string | null } {
+): DateRange {
   if (period === "all_time") {
     return { start: null, end: null };
   }
@@ -92,6 +109,7 @@ export function getDateRange(
     const lastMonthDate = new Date(Date.UTC(year, month - 2, 1));
     const lastYear = lastMonthDate.getUTCFullYear();
     const lastMonth = lastMonthDate.getUTCMonth() + 1;
+
     const lastMonthEnd = new Date(Date.UTC(year, month - 1, 0))
       .toISOString()
       .slice(0, 10);
@@ -108,10 +126,7 @@ export function getDateRange(
   };
 }
 
-export function isDateInRange(
-  date: string,
-  range: { start: string | null; end: string | null },
-): boolean {
+export function isDateInRange(date: string, range: DateRange): boolean {
   const normalizedDate = date.slice(0, 10);
 
   if (range.start && normalizedDate < range.start) return false;
@@ -138,20 +153,40 @@ export function formatReportCurrency(
 
 export function formatReportDate(
   date: string,
-  timezone = "Asia/Manila",
+  _timezone = "Asia/Manila",
 ): string {
-  const parsedDate = new Date(`${date.slice(0, 10)}T12:00:00`);
+  const [year, month, day] = date.slice(0, 10).split("-").map(Number);
+
+  const parsedDate = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    !Number.isFinite(parsedDate.getTime()) ||
+    parsedDate.getUTCFullYear() !== year ||
+    parsedDate.getUTCMonth() !== month - 1 ||
+    parsedDate.getUTCDate() !== day
+  ) {
+    return date;
+  }
 
   return new Intl.DateTimeFormat("en-PH", {
     day: "numeric",
     month: "short",
     year: "numeric",
-    timeZone: timezone,
+    timeZone: "UTC",
   }).format(parsedDate);
 }
 
 export function formatMonthLabel(month: string): string {
   const [year, monthNumber] = month.split("-").map(Number);
+
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(monthNumber) ||
+    monthNumber < 1 ||
+    monthNumber > 12
+  ) {
+    return month;
+  }
 
   return new Intl.DateTimeFormat("en-PH", {
     month: "short",

@@ -6,6 +6,7 @@ import {
   type ApplicationForm,
   type ServerRecord,
 } from "../utils/discoveryHelpers";
+import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
 
 type ApplicationModalProps = {
   server: ServerRecord;
@@ -26,9 +27,11 @@ export default function ApplicationModal({
   onClose,
   onSubmit,
 }: ApplicationModalProps) {
+  useBodyScrollLock(true);
+  
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, UserPlus, X } from "lucide-react";
+import { UserPlus, X } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../utils/supabase";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -55,10 +55,7 @@ function StaffPageSkeleton() {
           <Skeleton className="h-4 w-52 max-w-full" />
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Skeleton className="h-10 w-28 rounded-lg" />
-          <Skeleton className="h-10 w-32 rounded-lg" />
-        </div>
+        <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
       </div>
 
       <section className="mt-10 border-t border-zinc-800 pt-6">
@@ -539,32 +536,17 @@ export default function StaffPage() {
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {isOwner && (
             <button
               type="button"
-              onClick={() => void staffHook.loadStaff()}
-              disabled={staffHook.loading || checkingOwnership}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900/50 px-3.5 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={handleToggleAddForm}
+              disabled={invitationsHook.sending}
+              className={`${buttonClassName} shrink-0 bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
             >
-              <RefreshCw
-                size={16}
-                className={staffHook.loading ? "animate-spin" : ""}
-              />
-              Refresh
+              {showAddForm ? <X size={17} /> : <UserPlus size={17} />}
+              {showAddForm ? "Close" : "Invite staff"}
             </button>
-
-            {isOwner && (
-              <button
-                type="button"
-                onClick={handleToggleAddForm}
-                disabled={invitationsHook.sending}
-                className={`${buttonClassName} bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
-              >
-                {showAddForm ? <X size={17} /> : <UserPlus size={17} />}
-                {showAddForm ? "Close" : "Invite staff"}
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
         {error && (
@@ -635,7 +617,6 @@ export default function StaffPage() {
           changingRoleId={staffHook.changingRoleId}
           removingUserId={staffHook.removingUserId}
           onSearchChange={setSearch}
-          onReload={() => void staffHook.loadStaff()}
           onChangeRole={(member, roleId) =>
             void handleChangeRole(member, roleId)
           }
@@ -799,9 +780,9 @@ export default function StaffPage() {
                     </span>
                     <select
                       value={selectedInvitationRoleId}
-                      onChange={(event) =>
-                        setSelectedInvitationRoleId(event.target.value)
-                      }
+                      onChange={(event) => {
+                        setSelectedInvitationRoleId(event.target.value);
+                      }}
                       disabled={
                         rolesHook.rolesLoading ||
                         rolesHook.roles.length === 0 ||

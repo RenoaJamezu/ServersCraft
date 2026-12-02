@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import ManualIncomeDialog from "./components/ManualIncomeDialog";
 import TransactionFilters from "./components/TransactionFilters";
@@ -30,7 +30,6 @@ export default function TransactionsPage() {
     setStatusFilter,
     search,
     setSearch,
-    refresh,
     saveManualIncome,
     deleteManualIncome,
   } = useTransactions();
@@ -143,10 +142,7 @@ export default function TransactionsPage() {
             <Skeleton className="mt-3 h-4 w-64 max-w-full" />
           </div>
 
-          <div className="flex shrink-0 gap-2">
-            <Skeleton className="h-10 w-24 rounded-lg" />
-            <Skeleton className="h-10 w-32 rounded-lg" />
-          </div>
+          <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
         </header>
 
         <section className="mt-10 border-t border-zinc-800 pt-6">
@@ -279,29 +275,17 @@ export default function TransactionsPage() {
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {canManageIncome && (
           <button
             type="button"
-            onClick={() => void refresh()}
+            onClick={handleAddIncome}
             disabled={loading || saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900/60 px-3.5 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-            Refresh
+            <Plus size={17} />
+            Add income
           </button>
-
-          {canManageIncome && (
-            <button
-              type="button"
-              onClick={handleAddIncome}
-              disabled={loading || saving}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Plus size={17} />
-              Add income
-            </button>
-          )}
-        </div>
+        )}
       </header>
 
       <section className="mt-10 border-t border-zinc-800 pt-6">

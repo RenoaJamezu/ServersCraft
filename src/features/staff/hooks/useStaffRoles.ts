@@ -76,6 +76,12 @@ export function useStaffRoles({
   const roles = rolesQuery.data ?? [];
   const permissions = permissionsQuery.data ?? [];
 
+  const assignablePermissionKeys = new Set(
+    permissions
+      .filter((permission) => permission.is_assignable_to_staff)
+      .map((permission) => permission.permission_key),
+  );
+
   const rolesLoading = rolesQuery.isLoading;
   const permissionsLoading = permissionsQuery.isLoading;
 
@@ -109,9 +115,11 @@ export function useStaffRoles({
         return null;
       }
 
-      return (data ?? []).map((item) => item.permission_key);
+      return (data ?? [])
+        .map((item) => item.permission_key)
+        .filter((key) => assignablePermissionKeys.has(key));
     },
-    [serverId, enabled],
+    [serverId, enabled, permissions],
   );
 
   // Keep cached role data synchronized with database changes.
@@ -179,6 +187,13 @@ export function useStaffRoles({
       setActionError(null);
       setSuccessMessage(null);
 
+      // Only allow permissions currently marked as assignable to staff.
+      const safePermissionKeys = [
+        ...new Set(
+          permissionKeys.filter((key) => assignablePermissionKeys.has(key)),
+        ),
+      ];
+
       let targetRoleId = roleId;
 
       if (roleId) {
@@ -231,7 +246,7 @@ export function useStaffRoles({
         {
           p_server_id: serverId,
           p_role_id: targetRoleId,
-          p_permission_keys: permissionKeys,
+          p_permission_keys: safePermissionKeys,
         },
       );
 
@@ -254,7 +269,7 @@ export function useStaffRoles({
       setSavingRole(false);
       return true;
     },
-    [serverId, enabled, loadRoles],
+    [serverId, enabled, loadRoles, permissions],
   );
 
   const deleteRole = useCallback(

@@ -32,6 +32,7 @@ export type UserNotification = {
 export type StaffInvitationResponse = "accepted" | "rejected";
 
 const NOTIFICATION_LIMIT = 30;
+const NOTIFICATION_REFRESH_INTERVAL = 15_000;
 
 export function useNotifications() {
   const { user } = useAuth();
@@ -45,53 +46,58 @@ export function useNotifications() {
     string | null
   >(null);
 
-  const loadNotifications = useCallback(async () => {
-    if (!user?.id) {
-      setNotifications([]);
-      setUnreadCount(0);
-      setLoading(false);
+  const loadNotifications = useCallback(
+    async (silent = false) => {
+      if (!user?.id) {
+        setNotifications([]);
+        setUnreadCount(0);
+        setLoading(false);
+        setError(null);
+        return;
+      }
+
+      if (!silent) setLoading(true);
       setError(null);
-      return;
-    }
 
-    setLoading(true);
-    setError(null);
+      try {
+        const [notificationsResult, unreadResult] = await Promise.all([
+          supabase
+            .from("notifications")
+            .select(
+              "id, recipient_user_id, server_id, notification_type, title, message, action_url, related_id, created_at, read_at",
+            )
+            .eq("recipient_user_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(NOTIFICATION_LIMIT),
 
-    try {
-      const [notificationsResult, unreadResult] = await Promise.all([
-        supabase
-          .from("notifications")
-          .select(
-            "id, recipient_user_id, server_id, notification_type, title, message, action_url, related_id, created_at, read_at",
-          )
-          .eq("recipient_user_id", user.id)
-          .order("created_at", { ascending: false })
-          .limit(NOTIFICATION_LIMIT),
+          supabase
+            .from("notifications")
+            .select("id", { count: "exact", head: true })
+            .eq("recipient_user_id", user.id)
+            .is("read_at", null),
+        ]);
 
-        supabase
-          .from("notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("recipient_user_id", user.id)
-          .is("read_at", null),
-      ]);
+        if (notificationsResult.error) {
+          throw notificationsResult.error;
+        }
 
-      if (notificationsResult.error) {
-        throw notificationsResult.error;
+        if (unreadResult.error) {
+          throw unreadResult.error;
+        }
+
+        setNotifications(
+          (notificationsResult.data ?? []) as UserNotification[],
+        );
+        setUnreadCount(unreadResult.count ?? 0);
+      } catch (err) {
+        console.error("Unable to load notifications:", err);
+        setError("Unable to load notifications.");
+      } finally {
+        if (!silent) setLoading(false);
       }
-
-      if (unreadResult.error) {
-        throw unreadResult.error;
-      }
-
-      setNotifications((notificationsResult.data ?? []) as UserNotification[]);
-      setUnreadCount(unreadResult.count ?? 0);
-    } catch (err) {
-      console.error("Unable to load notifications:", err);
-      setError("Unable to load notifications.");
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.id]);
+    },
+    [user?.id],
+  );
 
   useEffect(() => {
     if (!user?.id) {
@@ -103,6 +109,12 @@ export function useNotifications() {
 
     let active = true;
 
+    const refreshSilently = () => {
+      if (active) {
+        void loadNotifications(true);
+      }
+    };
+
     const channel = supabase
       .channel(`user-notifications-${user.id}`)
       .on(
@@ -113,9 +125,7 @@ export function useNotifications() {
           table: "notifications",
           filter: `recipient_user_id=eq.${user.id}`,
         },
-        () => {
-          if (active) void loadNotifications();
-        },
+        refreshSilently,
       )
       .subscribe((status) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
@@ -123,10 +133,29 @@ export function useNotifications() {
         }
       });
 
+    // Initial load.
     void loadNotifications();
+
+    // Fallback in case a Realtime event is missed.
+    const intervalId = window.setInterval(() => {
+      refreshSilently();
+    }, NOTIFICATION_REFRESH_INTERVAL);
+
+    // Refresh when the user returns to this tab.
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshSilently();
+      }
+    };
+
+    window.addEventListener("focus", refreshSilently);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshSilently);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
   }, [user?.id, loadNotifications]);
@@ -195,8 +224,6 @@ export function useNotifications() {
           throw new Error("The server returned an unexpected response.");
         }
 
-        // The database updates the original notification type.
-        // Reloading retrieves the persisted response status.
         const { error: readError } = await supabase.rpc(
           "mark_notification_read",
           {

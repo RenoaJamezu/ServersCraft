@@ -23,6 +23,7 @@ type AppSidebarProps = {
   open: boolean;
   onClose: () => void;
   isServerOwner: boolean;
+  hasPlayerMembership?: boolean;
   permissions?: string[];
   showJoinRequestsNotification?: boolean;
   showPaymentsNotification?: boolean;
@@ -37,6 +38,7 @@ export default function AppSidebar({
   open,
   onClose,
   isServerOwner,
+  hasPlayerMembership = false,
   permissions = [],
   showJoinRequestsNotification = false,
   showPaymentsNotification = false,
@@ -135,7 +137,7 @@ export default function AppSidebar({
                   Overview
                 </NavLink>
 
-                {can("membership.view") && (
+                {(can("membership.view") || hasPlayerMembership) && (
                   <NavLink
                     to={`/servers/${serverId}/membership`}
                     onClick={onClose}

@@ -14,7 +14,6 @@ type StaffMembersProps = {
   changingRoleId: string | null;
   removingUserId: string | null;
   onSearchChange: (value: string) => void;
-  onReload: () => void;
   onChangeRole: (member: StaffMember, roleId: string) => void;
   onRequestRemove: (member: StaffMember) => void;
 };
@@ -78,7 +77,6 @@ export default function StaffMembers({
   changingRoleId,
   removingUserId,
   onSearchChange,
-  onReload,
   onChangeRole,
   onRequestRemove,
 }: StaffMembersProps) {
@@ -127,13 +125,6 @@ export default function StaffMembers({
         ) : error ? (
           <div className="p-8 text-center">
             <p className="text-sm text-red-300">{error}</p>
-            <button
-              type="button"
-              onClick={onReload}
-              className="mt-4 inline-flex items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900/50 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
-            >
-              Try again
-            </button>
           </div>
         ) : filteredStaff.length === 0 ? (
           <div className="flex min-h-48 flex-col items-center justify-center px-5 text-center">

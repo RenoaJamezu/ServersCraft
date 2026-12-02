@@ -24,6 +24,10 @@ type PermissionNotification = {
   notification_type?: string;
 };
 
+type PlayerMembershipRecord = {
+  status: string;
+};
+
 function getNotificationStorageKey(
   serverId: string,
   type: "join-requests" | "payments",
@@ -84,6 +88,12 @@ export default function AppLayout() {
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsError, setPermissionsError] = useState<string | null>(null);
 
+  const [hasPlayerMembership, setHasPlayerMembership] = useState(false);
+  const [playerMembershipLoading, setPlayerMembershipLoading] = useState(false);
+  const [playerMembershipError, setPlayerMembershipError] = useState<
+    string | null
+  >(null);
+
   const [showJoinRequestsNotification, setShowJoinRequestsNotification] =
     useState(false);
   const [showPaymentsNotification, setShowPaymentsNotification] =
@@ -103,6 +113,9 @@ export default function AppLayout() {
       setPermissions([]);
       setPermissionsError(null);
       setPermissionsLoading(false);
+      setHasPlayerMembership(false);
+      setPlayerMembershipError(null);
+      setPlayerMembershipLoading(false);
 
       if (!serverId || !user?.id) {
         setServerLoading(false);
@@ -159,6 +172,134 @@ export default function AppLayout() {
     server.id === serverId &&
     server.owner_user_id === user.id,
   );
+
+  // Load the current user's approved player membership.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPlayerMembership() {
+      if (!serverId || !user?.id || !server || server.id !== serverId) {
+        setHasPlayerMembership(false);
+        setPlayerMembershipLoading(false);
+        setPlayerMembershipError(null);
+        return;
+      }
+
+      if (server.owner_user_id === user.id) {
+        setHasPlayerMembership(false);
+        setPlayerMembershipLoading(false);
+        setPlayerMembershipError(null);
+        return;
+      }
+
+      setPlayerMembershipLoading(true);
+      setPlayerMembershipError(null);
+      setHasPlayerMembership(false);
+
+      try {
+        const { data, error } = await supabase
+          .from("players")
+          .select("status")
+          .eq("server_id", serverId)
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (cancelled) return;
+
+        if (error) {
+          console.error("Unable to verify player membership:", error);
+          setPlayerMembershipError(
+            "Unable to verify your membership access. Please try again.",
+          );
+          return;
+        }
+
+        const player = data as PlayerMembershipRecord | null;
+
+        setHasPlayerMembership(player?.status === "active");
+      } catch (error) {
+        if (cancelled) return;
+
+        console.error("Unable to verify player membership:", error);
+        setPlayerMembershipError(
+          "Unable to verify your membership access. Please try again.",
+        );
+      } finally {
+        if (!cancelled) {
+          setPlayerMembershipLoading(false);
+        }
+      }
+    }
+
+    void loadPlayerMembership();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [serverId, server?.id, server?.owner_user_id, user?.id]);
+
+  // Refresh player membership when approval, removal, or status changes.
+  useEffect(() => {
+    if (!serverId || !user?.id || !server || server.id !== serverId) return;
+
+    const channel = supabase
+      .channel(`player-membership-access-${serverId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "players",
+          filter: `user_id=eq.${user.id}`,
+        },
+        async (payload) => {
+          const changedPlayer = payload.new as
+            | (PlayerMembershipRecord & { server_id?: string })
+            | undefined;
+
+          const oldPlayer = payload.old as { server_id?: string } | undefined;
+
+          if (
+            changedPlayer?.server_id !== serverId &&
+            oldPlayer?.server_id !== serverId
+          ) {
+            return;
+          }
+
+          setPlayerMembershipLoading(true);
+          setPlayerMembershipError(null);
+
+          const { data, error } = await supabase
+            .from("players")
+            .select("status")
+            .eq("server_id", serverId)
+            .eq("user_id", user.id)
+            .maybeSingle();
+
+          if (error) {
+            console.error("Unable to refresh player membership:", error);
+            setHasPlayerMembership(false);
+            setPlayerMembershipError(
+              "Unable to verify your membership access. Please try again.",
+            );
+          } else {
+            const player = data as PlayerMembershipRecord | null;
+            setHasPlayerMembership(player?.status === "active");
+          }
+
+          setPlayerMembershipLoading(false);
+        },
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Player membership subscription failed:", status);
+        }
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [serverId, server?.id, user?.id]);
 
   // Load permissions and subscribe to staff permission changes.
   useEffect(() => {
@@ -229,10 +370,8 @@ export default function AppLayout() {
       };
     }
 
-    // Initial permission load.
     void refreshPermissions();
 
-    // Staff permissions are refreshed through notification INSERT events.
     const channel = supabase
       .channel(`staff-permission-updates-${serverId}-${user.id}`)
       .on(
@@ -283,6 +422,7 @@ export default function AppLayout() {
   const isReportsPage = location.pathname.endsWith("/reports");
   const isJoinRequestsPage = location.pathname.endsWith("/join-requests");
   const isStaffPage = location.pathname.endsWith("/staff");
+  const isMembershipPage = location.pathname.endsWith("/membership");
 
   const activeProtectedPage = useMemo(() => {
     const page = Object.keys(PAGE_PERMISSIONS).find((key) =>
@@ -295,6 +435,9 @@ export default function AppLayout() {
   const hasPagePermission = activeProtectedPage
     ? PAGE_PERMISSIONS[activeProtectedPage].some(can)
     : true;
+
+  const hasMembershipAccess =
+    isServerOwner || can("membership.view") || hasPlayerMembership;
 
   // Owner-only join request and payment notification indicators.
   useEffect(() => {
@@ -440,6 +583,12 @@ export default function AppLayout() {
   const isPermissionError =
     isPermissionProtectedPage && (serverError || permissionsError);
 
+  const isMembershipLoading =
+    isMembershipPage && serverId && (serverLoading || playerMembershipLoading);
+
+  const isMembershipError =
+    isMembershipPage && (serverError || playerMembershipError);
+
   const title = isDashboard
     ? "Personal workspace"
     : isAccountSettings
@@ -458,7 +607,9 @@ export default function AppLayout() {
                   ? "Join Requests"
                   : isStaffPage
                     ? "Staff"
-                    : server?.name || "Server workspace";
+                    : isMembershipPage
+                      ? "Membership"
+                      : server?.name || "Server workspace";
 
   const subtitle = isDashboard
     ? "Manage your Minecraft communities"
@@ -472,7 +623,9 @@ export default function AppLayout() {
           isJoinRequestsPage ||
           isStaffPage
         ? server?.name || "Server management"
-        : "Server overview";
+        : isMembershipPage
+          ? server?.name || "Your membership"
+          : "Server overview";
 
   return (
     <div className="flex min-h-screen bg-zinc-950 text-zinc-100">
@@ -480,6 +633,7 @@ export default function AppLayout() {
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         isServerOwner={isServerOwner}
+        hasPlayerMembership={hasPlayerMembership}
         permissions={permissions}
         showJoinRequestsNotification={showJoinRequestsNotification}
         showPaymentsNotification={showPaymentsNotification}
@@ -492,7 +646,43 @@ export default function AppLayout() {
           onMenuClick={() => setSidebarOpen(true)}
         />
 
-        {isPermissionLoading ? (
+        {isMembershipLoading ? (
+          <div className="flex min-h-[60vh] items-center justify-center">
+            <div className="text-sm text-zinc-400">
+              Verifying membership access...
+            </div>
+          </div>
+        ) : isMembershipError ? (
+          <div className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-5 py-12">
+            <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/40 p-8 text-center">
+              <h2 className="text-lg font-semibold text-white">
+                Unable to verify access
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">
+                {serverError || playerMembershipError}
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-5 rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+              >
+                Try again
+              </button>
+            </div>
+          </div>
+        ) : isMembershipPage && !hasMembershipAccess ? (
+          <div className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-5 py-12">
+            <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/40 p-8 text-center">
+              <h2 className="text-lg font-semibold text-white">
+                Membership unavailable
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">
+                Your membership page becomes available after the server owner
+                approves your application.
+              </p>
+            </div>
+          </div>
+        ) : isPermissionLoading ? (
           <div className="flex min-h-[60vh] items-center justify-center">
             <div className="text-sm text-zinc-400">
               Verifying server permissions...

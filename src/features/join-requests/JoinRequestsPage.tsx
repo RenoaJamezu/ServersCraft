@@ -1,4 +1,3 @@
-import { RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import JoinRequestList from "./components/JoinRequestList";
 import JoinRequestStats from "./components/JoinRequestStats";
@@ -23,7 +22,6 @@ export default function JoinRequestsPage() {
     setRejectionReason,
     openActionConfirmation,
     cancelActionConfirmation,
-    loadData,
     filteredRequests,
     stats,
     handleAction,
@@ -149,15 +147,6 @@ export default function JoinRequestsPage() {
             Review applications from players who want to join your server.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-900"
-        >
-          <RefreshCw size={16} />
-          Refresh
-        </button>
       </section>
 
       <JoinRequestStats stats={stats} />

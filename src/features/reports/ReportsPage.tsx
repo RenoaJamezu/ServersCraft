@@ -1,4 +1,3 @@
-import { RefreshCw } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import MonthlyReportChart from "./components/MonthlyReportChart";
 import ReportBreakdown from "./components/ReportBreakdown";
@@ -11,16 +10,8 @@ import PageError from "../../components/ui/PageError";
 export default function ReportsPage() {
   const { serverId } = useParams<{ serverId: string }>();
 
-  const {
-    server,
-    summary,
-    monthlyReports,
-    period,
-    setPeriod,
-    loading,
-    error,
-    refresh,
-  } = useReports();
+  const { server, summary, monthlyReports, period, setPeriod, loading, error } =
+    useReports();
 
   if (loading && !server) {
     return (
@@ -42,7 +33,6 @@ export default function ReportsPage() {
 
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
               <Skeleton className="h-10 w-full rounded-lg sm:w-48" />
-              <Skeleton className="h-10 w-full rounded-lg sm:w-28" />
             </div>
           </div>
         </div>
@@ -189,18 +179,8 @@ export default function ReportsPage() {
             </p>
           </div>
 
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <div className="w-full sm:w-auto">
             <ReportPeriodFilter period={period} onChange={setPeriod} />
-
-            <button
-              type="button"
-              onClick={() => void refresh()}
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-              Refresh
-            </button>
           </div>
         </div>
       </div>

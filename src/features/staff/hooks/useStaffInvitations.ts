@@ -17,6 +17,8 @@ interface UseStaffInvitationsOptions {
   enabled?: boolean;
 }
 
+const INVITATION_REFRESH_INTERVAL = 15_000;
+
 export function useStaffInvitations({
   serverId,
   userId,
@@ -67,14 +69,32 @@ export function useStaffInvitations({
   }, [serverId, enabled, invitationsQuery.refetch]);
 
   useEffect(() => {
-    if (!serverId || !userId || !enabled) return;
+    if (!serverId || !enabled) return;
 
     let active = true;
 
-    // The owner receives these when an invitation is accepted or rejected.
-    const channel = supabase
-      .channel(`staff-invitation-notifications-${serverId}-${userId}`)
-      .on(
+    const refreshInvitations = () => {
+      if (!active) return;
+
+      void queryClient.refetchQueries({
+        queryKey: ["server-staff-invitations", serverId],
+        type: "active",
+      });
+    };
+
+    let channel = supabase.channel(`staff-invitations-${serverId}`).on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "server_staff_invitations",
+        filter: `server_id=eq.${serverId}`,
+      },
+      refreshInvitations,
+    );
+
+    if (userId) {
+      channel = channel.on(
         "postgres_changes",
         {
           event: "INSERT",
@@ -96,19 +116,42 @@ export function useStaffInvitations({
               notification.notification_type ?? "",
             )
           ) {
-            void queryClient.invalidateQueries({ queryKey });
+            refreshInvitations();
           }
         },
-      )
-      .subscribe();
+      );
+    }
+
+    channel = channel.subscribe((status) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.error("Staff invitation subscription failed:", status);
+      }
+    });
+
+    // Poll independently of userId so the owner list still refreshes.
+    const intervalId = window.setInterval(
+      refreshInvitations,
+      INVITATION_REFRESH_INTERVAL,
+    );
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshInvitations();
+      }
+    };
+
+    window.addEventListener("focus", refreshInvitations);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshInvitations);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
   }, [serverId, userId, enabled, queryClient]);
 
-  // Automatically dismiss success messages after four seconds.
   useEffect(() => {
     if (!successMessage) return;
 

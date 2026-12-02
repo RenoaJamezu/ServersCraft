@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  LoaderCircle,
   Wallet,
   XCircle,
 } from "lucide-react";
@@ -31,12 +30,9 @@ function PaymentsPageSkeleton() {
       </div>
 
       <section className="mt-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
-            <Skeleton className="mt-3 h-4 w-72 max-w-full" />
-          </div>
-          <Skeleton className="h-10 w-28 rounded-lg" />
+        <div>
+          <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
+          <Skeleton className="mt-3 h-4 w-72 max-w-full" />
         </div>
       </section>
 
@@ -141,14 +137,12 @@ export default function PaymentsPage() {
     search,
     setSearch,
     loading,
-    refreshing,
     busyPaymentId,
     error,
     setError,
     receiptUrl,
     setReceiptUrl,
     receiptLoadingId,
-    loadPayments,
     counts,
     filteredPayments,
     canViewReceipt,
@@ -232,28 +226,13 @@ export default function PaymentsPage() {
       </div>
 
       <section className="mt-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-              Payments
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-zinc-400">
-              Review and manage player membership payments for {server.name}.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void loadPayments()}
-            disabled={refreshing}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-zinc-300 transition hover:border-zinc-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <LoaderCircle
-              size={16}
-              className={refreshing ? "animate-spin" : ""}
-            />
-            Refresh
-          </button>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+            Payments
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-zinc-400">
+            Review and manage player membership payments for {server.name}.
+          </p>
         </div>
       </section>
 

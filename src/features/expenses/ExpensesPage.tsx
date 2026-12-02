@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import ExpenseDialog from "./components/ExpenseDialog";
 import ExpenseFilters from "./components/ExpenseFilters";
 import ExpenseStats from "./components/ExpenseStats";
@@ -25,7 +25,6 @@ export default function ExpensesPage() {
     error,
     search,
     setSearch,
-    refresh,
     saveExpense,
     deleteExpense,
     canManageExpenses,
@@ -144,10 +143,7 @@ export default function ExpensesPage() {
             <Skeleton className="h-4 w-72 max-w-full" />
           </div>
 
-          <div className="flex shrink-0 gap-2">
-            <Skeleton className="h-10 w-24 rounded-lg" />
-            <Skeleton className="h-10 w-32 rounded-lg" />
-          </div>
+          <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
         </div>
 
         <section className="mt-10 border-t border-zinc-800 pt-6">
@@ -268,29 +264,17 @@ export default function ExpensesPage() {
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {canManageExpenses && (
           <button
             type="button"
-            onClick={() => void refresh()}
+            onClick={handleAddExpense}
             disabled={loading || saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900/50 px-3.5 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-            Refresh
+            <Plus size={17} />
+            Add expense
           </button>
-
-          {canManageExpenses && (
-            <button
-              type="button"
-              onClick={handleAddExpense}
-              disabled={loading || saving}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Plus size={17} />
-              Add expense
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
       {error && (

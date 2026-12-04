@@ -113,13 +113,16 @@ export default function NotificationBell() {
     unreadCount,
     loading,
     error,
+    markingAllAsRead,
     respondingInvitationId,
-    markAsRead,
+    markAllAsRead,
     respondToStaffInvitation,
   } = useNotifications();
 
   useEffect(() => {
     if (!open) return;
+
+    void markAllAsRead();
 
     function handleOutsideClick(event: MouseEvent) {
       if (
@@ -143,16 +146,9 @@ export default function NotificationBell() {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [open]);
+  }, [open, markAllAsRead]);
 
-  async function handleNotificationClick(notification: UserNotification) {
-    if (notification.read_at === null) {
-      const success = await markAsRead(notification.id);
-
-      if (!success) return;
-    }
-
-    // Keep invitation actions available inside the dropdown.
+  function handleNotificationClick(notification: UserNotification) {
     if (notification.notification_type === "staff_invitation") {
       return;
     }
@@ -171,11 +167,15 @@ export default function NotificationBell() {
     await respondToStaffInvitation(notification, accept);
   }
 
+  function handleBellClick() {
+    setOpen((current) => !current);
+  }
+
   return (
     <div className="relative" ref={dropdownRef}>
       <button
         type="button"
-        onClick={() => setOpen((current) => !current)}
+        onClick={handleBellClick}
         aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -203,9 +203,11 @@ export default function NotificationBell() {
               </h2>
 
               <p className="mt-0.5 text-xs text-zinc-500">
-                {unreadCount > 0
-                  ? `${unreadCount} unread`
-                  : "You're all caught up"}
+                {markingAllAsRead
+                  ? "Marking notifications as read..."
+                  : unreadCount > 0
+                    ? `${unreadCount} unread`
+                    : "You're all caught up"}
               </p>
             </div>
 
@@ -251,7 +253,7 @@ export default function NotificationBell() {
                   responding={
                     respondingInvitationId === notification.related_id
                   }
-                  onClick={() => void handleNotificationClick(notification)}
+                  onClick={() => handleNotificationClick(notification)}
                   onRespond={(accept) =>
                     void handleInvitationResponse(notification, accept)
                   }

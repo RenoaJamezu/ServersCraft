@@ -42,6 +42,7 @@ export function useNotifications() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [markingAllAsRead, setMarkingAllAsRead] = useState(false);
   const [respondingInvitationId, setRespondingInvitationId] = useState<
     string | null
   >(null);
@@ -173,7 +174,6 @@ export function useNotifications() {
 
       const readAt = new Date().toISOString();
 
-      // Update the UI immediately while the database request runs.
       setNotifications((current) =>
         current.map((item) =>
           item.id === notificationId ? { ...item, read_at: readAt } : item,
@@ -198,6 +198,62 @@ export function useNotifications() {
     },
     [loadNotifications, notifications],
   );
+
+  const markAllAsRead = useCallback(async () => {
+    if (!user?.id || markingAllAsRead) return false;
+
+    setMarkingAllAsRead(true);
+
+    try {
+      const { data, error: queryError } = await supabase
+        .from("notifications")
+        .select("id")
+        .eq("recipient_user_id", user.id)
+        .is("read_at", null);
+
+      if (queryError) throw queryError;
+
+      const unreadIds = (data ?? []).map((item) => item.id);
+
+      if (unreadIds.length === 0) {
+        setUnreadCount(0);
+        return true;
+      }
+
+      const readAt = new Date().toISOString();
+
+      setNotifications((current) =>
+        current.map((item) =>
+          item.read_at === null ? { ...item, read_at: readAt } : item,
+        ),
+      );
+      setUnreadCount(0);
+
+      const results = await Promise.all(
+        unreadIds.map((notificationId) =>
+          supabase.rpc("mark_notification_read", {
+            p_notification_id: notificationId,
+          }),
+        ),
+      );
+
+      const failedResult = results.find((result) => result.error);
+
+      if (failedResult?.error) {
+        throw failedResult.error;
+      }
+
+      return true;
+    } catch (err) {
+      console.error("Unable to mark all notifications as read:", err);
+      toast.error("Unable to mark all notifications as read.");
+
+      await loadNotifications(true);
+      return false;
+    } finally {
+      setMarkingAllAsRead(false);
+    }
+  }, [user?.id, markingAllAsRead, loadNotifications]);
 
   const respondToStaffInvitation = useCallback(
     async (
@@ -231,7 +287,6 @@ export function useNotifications() {
           throw new Error("The server returned an unexpected response.");
         }
 
-        // Ensure the invitation notification is marked as read.
         const { error: readError } = await supabase.rpc(
           "mark_notification_read",
           {
@@ -277,8 +332,10 @@ export function useNotifications() {
     unreadCount,
     loading,
     error,
+    markingAllAsRead,
     respondingInvitationId,
     markAsRead,
+    markAllAsRead,
     respondToStaffInvitation,
     refresh: loadNotifications,
   };

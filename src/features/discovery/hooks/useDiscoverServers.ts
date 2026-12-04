@@ -20,6 +20,7 @@ import {
 
 type ServerStatus = {
   label: string;
+  buttonLabel: string;
   disabled: boolean;
   icon: LucideIcon;
   style: string;
@@ -124,7 +125,6 @@ export function useDiscoverServers() {
 
   const loading = serversPending || (Boolean(userId) && applicantPending);
 
-  // Keep the displayed error consistent with either query.
   useEffect(() => {
     const error = serversError ?? applicantError;
 
@@ -178,7 +178,6 @@ export function useDiscoverServers() {
     [loadServers, queryClient, userId],
   );
 
-  // Keep public server results and the applicant's own records synchronized.
   useEffect(() => {
     if (!userId) return;
 
@@ -239,7 +238,6 @@ export function useDiscoverServers() {
     };
   }, [userId, queryClient]);
 
-  // Refresh cached discovery data when the user returns to the browser tab.
   useEffect(() => {
     function handleVisibilityChange() {
       if (document.visibilityState !== "visible") return;
@@ -385,23 +383,25 @@ export function useDiscoverServers() {
   function getServerStatus(serverId: string): ServerStatus {
     const membership = membershipByServer.get(serverId);
 
-    if (membership?.access_status === "active") {
-      return {
-        label: "Already a member",
-        disabled: true,
-        icon: CheckCircle2,
-        style: "border-zinc-700 bg-zinc-800 text-zinc-400",
-        buttonStyle: "border-zinc-700 bg-zinc-800 text-zinc-500",
-      };
-    }
-
     if (membership?.access_status === "banned") {
       return {
         label: "Access restricted",
+        buttonLabel: "You are banned from this server",
         disabled: true,
         icon: ShieldAlert,
         style: "border-red-500/20 bg-red-500/10 text-red-400",
         buttonStyle: "border-red-500/20 bg-red-500/10 text-red-400",
+      };
+    }
+
+    if (membership?.access_status === "active") {
+      return {
+        label: "Already a member",
+        buttonLabel: "Already a member",
+        disabled: true,
+        icon: CheckCircle2,
+        style: "border-zinc-700 bg-zinc-800 text-zinc-400",
+        buttonStyle: "border-zinc-700 bg-zinc-800 text-zinc-500",
       };
     }
 
@@ -410,6 +410,7 @@ export function useDiscoverServers() {
     if (application?.status === "pending") {
       return {
         label: "Application pending",
+        buttonLabel: "Application pending",
         disabled: true,
         icon: Clock3,
         style: "border-amber-500/20 bg-amber-500/10 text-amber-400",
@@ -420,6 +421,7 @@ export function useDiscoverServers() {
     if (application?.status === "approved") {
       return {
         label: "Application approved",
+        buttonLabel: "Application approved",
         disabled: true,
         icon: CheckCircle2,
         style: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
@@ -427,9 +429,12 @@ export function useDiscoverServers() {
       };
     }
 
+    const label =
+      application?.status === "rejected" ? "Apply again" : "Apply to join";
+
     return {
-      label:
-        application?.status === "rejected" ? "Apply again" : "Apply to join",
+      label,
+      buttonLabel: label,
       disabled: false,
       icon: Send,
       style: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",

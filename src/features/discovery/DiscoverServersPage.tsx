@@ -6,12 +6,13 @@ import {
   Send,
   Server,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import ApplicationModal from "./components/ApplicationModal";
 import ServerList from "./components/ServerList";
 import ServerSearch from "./components/ServerSearch";
 import { useDiscoverServers } from "./hooks/useDiscoverServers";
 import { formatFee, type ServerRecord } from "./utils/discoveryHelpers";
-import { useNavigate } from "react-router-dom";
+import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 
 export default function DiscoverServersPage() {
   const navigate = useNavigate();
@@ -42,6 +43,14 @@ export default function DiscoverServersPage() {
     getServerStatus,
   } = useDiscoverServers();
 
+  const discoverableServers = servers.filter((server) => {
+    const status = getServerStatus(server.server_id);
+    return (
+      status.label !== "Already a member" &&
+      status.label !== "Access restricted"
+    );
+  });
+
   function handleViewServer(server: ServerRecord) {
     if (isActiveMember(server.server_id)) {
       navigate(`/servers/${server.server_id}`);
@@ -54,6 +63,7 @@ export default function DiscoverServersPage() {
   function renderServerDetails(server: ServerRecord) {
     const status = getServerStatus(server.server_id);
     const StatusIcon = status.icon;
+    const isBanned = status.buttonLabel === "You are banned from this server";
 
     return (
       <section className="mt-9">
@@ -143,9 +153,11 @@ export default function DiscoverServersPage() {
                 Interested in joining?
               </h3>
               <p className="mt-1 text-sm leading-6 text-zinc-500">
-                {status.disabled
-                  ? "Your current application or membership status is shown above."
-                  : "Send an application to the server owner to request access."}
+                {isBanned
+                  ? "You cannot access this server."
+                  : status.disabled
+                    ? "Your current application or membership status is shown above."
+                    : "Send an application to the server owner to request access."}
               </p>
             </div>
 
@@ -156,7 +168,7 @@ export default function DiscoverServersPage() {
               className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-70 ${status.buttonStyle}`}
             >
               {status.disabled ? <StatusIcon size={16} /> : <Send size={15} />}
-              {status.label}
+              {status.buttonLabel}
             </button>
           </div>
         </div>
@@ -165,7 +177,7 @@ export default function DiscoverServersPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
+    <div className={NARROW_PAGE_CLASS_NAME}>
       <section>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -220,7 +232,7 @@ export default function DiscoverServersPage() {
           )}
 
           <ServerList
-            servers={servers}
+            servers={discoverableServers}
             loading={loading}
             pageError={pageError}
             search={search}

@@ -5,14 +5,14 @@ import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { Button, Input, Switch, Textarea } from "../../components/ui";
 import Skeleton from "../../components/ui/Skeleton";
-import { PAGE_CLASS_NAME } from "../../constants/layout";
+import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 import MembershipFeeForm from "./components/MembershipFeeForm";
 import PaymentMethodsManager from "./components/PaymentMethodsManager";
 import { useServerSettings } from "./hooks/useServerSettings";
 
 function SettingsSkeleton() {
   return (
-    <div className={PAGE_CLASS_NAME}>
+    <div className={NARROW_PAGE_CLASS_NAME}>
       <div>
         <div className="mb-3 flex items-center gap-2">
           <Skeleton className="h-3 w-16" />
@@ -66,7 +66,7 @@ function SettingsAccessError({
   linkLabel: string;
 }) {
   return (
-    <div className={PAGE_CLASS_NAME}>
+    <div className={NARROW_PAGE_CLASS_NAME}>
       <div className="w-full max-w-md rounded-xl border border-zinc-800 bg-zinc-900/40 p-6 text-center">
         <AlertCircle size={28} className="mx-auto text-amber-400" />
 
@@ -181,7 +181,7 @@ export default function ServerSettingsPage() {
     savingGeneralSettings || saving || savingPaymentEnabled;
 
   return (
-    <div className={PAGE_CLASS_NAME}>
+    <div className={NARROW_PAGE_CLASS_NAME}>
       <header>
         <nav
           aria-label="Breadcrumb"

@@ -217,7 +217,7 @@ export default function AppLayout() {
 
         const player = data as PlayerMembershipRecord | null;
 
-        setHasPlayerMembership(player?.status === "active");
+        setHasPlayerMembership(Boolean(player && player.status !== "banned"));
       } catch (error) {
         if (cancelled) return;
 
@@ -241,6 +241,8 @@ export default function AppLayout() {
 
   useEffect(() => {
     if (!serverId || !user?.id || !server || server.id !== serverId) return;
+
+    let cancelled = false;
 
     const channel = supabase
       .channel(`player-membership-access-${serverId}-${user.id}`)
@@ -269,25 +271,42 @@ export default function AppLayout() {
           setPlayerMembershipLoading(true);
           setPlayerMembershipError(null);
 
-          const { data, error } = await supabase
-            .from("players")
-            .select("status")
-            .eq("server_id", serverId)
-            .eq("user_id", user.id)
-            .maybeSingle();
+          try {
+            const { data, error } = await supabase
+              .from("players")
+              .select("status")
+              .eq("server_id", serverId)
+              .eq("user_id", user.id)
+              .maybeSingle();
 
-          if (error) {
+            if (cancelled) return;
+
+            if (error) {
+              console.error("Unable to refresh player membership:", error);
+              setHasPlayerMembership(false);
+              setPlayerMembershipError(
+                "Unable to verify your membership access. Please try again.",
+              );
+            } else {
+              const player = data as PlayerMembershipRecord | null;
+
+              setHasPlayerMembership(
+                Boolean(player && player.status !== "banned"),
+              );
+            }
+          } catch (error) {
+            if (cancelled) return;
+
             console.error("Unable to refresh player membership:", error);
             setHasPlayerMembership(false);
             setPlayerMembershipError(
               "Unable to verify your membership access. Please try again.",
             );
-          } else {
-            const player = data as PlayerMembershipRecord | null;
-            setHasPlayerMembership(player?.status === "active");
+          } finally {
+            if (!cancelled) {
+              setPlayerMembershipLoading(false);
+            }
           }
-
-          setPlayerMembershipLoading(false);
         },
       )
       .subscribe((status) => {
@@ -297,6 +316,7 @@ export default function AppLayout() {
       });
 
     return () => {
+      cancelled = true;
       void supabase.removeChannel(channel);
     };
   }, [serverId, server?.id, user?.id]);
@@ -714,9 +734,9 @@ export default function AppLayout() {
                 Player access required
               </h2>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                These pages are available to active players of this server. Your
-                player access becomes available after the server owner approves
-                your application.
+                These pages are available to players of this server. Your player
+                access becomes available after the server owner approves your
+                application.
               </p>
             </div>
           </div>

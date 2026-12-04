@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 
-export type ServerAccessType = "owner" | "staff" | "player";
+export type ServerAccessType = "owner" | "staff" | "player" | "banned";
 
 export type ServerRecord = {
   id: string;

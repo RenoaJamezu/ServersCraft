@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Check, CircleAlert, Globe, LoaderCircle, X } from "lucide-react";
+import { Check, CircleAlert, Globe, X } from "lucide-react";
+
 import type { CreateServerInput } from "../hooks/useServers";
 import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
+import { Button, IconButton } from "../../../components/ui";
 
 type CreateServerModalProps = {
   onClose: () => void;
@@ -108,15 +110,14 @@ export default function CreateServerModal({
             </p>
           </div>
 
-          <button
-            type="button"
+          <IconButton
+            icon={<X size={19} />}
+            label="Close dialog"
+            variant="ghost"
+            size="md"
             onClick={handleClose}
             disabled={creating}
-            aria-label="Close dialog"
-            className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-white disabled:opacity-40"
-          >
-            <X size={19} />
-          </button>
+          />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 p-6">
@@ -259,32 +260,23 @@ export default function CreateServerModal({
           )}
 
           <div className="flex flex-col-reverse gap-3 border-t border-zinc-800 pt-5 sm:flex-row sm:justify-end">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={handleClose}
               disabled={creating}
-              className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-50"
             >
               Cancel
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="submit"
-              disabled={creating}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+              variant="primary"
+              loading={creating}
+              leftIcon={!creating ? <Check size={17} /> : undefined}
             >
-              {creating ? (
-                <>
-                  <LoaderCircle size={17} className="animate-spin" />
-                  Creating...
-                </>
-              ) : (
-                <>
-                  <Check size={17} />
-                  Create server
-                </>
-              )}
-            </button>
+              {creating ? "Creating..." : "Create server"}
+            </Button>
           </div>
         </form>
       </section>

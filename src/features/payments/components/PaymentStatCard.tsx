@@ -18,7 +18,10 @@ export default function PaymentStatCard({
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-zinc-400">{label}</p>
 
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950/50">
+        <div
+          aria-hidden="true"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950/50"
+        >
           <Icon size={17} className={iconClassName} />
         </div>
       </div>

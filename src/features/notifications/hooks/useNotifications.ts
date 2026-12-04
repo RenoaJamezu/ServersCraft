@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { supabase } from "../../../utils/supabase";
 import { useAuth } from "../../../contexts/AuthContext";
 
@@ -41,7 +42,6 @@ export function useNotifications() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [respondingInvitationId, setRespondingInvitationId] = useState<
     string | null
   >(null);
@@ -92,6 +92,10 @@ export function useNotifications() {
       } catch (err) {
         console.error("Unable to load notifications:", err);
         setError("Unable to load notifications.");
+
+        if (!silent) {
+          toast.error("Unable to load notifications.");
+        }
       } finally {
         if (!silent) setLoading(false);
       }
@@ -133,15 +137,12 @@ export function useNotifications() {
         }
       });
 
-    // Initial load.
     void loadNotifications();
 
-    // Fallback in case a Realtime event is missed.
     const intervalId = window.setInterval(() => {
       refreshSilently();
     }, NOTIFICATION_REFRESH_INTERVAL);
 
-    // Refresh when the user returns to this tab.
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         refreshSilently();
@@ -162,34 +163,41 @@ export function useNotifications() {
 
   const markAsRead = useCallback(
     async (notificationId: string) => {
+      const notification = notifications.find(
+        (item) => item.id === notificationId,
+      );
+
+      if (!notification || notification.read_at !== null) {
+        return true;
+      }
+
+      const readAt = new Date().toISOString();
+
+      // Update the UI immediately while the database request runs.
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === notificationId ? { ...item, read_at: readAt } : item,
+        ),
+      );
+
+      setUnreadCount((current) => Math.max(0, current - 1));
+
       const { error: rpcError } = await supabase.rpc("mark_notification_read", {
         p_notification_id: notificationId,
       });
 
       if (rpcError) {
         console.error("Unable to mark notification as read:", rpcError);
+        toast.error("Unable to mark notification as read.");
+
+        await loadNotifications(true);
         return false;
       }
 
-      await loadNotifications();
       return true;
     },
-    [loadNotifications],
+    [loadNotifications, notifications],
   );
-
-  const markAllAsRead = useCallback(async () => {
-    const { error: rpcError } = await supabase.rpc(
-      "mark_all_notifications_read",
-    );
-
-    if (rpcError) {
-      console.error("Unable to mark all notifications as read:", rpcError);
-      return false;
-    }
-
-    await loadNotifications();
-    return true;
-  }, [loadNotifications]);
 
   const respondToStaffInvitation = useCallback(
     async (
@@ -200,13 +208,12 @@ export function useNotifications() {
         notification.notification_type !== "staff_invitation" ||
         !notification.related_id
       ) {
-        setActionError("This staff invitation is invalid or unavailable.");
+        toast.error("This staff invitation is invalid or unavailable.");
         return null;
       }
 
       if (respondingInvitationId) return null;
 
-      setActionError(null);
       setRespondingInvitationId(notification.related_id);
 
       try {
@@ -224,6 +231,7 @@ export function useNotifications() {
           throw new Error("The server returned an unexpected response.");
         }
 
+        // Ensure the invitation notification is marked as read.
         const { error: readError } = await supabase.rpc(
           "mark_notification_read",
           {
@@ -238,15 +246,24 @@ export function useNotifications() {
           );
         }
 
-        await loadNotifications();
+        toast.success(
+          data === "accepted"
+            ? "Staff invitation accepted."
+            : "Staff invitation rejected.",
+        );
+
+        await loadNotifications(true);
         return data;
       } catch (err) {
         console.error("Unable to respond to staff invitation:", err);
-        setActionError(
+
+        toast.error(
           err instanceof Error
             ? err.message
             : "Unable to respond to the staff invitation. It may have already been handled.",
         );
+
+        await loadNotifications(true);
         return null;
       } finally {
         setRespondingInvitationId(null);
@@ -260,10 +277,8 @@ export function useNotifications() {
     unreadCount,
     loading,
     error,
-    actionError,
     respondingInvitationId,
     markAsRead,
-    markAllAsRead,
     respondToStaffInvitation,
     refresh: loadNotifications,
   };

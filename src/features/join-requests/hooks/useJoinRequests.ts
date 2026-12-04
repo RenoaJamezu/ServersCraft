@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -34,7 +34,16 @@ export function useJoinRequests() {
   );
   const [rejectionReason, setRejectionReason] = useState("");
 
-  const queryKey = ["join-requests", user?.id, serverId] as const;
+  const queryKey = useMemo(
+    () => ["join-requests", user?.id, serverId] as const,
+    [user?.id, serverId],
+  );
+
+  const contextKey = `${user?.id ?? ""}:${serverId ?? ""}`;
+  const currentContextRef = useRef(contextKey);
+  const processingContextsRef = useRef(new Set<string>());
+
+  currentContextRef.current = contextKey;
 
   const {
     data,
@@ -130,7 +139,7 @@ export function useJoinRequests() {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, user?.id]);
 
   // Refresh quietly when the user returns to the browser tab.
   useEffect(() => {
@@ -147,7 +156,7 @@ export function useJoinRequests() {
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, user?.id]);
 
   // Reset transient actions when changing account or server.
   useEffect(() => {
@@ -191,96 +200,119 @@ export function useJoinRequests() {
     [requests],
   );
 
-  const openActionConfirmation = (
-    request: JoinRequest,
-    action: "approve" | "reject",
-  ) => {
-    if (processingId || request.status !== "pending") return;
+  const openActionConfirmation = useCallback(
+    (request: JoinRequest, action: "approve" | "reject") => {
+      if (processingId || request.status !== "pending") return;
 
-    setPendingAction({ request, action });
-    setRejectionReason("");
-  };
+      setPendingAction({ request, action });
+      setRejectionReason("");
+    },
+    [processingId],
+  );
 
-  const cancelActionConfirmation = () => {
+  const cancelActionConfirmation = useCallback(() => {
     if (processingId) return;
 
     setPendingAction(null);
     setRejectionReason("");
-  };
+  }, [processingId]);
 
-  const handleAction = async (
-    request: JoinRequest,
-    action: "approve" | "reject",
-  ) => {
-    if (!serverId || !user?.id || processingId) return;
+  const handleAction = useCallback(
+    async (request: JoinRequest, action: "approve" | "reject") => {
+      if (!serverId || !user?.id) return;
 
-    if (request.status !== "pending") {
-      showError("This application is no longer pending.");
-      return;
-    }
+      const operationContext = contextKey;
 
-    if (
-      !pendingAction ||
-      pendingAction.request.request_id !== request.request_id ||
-      pendingAction.action !== action
-    ) {
-      openActionConfirmation(request, action);
-      return;
-    }
+      if (processingContextsRef.current.has(operationContext)) return;
 
-    const reason = rejectionReason.trim();
-
-    if (action === "reject" && !reason) {
-      showError("A rejection reason is required.");
-      return;
-    }
-
-    if (action === "reject" && reason.length > 500) {
-      showError("The rejection reason must not exceed 500 characters.");
-      return;
-    }
-
-    setProcessingId(request.request_id);
-
-    try {
-      if (action === "approve") {
-        const { error: rpcError } = await supabase.rpc(
-          "approve_server_join_request",
-          {
-            p_request_id: request.request_id,
-          },
-        );
-
-        if (rpcError) throw rpcError;
-      } else {
-        const { error: rpcError } = await supabase.rpc(
-          "reject_server_join_request",
-          {
-            p_request_id: request.request_id,
-            p_rejection_reason: reason,
-          },
-        );
-
-        if (rpcError) throw rpcError;
+      if (request.status !== "pending") {
+        showError("This application is no longer pending.");
+        return;
       }
 
-      setPendingAction(null);
-      setRejectionReason("");
+      if (
+        !pendingAction ||
+        pendingAction.request.request_id !== request.request_id ||
+        pendingAction.action !== action
+      ) {
+        openActionConfirmation(request, action);
+        return;
+      }
 
-      showSuccess(
-        action === "approve"
-          ? `${request.minecraft_username} has been approved.`
-          : `${request.minecraft_username}'s application has been rejected.`,
-      );
+      const reason = rejectionReason.trim();
 
-      void queryClient.invalidateQueries({ queryKey });
-    } catch (err) {
-      console.error(`Unable to ${action} join request:`, err);
-      showError(`Unable to ${action} application`, getErrorMessage(err));
-    } finally {
-      setProcessingId(null);
-    }
-  };
+      if (action === "reject" && !reason) {
+        showError("A rejection reason is required.");
+        return;
+      }
+
+      if (action === "reject" && reason.length > 500) {
+        showError("The rejection reason must not exceed 500 characters.");
+        return;
+      }
+
+      processingContextsRef.current.add(operationContext);
+      setProcessingId(request.request_id);
+
+      try {
+        if (action === "approve") {
+          const { error: rpcError } = await supabase.rpc(
+            "approve_server_join_request",
+            {
+              p_request_id: request.request_id,
+            },
+          );
+
+          if (rpcError) throw rpcError;
+        } else {
+          const { error: rpcError } = await supabase.rpc(
+            "reject_server_join_request",
+            {
+              p_request_id: request.request_id,
+              p_rejection_reason: reason,
+            },
+          );
+
+          if (rpcError) throw rpcError;
+        }
+
+        void queryClient.invalidateQueries({ queryKey });
+
+        if (currentContextRef.current === operationContext) {
+          setPendingAction(null);
+          setRejectionReason("");
+
+          showSuccess(
+            action === "approve"
+              ? `${request.minecraft_username} has been approved.`
+              : `${request.minecraft_username}'s application has been rejected.`,
+          );
+        }
+      } catch (err) {
+        console.error(`Unable to ${action} join request:`, err);
+
+        if (currentContextRef.current === operationContext) {
+          showError(`Unable to ${action} application`, getErrorMessage(err));
+        }
+      } finally {
+        processingContextsRef.current.delete(operationContext);
+
+        if (currentContextRef.current === operationContext) {
+          setProcessingId(null);
+        }
+      }
+    },
+    [
+      contextKey,
+      pendingAction,
+      openActionConfirmation,
+      rejectionReason,
+      queryClient,
+      queryKey,
+      serverId,
+      user?.id,
+    ],
+  );
 
   return {
     serverId,

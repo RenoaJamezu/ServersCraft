@@ -11,6 +11,7 @@ import {
 import Skeleton from "../../components/ui/Skeleton";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PageError from "../../components/ui/PageError";
+import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 import PaymentFilters from "./components/PaymentFilters";
 import PaymentRecordCard from "./components/PaymentRecordCard";
 import PaymentStatCard from "./components/PaymentStatCard";
@@ -20,7 +21,7 @@ import { formatPaymentMoney, type PaymentRecord } from "./utils/paymentHelpers";
 
 function PaymentsPageSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
+    <div className={NARROW_PAGE_CLASS_NAME}>
       <div className="flex items-center gap-2">
         <Skeleton className="h-3 w-16" />
         <Skeleton className="h-3 w-2" />
@@ -29,14 +30,14 @@ function PaymentsPageSkeleton() {
         <Skeleton className="h-3 w-16" />
       </div>
 
-      <section className="mt-8">
+      <section>
         <div>
           <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
           <Skeleton className="mt-3 h-4 w-72 max-w-full" />
         </div>
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5 space-y-2">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-4 w-64 max-w-full" />
@@ -58,7 +59,7 @@ function PaymentsPageSkeleton() {
         </div>
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5 space-y-2">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-4 w-72 max-w-full" />
@@ -117,6 +118,32 @@ function PaymentsPageSkeleton() {
       </section>
     </div>
   );
+}
+
+function getApprovalDescription(
+  payment: PaymentRecord,
+  playerName: string,
+  currency: string,
+) {
+  const amount = formatPaymentMoney(Number(payment.amount), currency);
+  const offerName = payment.offer_name_snapshot || payment.offer_type_snapshot;
+
+  const paymentSummary = `Are you sure you want to approve ${playerName}'s payment of ${amount}`;
+
+  switch (payment.offer_type_snapshot) {
+    case "subscription":
+      return `${paymentSummary} for ${offerName}? Approval activates the subscription benefit for its configured duration. It does not grant Minecraft server access.`;
+
+    case "perk":
+    case "product":
+      return `${paymentSummary} for ${offerName}? Approval records the purchase as pending fulfillment.`;
+
+    case "membership":
+      return `${paymentSummary} for ${offerName}? Approval updates the player's membership coverage and payment status.`;
+
+    default:
+      return `${paymentSummary}? Approval updates the player's membership coverage and payment status.`;
+  }
 }
 
 export default function PaymentsPage() {
@@ -214,30 +241,36 @@ export default function PaymentsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+    <div className={NARROW_PAGE_CLASS_NAME}>
+      <nav
+        aria-label="Breadcrumb"
+        className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+      >
         <Link to="/dashboard" className="transition hover:text-zinc-200">
           Dashboard
         </Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <span className="text-zinc-300">{server.name}</span>
-        <span>/</span>
-        <span className="text-zinc-300">Payments</span>
-      </div>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" className="text-zinc-300">
+          Payments
+        </span>
+      </nav>
 
-      <section className="mt-8">
+      <section>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
             Payments
           </h1>
           <p className="mt-2 text-sm leading-6 text-zinc-400">
-            Review and manage player membership payments for {server.name}.
+            Review and manage player payments for memberships, subscriptions,
+            perks, and products in {server.name}.
           </p>
         </div>
       </section>
 
       {error && (
-        <div className="mt-8">
+        <div>
           <div
             role="alert"
             className="flex items-start justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/5 p-4"
@@ -255,13 +288,13 @@ export default function PaymentsPage() {
         </div>
       )}
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5">
           <h2 className="text-sm font-semibold text-zinc-200">
             Payment overview
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
-            Summary of submitted membership payments.
+            Summary of all submitted player payments.
           </p>
         </div>
 
@@ -293,13 +326,14 @@ export default function PaymentsPage() {
         </div>
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5">
           <h2 className="text-sm font-semibold text-zinc-200">
             Payment records
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
-            Search submissions and review their payment receipts.
+            Search submissions, inspect offer details, and review payment
+            receipts.
           </p>
         </div>
 
@@ -359,13 +393,12 @@ export default function PaymentsPage() {
       {paymentToApprove && (
         <ConfirmDialog
           title="Approve payment"
-          description={`Are you sure you want to approve ${
+          description={getApprovalDescription(
+            paymentToApprove,
             players[paymentToApprove.player_id]?.minecraft_username ||
-            "this player"
-          }'s payment of ${formatPaymentMoney(
-            Number(paymentToApprove.amount),
+              "this player",
             server.currency_code || "PHP",
-          )}? Approving this payment will update the player's membership payment status.`}
+          )}
           confirmLabel="Confirm approval"
           variant="primary"
           icon={CheckCircle2}

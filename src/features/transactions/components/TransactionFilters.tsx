@@ -1,4 +1,5 @@
 import { Search, X } from "lucide-react";
+
 import type {
   PaymentStatusFilter,
   TransactionFilter,
@@ -13,7 +14,7 @@ type TransactionFiltersProps = {
   onSearchChange: (value: string) => void;
 };
 
-const filterOptions: {
+const FILTER_OPTIONS: {
   label: string;
   value: TransactionFilter;
 }[] = [
@@ -31,9 +32,9 @@ export default function TransactionFilters({
   onSearchChange,
 }: TransactionFiltersProps) {
   return (
-    <section className="space-y-4">
+    <section aria-label="Filter transactions" className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        {filterOptions.map((option) => {
+        {FILTER_OPTIONS.map((option) => {
           const isActive = transactionFilter === option.value;
 
           return (
@@ -58,6 +59,7 @@ export default function TransactionFilters({
         <div className="relative min-w-0 flex-1">
           <Search
             size={17}
+            aria-hidden="true"
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
           />
 
@@ -77,7 +79,7 @@ export default function TransactionFilters({
               aria-label="Clear search"
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-500 transition hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
             >
-              <X size={16} />
+              <X size={16} aria-hidden="true" />
             </button>
           )}
         </div>

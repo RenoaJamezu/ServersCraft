@@ -19,28 +19,50 @@ const queryClient = new QueryClient({
   },
 });
 
+// Authentication pages
 const AuthPage = lazy(() => import("../features/auth/AuthPage"));
+
+// Personal workspace pages
 const DashboardPage = lazy(() => import("../features/dashboard/DashboardPage"));
 const AccountSettingsPage = lazy(
   () => import("../features/account/AccountSettingsPage"),
 );
+const DiscoverServersPage = lazy(
+  () => import("../features/discovery/DiscoverServersPage"),
+);
+
+// Server workspace pages
 const ServerWorkspacePage = lazy(
   () => import("../features/servers/ServerWorkspacePage"),
+);
+const ServerSettingsPage = lazy(
+  () => import("../features/servers/ServerSettingsPage"),
+);
+
+// Player workspace pages
+const MembershipPage = lazy(
+  () => import("../features/membership/MembershipPage"),
+);
+const AvailableOffersPage = lazy(
+  () => import("../features/membership/AvailableOffersPage"),
+);
+const MyPurchasesPage = lazy(
+  () => import("../features/membership/MyPurchasesPage"),
+);
+const PaymentHistoryPage = lazy(
+  () => import("../features/membership/PaymentHistoryPage"),
+);
+
+// Server management pages
+const MembershipAdministrationPage = lazy(
+  () => import("../features/membership/MembershipAdministrationPage"),
 );
 const PlayersPage = lazy(() => import("../features/players/PlayersPage"));
 const JoinRequestsPage = lazy(
   () => import("../features/join-requests/JoinRequestsPage"),
 );
-const DiscoverServersPage = lazy(
-  () => import("../features/discovery/DiscoverServersPage"),
-);
-const MembershipPage = lazy(
-  () => import("../features/membership/MembershipPage"),
-);
-const ServerSettingsPage = lazy(
-  () => import("../features/servers/ServerSettingsPage"),
-);
 const PaymentsPage = lazy(() => import("../features/payments/PaymentsPage"));
+const OffersPage = lazy(() => import("../features/offers/OffersPage"));
 const TransactionsPage = lazy(
   () => import("../features/transactions/TransactionsPage"),
 );
@@ -48,6 +70,7 @@ const ExpensesPage = lazy(() => import("../features/expenses/ExpensesPage"));
 const ReportsPage = lazy(() => import("../features/reports/ReportsPage"));
 const StaffPage = lazy(() => import("../features/staff/StaffPage"));
 
+// Shared page loader
 function PageLoader() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-950">
@@ -71,62 +94,60 @@ export default function App() {
 
           <Suspense fallback={<PageLoader />}>
             <Routes>
+              {/* Public authentication routes */}
               <Route path="/login" element={<AuthPage />} />
               <Route path="/register" element={<AuthPage />} />
 
+              {/* Protected application routes */}
               <Route element={<ProtectedRoute />}>
+                {/* Personal workspace */}
                 <Route element={<AppLayout />}>
-                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="dashboard" element={<DashboardPage />} />
                   <Route
-                    path="/account/settings"
+                    path="account/settings"
                     element={<AccountSettingsPage />}
                   />
-                  <Route path="/discover" element={<DiscoverServersPage />} />
+                  <Route path="discover" element={<DiscoverServersPage />} />
+                </Route>
+
+                {/* Server workspace */}
+                <Route path="servers/:serverId" element={<AppLayout />}>
+                  <Route index element={<ServerWorkspacePage />} />
+
+                  {/* Player workspace */}
+                  <Route path="membership" element={<MembershipPage />} />
                   <Route
-                    path="/servers/:serverId"
-                    element={<ServerWorkspacePage />}
+                    path="available-offers"
+                    element={<AvailableOffersPage />}
                   />
+                  <Route path="purchases" element={<MyPurchasesPage />} />
                   <Route
-                    path="/servers/:serverId/membership"
-                    element={<MembershipPage />}
+                    path="payment-history"
+                    element={<PaymentHistoryPage />}
                   />
+
+                  {/* Membership administration */}
                   <Route
-                    path="/servers/:serverId/players"
-                    element={<PlayersPage />}
+                    path="memberships"
+                    element={<MembershipAdministrationPage />}
                   />
-                  <Route
-                    path="/servers/:serverId/join-requests"
-                    element={<JoinRequestsPage />}
-                  />
-                  <Route
-                    path="/servers/:serverId/payments"
-                    element={<PaymentsPage />}
-                  />
-                  <Route
-                    path="/servers/:serverId/transactions"
-                    element={<TransactionsPage />}
-                  />
-                  <Route
-                    path="/servers/:serverId/expenses"
-                    element={<ExpensesPage />}
-                  />
-                  <Route
-                    path="/servers/:serverId/reports"
-                    element={<ReportsPage />}
-                  />
-                  <Route
-                    path="/servers/:serverId/staff"
-                    element={<StaffPage />}
-                  />
-                  <Route
-                    path="/servers/:serverId/settings"
-                    element={<ServerSettingsPage />}
-                  />
+
+                  {/* Server management */}
+                  <Route path="players" element={<PlayersPage />} />
+                  <Route path="join-requests" element={<JoinRequestsPage />} />
+                  <Route path="payments" element={<PaymentsPage />} />
+                  <Route path="offers" element={<OffersPage />} />
+                  <Route path="transactions" element={<TransactionsPage />} />
+                  <Route path="expenses" element={<ExpensesPage />} />
+                  <Route path="reports" element={<ReportsPage />} />
+                  <Route path="staff" element={<StaffPage />} />
+                  <Route path="settings" element={<ServerSettingsPage />} />
                 </Route>
               </Route>
 
+              {/* Default and fallback routes */}
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </Suspense>
         </BrowserRouter>

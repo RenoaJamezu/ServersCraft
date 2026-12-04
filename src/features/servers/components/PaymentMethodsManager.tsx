@@ -1,18 +1,21 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { CreditCard, Pencil, Plus, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import {
-  CreditCard,
-  LoaderCircle,
-  Pencil,
-  Plus,
-  Trash2,
-  X,
-} from "lucide-react";
+  Badge,
+  Button,
+  ConfirmDialog,
+  IconButton,
+  Input,
+  Switch,
+  Textarea,
+} from "../../../components/ui";
+import Skeleton from "../../../components/ui/Skeleton";
 import {
   useServerPaymentMethods,
   type ServerPaymentMethod,
   type ServerPaymentMethodInput,
 } from "../hooks/useServerPaymentMethods";
-import Skeleton from "../../../components/ui/Skeleton";
 
 type PaymentMethodsManagerProps = {
   serverId: string;
@@ -25,11 +28,6 @@ const EMPTY_FORM: ServerPaymentMethodInput = {
   payment_link: "",
   instructions: "",
 };
-
-const inputClassName =
-  "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10";
-
-const labelClassName = "mb-1.5 block text-sm font-medium text-zinc-300";
 
 function getFriendlyError(message: string) {
   if (
@@ -59,14 +57,56 @@ export default function PaymentMethodsManager({
 
   const [editingMethod, setEditingMethod] =
     useState<ServerPaymentMethod | null>(null);
+  const [pendingDeleteMethod, setPendingDeleteMethod] =
+    useState<ServerPaymentMethod | null>(null);
   const [form, setForm] = useState<ServerPaymentMethodInput>(EMPTY_FORM);
-  const [formError, setFormError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [togglingMethodId, setTogglingMethodId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (error) {
+      toast.error(getFriendlyError(error));
+    }
+  }, [error]);
+
+  useEffect(() => {
+    if (success) {
+      toast.success(success);
+    }
+  }, [success]);
+
+  useEffect(() => {
+    if (!formOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [formOpen]);
+
+  useEffect(() => {
+    if (!formOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !saving) {
+        setFormOpen(false);
+        setEditingMethod(null);
+        setForm(EMPTY_FORM);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [formOpen, saving]);
 
   function openAddForm() {
     setEditingMethod(null);
     setForm(EMPTY_FORM);
-    setFormError("");
     setFormOpen(true);
   }
 
@@ -79,7 +119,6 @@ export default function PaymentMethodsManager({
       payment_link: method.payment_link ?? "",
       instructions: method.instructions ?? "",
     });
-    setFormError("");
     setFormOpen(true);
   }
 
@@ -89,7 +128,6 @@ export default function PaymentMethodsManager({
     setFormOpen(false);
     setEditingMethod(null);
     setForm(EMPTY_FORM);
-    setFormError("");
   }
 
   function updateField(field: keyof ServerPaymentMethodInput, value: string) {
@@ -101,19 +139,18 @@ export default function PaymentMethodsManager({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFormError("");
 
     const name = form.name.trim();
     const accountNumber = form.account_number.trim();
     const paymentLink = form.payment_link.trim();
 
     if (!name) {
-      setFormError("Enter a payment method name.");
+      toast.error("Enter a payment method name.");
       return;
     }
 
     if (!accountNumber && !paymentLink) {
-      setFormError("Enter an account number or payment link.");
+      toast.error("Enter an account number or payment link.");
       return;
     }
 
@@ -134,24 +171,29 @@ export default function PaymentMethodsManager({
       setFormOpen(false);
       setEditingMethod(null);
       setForm(EMPTY_FORM);
-    } else {
-      // The hook stores the database error. Show it beside the form too.
-      setFormError(
-        error
-          ? getFriendlyError(error)
-          : "Could not save this payment method. Please try again.",
-      );
     }
   }
 
-  async function handleDelete(method: ServerPaymentMethod) {
-    const confirmed = window.confirm(
-      `Delete the ${method.name} payment method? Members will no longer see it.`,
-    );
+  async function handleToggle(method: ServerPaymentMethod) {
+    if (togglingMethodId) return;
 
-    if (!confirmed) return;
+    setTogglingMethodId(method.id);
 
-    await deleteMethod(method.id);
+    try {
+      await setMethodEnabled(method.id, !method.is_enabled);
+    } finally {
+      setTogglingMethodId(null);
+    }
+  }
+
+  async function handleDelete() {
+    if (!pendingDeleteMethod) return;
+
+    const deleted = await deleteMethod(pendingDeleteMethod.id);
+
+    if (deleted) {
+      setPendingDeleteMethod(null);
+    }
   }
 
   return (
@@ -166,186 +208,21 @@ export default function PaymentMethodsManager({
           </div>
 
           <p className="mt-1 max-w-2xl text-sm leading-6 text-zinc-400">
-            Add the payment accounts your members can use. Only enabled methods
-            will appear on the membership payment page.
+            Add the payment accounts players can use when submitting payments
+            for your server&apos;s available offers. Only enabled methods will
+            appear during payment submission.
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={openAddForm}
           disabled={loading || saving}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+          leftIcon={<Plus size={16} />}
         >
-          <Plus className="h-4 w-4" />
           Add payment method
-        </button>
+        </Button>
       </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="mt-4 rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300"
-        >
-          {getFriendlyError(error)}
-        </div>
-      )}
-
-      {success && (
-        <div
-          role="status"
-          className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
-        >
-          {success}
-        </div>
-      )}
-
-      {formOpen && (
-        <form
-          onSubmit={handleSubmit}
-          className="mt-5 space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-5"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="font-medium text-zinc-100">
-              {editingMethod ? "Edit payment method" : "New payment method"}
-            </h3>
-
-            <button
-              type="button"
-              onClick={closeForm}
-              disabled={saving}
-              aria-label="Close payment method form"
-              className="rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div>
-            <label htmlFor="payment-method-name" className={labelClassName}>
-              Payment method name
-            </label>
-            <input
-              id="payment-method-name"
-              className={inputClassName}
-              value={form.name}
-              onChange={(event) => updateField("name", event.target.value)}
-              placeholder="e.g. GCash, Maya, BDO"
-              maxLength={50}
-              required
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="payment-account-name" className={labelClassName}>
-                Account name
-                <span className="ml-1 font-normal text-zinc-500">
-                  (optional)
-                </span>
-              </label>
-              <input
-                id="payment-account-name"
-                className={inputClassName}
-                value={form.account_name}
-                onChange={(event) =>
-                  updateField("account_name", event.target.value)
-                }
-                placeholder="Name registered to the account"
-                maxLength={120}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="payment-account-number"
-                className={labelClassName}
-              >
-                Account number
-                <span className="ml-1 font-normal text-zinc-500">
-                  (optional)
-                </span>
-              </label>
-              <input
-                id="payment-account-number"
-                className={inputClassName}
-                value={form.account_number}
-                onChange={(event) =>
-                  updateField("account_number", event.target.value)
-                }
-                placeholder="Mobile number or account number"
-                maxLength={255}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="payment-link" className={labelClassName}>
-              Payment link
-              <span className="ml-1 font-normal text-zinc-500">(optional)</span>
-            </label>
-            <input
-              id="payment-link"
-              type="url"
-              className={inputClassName}
-              value={form.payment_link}
-              onChange={(event) =>
-                updateField("payment_link", event.target.value)
-              }
-              placeholder="https://..."
-              maxLength={2048}
-            />
-          </div>
-
-          <p className="text-xs leading-5 text-zinc-500">
-            Provide at least an account number or a payment link.
-          </p>
-
-          <div>
-            <label htmlFor="payment-instructions" className={labelClassName}>
-              Payment instructions
-              <span className="ml-1 font-normal text-zinc-500">(optional)</span>
-            </label>
-            <textarea
-              id="payment-instructions"
-              className={`${inputClassName} min-h-24 resize-y`}
-              value={form.instructions}
-              onChange={(event) =>
-                updateField("instructions", event.target.value)
-              }
-              placeholder="Tell members what to do when sending payment..."
-              maxLength={1000}
-              rows={4}
-            />
-          </div>
-
-          {formError && (
-            <p role="alert" className="text-sm text-red-400">
-              {formError}
-            </p>
-          )}
-
-          <div className="flex flex-wrap justify-end gap-2">
-            <button
-              type="button"
-              onClick={closeForm}
-              disabled={saving}
-              className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {saving && <LoaderCircle className="h-4 w-4 animate-spin" />}
-              {editingMethod ? "Save changes" : "Add method"}
-            </button>
-          </div>
-        </form>
-      )}
 
       <div className="mt-5 space-y-3">
         {loading ? (
@@ -367,10 +244,10 @@ export default function PaymentMethodsManager({
                     <Skeleton className="h-4 w-3/4" />
                   </div>
 
-                  <div className="flex gap-2">
-                    <Skeleton className="h-8 w-20 rounded-lg" />
-                    <Skeleton className="h-8 w-9 rounded-lg" />
-                    <Skeleton className="h-8 w-9 rounded-lg" />
+                  <div className="flex shrink-0 flex-wrap items-center gap-3">
+                    <Skeleton className="h-7 w-12 rounded-full" />
+                    <Skeleton className="size-9 rounded-lg" />
+                    <Skeleton className="size-9 rounded-lg" />
                   </div>
                 </div>
               </div>
@@ -383,7 +260,8 @@ export default function PaymentMethodsManager({
               No payment methods added
             </p>
             <p className="mt-1 text-sm text-zinc-500">
-              Add a payment account so members know where to send their fees.
+              Add a payment account so players know where to send their
+              payments.
             </p>
           </div>
         ) : (
@@ -392,20 +270,14 @@ export default function PaymentMethodsManager({
               key={method.id}
               className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-medium text-zinc-100">{method.name}</h3>
 
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        method.is_enabled
-                          ? "bg-emerald-400/10 text-emerald-300"
-                          : "bg-zinc-800 text-zinc-400"
-                      }`}
-                    >
+                    <Badge variant={method.is_enabled ? "success" : "neutral"}>
                       {method.is_enabled ? "Enabled" : "Disabled"}
-                    </span>
+                    </Badge>
                   </div>
 
                   {method.account_name && (
@@ -442,43 +314,189 @@ export default function PaymentMethodsManager({
                   )}
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void setMethodEnabled(method.id, !method.is_enabled)
-                    }
-                    disabled={saving}
-                    className="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-50"
-                  >
-                    {method.is_enabled ? "Disable" : "Enable"}
-                  </button>
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
+                  <Switch
+                    checked={method.is_enabled}
+                    onChange={() => void handleToggle(method)}
+                    label={`${method.is_enabled ? "Disable" : "Enable"} ${method.name}`}
+                    disabled={saving || Boolean(togglingMethodId)}
+                    loading={togglingMethodId === method.id}
+                  />
 
-                  <button
+                  <IconButton
                     type="button"
+                    icon={<Pencil size={16} />}
+                    label={`Edit ${method.name}`}
+                    variant="outline"
+                    size="sm"
                     onClick={() => openEditForm(method)}
                     disabled={saving}
-                    aria-label={`Edit ${method.name}`}
-                    className="rounded-lg border border-zinc-700 p-2 text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-50"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
+                  />
 
-                  <button
+                  <IconButton
                     type="button"
-                    onClick={() => void handleDelete(method)}
+                    icon={<Trash2 size={16} />}
+                    label={`Delete ${method.name}`}
+                    variant="danger"
+                    size="sm"
+                    onClick={() => setPendingDeleteMethod(method)}
                     disabled={saving}
-                    aria-label={`Delete ${method.name}`}
-                    className="rounded-lg border border-red-500/20 p-2 text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  />
                 </div>
               </div>
             </div>
           ))
         )}
       </div>
+
+      {formOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeForm();
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="payment-method-dialog-title"
+            aria-describedby="payment-method-dialog-description"
+            className="max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950 shadow-2xl sm:max-h-[calc(100dvh-2rem)]"
+          >
+            <form onSubmit={handleSubmit} className="space-y-5 p-4 sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2
+                    id="payment-method-dialog-title"
+                    className="text-lg font-semibold text-zinc-100"
+                  >
+                    {editingMethod
+                      ? "Edit payment method"
+                      : "Add payment method"}
+                  </h2>
+
+                  <p
+                    id="payment-method-dialog-description"
+                    className="mt-1 text-sm leading-6 text-zinc-400"
+                  >
+                    Configure the payment account details players will see when
+                    submitting payments.
+                  </p>
+                </div>
+
+                <IconButton
+                  type="button"
+                  icon={<X size={16} />}
+                  label="Close payment method dialog"
+                  onClick={closeForm}
+                  disabled={saving}
+                />
+              </div>
+
+              <Input
+                id="payment-method-name"
+                label="Payment method name"
+                value={form.name}
+                onChange={(event) => updateField("name", event.target.value)}
+                placeholder="e.g. GCash, Maya, BDO"
+                maxLength={50}
+                required
+                disabled={saving}
+                autoFocus
+              />
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  id="payment-account-name"
+                  label="Account name"
+                  value={form.account_name}
+                  onChange={(event) =>
+                    updateField("account_name", event.target.value)
+                  }
+                  placeholder="Name registered to the account"
+                  maxLength={120}
+                  disabled={saving}
+                  helperText="Optional"
+                />
+
+                <Input
+                  id="payment-account-number"
+                  label="Account number"
+                  value={form.account_number}
+                  onChange={(event) =>
+                    updateField("account_number", event.target.value)
+                  }
+                  placeholder="Mobile number or account number"
+                  maxLength={255}
+                  disabled={saving}
+                  helperText="Optional"
+                />
+              </div>
+
+              <Input
+                id="payment-link"
+                label="Payment link"
+                type="url"
+                value={form.payment_link}
+                onChange={(event) =>
+                  updateField("payment_link", event.target.value)
+                }
+                placeholder="https://..."
+                maxLength={2048}
+                disabled={saving}
+                helperText="Optional"
+              />
+
+              <p className="text-xs leading-5 text-zinc-500">
+                Provide at least an account number or a payment link.
+              </p>
+
+              <Textarea
+                id="payment-instructions"
+                label="Payment instructions"
+                value={form.instructions}
+                onChange={(event) =>
+                  updateField("instructions", event.target.value)
+                }
+                placeholder="Tell players what to do when sending payment..."
+                maxLength={1000}
+                rows={4}
+                disabled={saving}
+                helperText="Optional"
+              />
+
+              <div className="flex flex-wrap justify-end gap-2 border-t border-zinc-800 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={closeForm}
+                  disabled={saving}
+                >
+                  Cancel
+                </Button>
+
+                <Button type="submit" loading={saving}>
+                  {editingMethod ? "Save changes" : "Add method"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {pendingDeleteMethod && (
+        <ConfirmDialog
+          title="Delete payment method?"
+          description={`Delete the ${pendingDeleteMethod.name} payment method? Players will no longer see it.`}
+          confirmLabel="Delete payment method"
+          variant="danger"
+          busy={saving}
+          onCancel={() => setPendingDeleteMethod(null)}
+          onConfirm={() => void handleDelete()}
+        />
+      )}
     </section>
   );
 }

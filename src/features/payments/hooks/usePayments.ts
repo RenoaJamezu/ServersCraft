@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -18,12 +18,30 @@ type ServerPermission = {
   permission_key: string;
 };
 
+type SubscriptionPeriodRecord = {
+  payment_id: string;
+  starts_at: string;
+  expires_at: string;
+};
+
+type PaymentWithSubscriptionPeriod = PaymentRecord & {
+  subscription_period: {
+    starts_at: string;
+    expires_at: string;
+  } | null;
+};
+
 type PaymentsData = {
   server: ServerRecord;
-  payments: PaymentRecord[];
+  payments: PaymentWithSubscriptionPeriod[];
   players: Record<string, PlayerRecord>;
   permissions: string[];
   isOwner: boolean;
+};
+
+type ReviewRequest = {
+  token: object;
+  key: string;
 };
 
 export function usePayments() {
@@ -38,7 +56,17 @@ export function usePayments() {
   const [receiptUrl, setReceiptUrl] = useState("");
   const [receiptLoadingId, setReceiptLoadingId] = useState<string | null>(null);
 
-  const queryKey = ["payments", user?.id, serverId] as const;
+  const operationContext = `${user?.id ?? ""}:${serverId ?? ""}`;
+  const operationContextRef = useRef(operationContext);
+  const activeReviewRef = useRef<ReviewRequest | null>(null);
+  const receiptRequestRef = useRef<object | null>(null);
+
+  operationContextRef.current = operationContext;
+
+  const queryKey = useMemo(
+    () => ["payments", user?.id, serverId] as const,
+    [user?.id, serverId],
+  );
 
   const {
     data,
@@ -94,7 +122,7 @@ export function usePayments() {
       const { data: paymentData, error: paymentError } = await supabase
         .from("server_payments")
         .select(
-          "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, payment_method, payment_reference, status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
+          "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, payment_method, payment_reference, status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
         )
         .eq("server_id", serverId)
         .order("created_at", { ascending: false });
@@ -102,6 +130,41 @@ export function usePayments() {
       if (paymentError) throw paymentError;
 
       const records = (paymentData ?? []) as PaymentRecord[];
+
+      const { data: subscriptionPeriodData, error: subscriptionPeriodError } =
+        await supabase
+          .from("server_subscription_periods")
+          .select("payment_id, starts_at, expires_at")
+          .eq("server_id", serverId);
+
+      if (subscriptionPeriodError) throw subscriptionPeriodError;
+
+      const subscriptionPeriodsByPayment = new Map<
+        string,
+        SubscriptionPeriodRecord
+      >();
+
+      for (const period of (subscriptionPeriodData ??
+        []) as SubscriptionPeriodRecord[]) {
+        subscriptionPeriodsByPayment.set(period.payment_id, period);
+      }
+
+      const payments: PaymentWithSubscriptionPeriod[] = records.map(
+        (payment) => {
+          const period = subscriptionPeriodsByPayment.get(payment.id);
+
+          return {
+            ...payment,
+            subscription_period: period
+              ? {
+                  starts_at: period.starts_at,
+                  expires_at: period.expires_at,
+                }
+              : null,
+          };
+        },
+      );
+
       const playerIds = [
         ...new Set(records.map((payment) => payment.player_id)),
       ];
@@ -124,7 +187,7 @@ export function usePayments() {
 
       return {
         server: serverData as ServerRecord,
-        payments: records,
+        payments,
         players: playerMap,
         permissions,
         isOwner,
@@ -182,6 +245,16 @@ export function usePayments() {
         {
           event: "*",
           schema: "public",
+          table: "server_subscription_periods",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidatePayments,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
           table: "players",
           filter: `server_id=eq.${serverId}`,
         },
@@ -207,7 +280,7 @@ export function usePayments() {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, user?.id]);
 
   useEffect(() => {
     if (!serverId || !user?.id) return;
@@ -223,14 +296,16 @@ export function usePayments() {
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, user?.id]);
 
   useEffect(() => {
     setBusyPaymentId(null);
     setReceiptUrl("");
     setReceiptLoadingId(null);
     setError("");
-  }, [serverId, user?.id]);
+    activeReviewRef.current = null;
+    receiptRequestRef.current = null;
+  }, [operationContext]);
 
   const counts = useMemo(
     () => ({
@@ -262,135 +337,201 @@ export function usePayments() {
         payment.payment_reference,
         payment.description,
         payment.rejection_reason,
+        payment.offer_name_snapshot,
+        payment.offer_type_snapshot,
       ]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
     });
   }, [payments, players, filter, search]);
 
-  async function handleReview(
-    payment: PaymentRecord,
-    action: "approve" | "reject",
-    rejectionReason?: string,
-  ): Promise<boolean> {
-    if (action === "approve" && !canApprove) {
-      showError("Permission denied", "You cannot approve payments.");
-      return false;
-    }
-
-    if (action === "reject" && !canReject) {
-      showError("Permission denied", "You cannot reject payments.");
-      return false;
-    }
-
-    const reason = rejectionReason?.trim();
-
-    if (action === "reject") {
-      if (!reason) {
-        showError(
-          "Rejection reason required",
-          "Please provide a reason for rejecting this payment.",
-        );
+  const handleReview = useCallback(
+    async (
+      payment: PaymentRecord,
+      action: "approve" | "reject",
+      rejectionReason?: string,
+    ): Promise<boolean> => {
+      if (action === "approve" && !canApprove) {
+        showError("Permission denied", "You cannot approve payments.");
         return false;
       }
 
-      if (reason.length > 500) {
-        showError(
-          "Rejection reason too long",
-          "The rejection reason cannot exceed 500 characters.",
-        );
+      if (action === "reject" && !canReject) {
+        showError("Permission denied", "You cannot reject payments.");
         return false;
       }
-    }
 
-    setBusyPaymentId(payment.id);
-    setError("");
+      const reason = rejectionReason?.trim();
 
-    try {
-      if (action === "approve") {
-        const { error: reviewError } = await supabase.rpc(
-          "approve_server_payment",
-          {
-            p_payment_id: payment.id,
-          },
-        );
+      if (action === "reject") {
+        if (!reason) {
+          showError(
+            "Rejection reason required",
+            "Please provide a reason for rejecting this payment.",
+          );
+          return false;
+        }
 
-        if (reviewError) throw reviewError;
-      } else {
-        const { error: reviewError } = await supabase.rpc(
-          "reject_server_payment",
-          {
-            p_payment_id: payment.id,
-            p_rejection_reason: reason,
-          },
-        );
-
-        if (reviewError) throw reviewError;
+        if (reason.length > 500) {
+          showError(
+            "Rejection reason too long",
+            "The rejection reason cannot exceed 500 characters.",
+          );
+          return false;
+        }
       }
 
-      await queryClient.invalidateQueries({ queryKey });
+      if (activeReviewRef.current) return false;
 
-      showSuccess(
-        action === "approve" ? "Payment approved" : "Payment rejected",
-        action === "approve"
-          ? "The player's membership payment status has been updated."
-          : "The player will be notified of the rejection.",
-      );
+      const requestContext = operationContext;
+      const requestToken = {};
+      const requestKey = `${requestContext}:${payment.id}`;
 
-      return true;
-    } catch (reviewError) {
-      console.error("Unable to review payment:", reviewError);
+      activeReviewRef.current = {
+        token: requestToken,
+        key: requestKey,
+      };
 
-      showError(
-        action === "approve"
-          ? "Unable to approve payment"
-          : "Unable to reject payment",
-        getPaymentErrorMessage(reviewError),
-      );
+      setBusyPaymentId(payment.id);
+      setError("");
 
-      return false;
-    } finally {
-      setBusyPaymentId(null);
-    }
-  }
+      try {
+        if (action === "approve") {
+          const { error: reviewError } = await supabase.rpc(
+            "approve_server_payment",
+            {
+              p_payment_id: payment.id,
+            },
+          );
 
-  async function handleViewReceipt(payment: PaymentRecord) {
-    if (!canViewReceipt) {
-      showError(
-        "Permission denied",
-        "You don't have permission to view payment receipts.",
-      );
-      return;
-    }
+          if (reviewError) throw reviewError;
+        } else {
+          const { error: reviewError } = await supabase.rpc(
+            "reject_server_payment",
+            {
+              p_payment_id: payment.id,
+              p_rejection_reason: reason,
+            },
+          );
 
-    if (!payment.receipt_path) {
-      showError(
-        "No receipt available",
-        "This payment has no receipt attached.",
-      );
-      return;
-    }
+          if (reviewError) throw reviewError;
+        }
 
-    setReceiptUrl("");
-    setReceiptLoadingId(payment.id);
-    setError("");
+        await queryClient.invalidateQueries({ queryKey });
 
-    try {
-      const { data: receiptData, error: receiptError } = await supabase.storage
-        .from("payment-receipts")
-        .createSignedUrl(payment.receipt_path, 60);
+        if (operationContextRef.current !== requestContext) {
+          return false;
+        }
 
-      if (receiptError) throw receiptError;
+        if (action === "reject") {
+          showSuccess(
+            "Payment rejected",
+            "The player will be notified of the rejection.",
+          );
+        } else {
+          const successMessage =
+            payment.offer_type_snapshot === "subscription"
+              ? "The player's subscription period is now active."
+              : payment.offer_type_snapshot === "perk" ||
+                  payment.offer_type_snapshot === "product"
+                ? "The purchase is now awaiting fulfillment."
+                : "The player's membership payment status has been updated.";
 
-      setReceiptUrl(receiptData.signedUrl);
-    } catch (receiptError) {
-      console.error("Unable to open payment receipt:", receiptError);
+          showSuccess("Payment approved", successMessage);
+        }
 
-      showError("Unable to open receipt", getPaymentErrorMessage(receiptError));
-    } finally {
-      setReceiptLoadingId(null);
-    }
-  }
+        return true;
+      } catch (reviewError) {
+        console.error("Unable to review payment:", reviewError);
+
+        if (operationContextRef.current === requestContext) {
+          showError(
+            action === "approve"
+              ? "Unable to approve payment"
+              : "Unable to reject payment",
+            getPaymentErrorMessage(reviewError),
+          );
+        }
+
+        return false;
+      } finally {
+        if (activeReviewRef.current?.token === requestToken) {
+          activeReviewRef.current = null;
+        }
+
+        if (operationContextRef.current === requestContext) {
+          setBusyPaymentId(null);
+        }
+      }
+    },
+    [canApprove, canReject, operationContext, queryClient, queryKey],
+  );
+
+  const handleViewReceipt = useCallback(
+    async (payment: PaymentRecord) => {
+      if (!canViewReceipt) {
+        showError(
+          "Permission denied",
+          "You don't have permission to view payment receipts.",
+        );
+        return;
+      }
+
+      if (!payment.receipt_path) {
+        showError(
+          "No receipt available",
+          "This payment has no receipt attached.",
+        );
+        return;
+      }
+
+      const requestContext = operationContext;
+      const requestToken = {};
+
+      receiptRequestRef.current = requestToken;
+
+      setReceiptUrl("");
+      setReceiptLoadingId(payment.id);
+      setError("");
+
+      try {
+        const { data: receiptData, error: receiptError } =
+          await supabase.storage
+            .from("payment-receipts")
+            .createSignedUrl(payment.receipt_path, 60);
+
+        if (receiptError) throw receiptError;
+
+        if (
+          operationContextRef.current === requestContext &&
+          receiptRequestRef.current === requestToken
+        ) {
+          setReceiptUrl(receiptData.signedUrl);
+        }
+      } catch (receiptError) {
+        console.error("Unable to open payment receipt:", receiptError);
+
+        if (
+          operationContextRef.current === requestContext &&
+          receiptRequestRef.current === requestToken
+        ) {
+          showError(
+            "Unable to open receipt",
+            getPaymentErrorMessage(receiptError),
+          );
+        }
+      } finally {
+        if (
+          operationContextRef.current === requestContext &&
+          receiptRequestRef.current === requestToken
+        ) {
+          receiptRequestRef.current = null;
+          setReceiptLoadingId(null);
+        }
+      }
+    },
+    [canViewReceipt, operationContext],
+  );
 
   return {
     server,

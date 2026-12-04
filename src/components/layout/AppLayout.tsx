@@ -66,7 +66,10 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   expenses: ["expenses.view"],
   reports: ["reports.view"],
   staff: ["staff.view"],
+  memberships: ["membership_administration.view"],
 };
+
+const PLAYER_ONLY_PAGES = ["available-offers", "purchases", "payment-history"];
 
 const PERMISSION_NOTIFICATION_TYPES = [
   "staff_invitation_accepted",
@@ -103,7 +106,6 @@ export default function AppLayout() {
     setSidebarOpen(false);
   }, [location.pathname]);
 
-  // Load the current server.
   useEffect(() => {
     let cancelled = false;
 
@@ -173,7 +175,6 @@ export default function AppLayout() {
     server.owner_user_id === user.id,
   );
 
-  // Load the current user's approved player membership.
   useEffect(() => {
     let cancelled = false;
 
@@ -238,7 +239,6 @@ export default function AppLayout() {
     };
   }, [serverId, server?.id, server?.owner_user_id, user?.id]);
 
-  // Refresh player membership when approval, removal, or status changes.
   useEffect(() => {
     if (!serverId || !user?.id || !server || server.id !== serverId) return;
 
@@ -301,7 +301,6 @@ export default function AppLayout() {
     };
   }, [serverId, server?.id, user?.id]);
 
-  // Load permissions and subscribe to staff permission changes.
   useEffect(() => {
     let active = true;
     let requestId = 0;
@@ -423,6 +422,14 @@ export default function AppLayout() {
   const isJoinRequestsPage = location.pathname.endsWith("/join-requests");
   const isStaffPage = location.pathname.endsWith("/staff");
   const isMembershipPage = location.pathname.endsWith("/membership");
+  const isMembershipAdministrationPage =
+    location.pathname.endsWith("/memberships");
+
+  const activePlayerPage = PLAYER_ONLY_PAGES.find((page) =>
+    location.pathname.endsWith(`/${page}`),
+  );
+
+  const isPlayerOnlyPage = Boolean(activePlayerPage);
 
   const activeProtectedPage = useMemo(() => {
     const page = Object.keys(PAGE_PERMISSIONS).find((key) =>
@@ -439,7 +446,22 @@ export default function AppLayout() {
   const hasMembershipAccess =
     isServerOwner || can("membership.view") || hasPlayerMembership;
 
-  // Owner-only join request and payment notification indicators.
+  const isMembershipLoading = Boolean(
+    isMembershipPage && serverId && (serverLoading || playerMembershipLoading),
+  );
+
+  const isMembershipError = Boolean(
+    isMembershipPage && (serverError || playerMembershipError),
+  );
+
+  const isPlayerPageLoading = Boolean(
+    isPlayerOnlyPage && serverId && (serverLoading || playerMembershipLoading),
+  );
+
+  const isPlayerPageError = Boolean(
+    isPlayerOnlyPage && (serverError || playerMembershipError),
+  );
+
   useEffect(() => {
     setShowJoinRequestsNotification(false);
     setShowPaymentsNotification(false);
@@ -583,12 +605,6 @@ export default function AppLayout() {
   const isPermissionError =
     isPermissionProtectedPage && (serverError || permissionsError);
 
-  const isMembershipLoading =
-    isMembershipPage && serverId && (serverLoading || playerMembershipLoading);
-
-  const isMembershipError =
-    isMembershipPage && (serverError || playerMembershipError);
-
   const title = isDashboard
     ? "Personal workspace"
     : isAccountSettings
@@ -607,9 +623,17 @@ export default function AppLayout() {
                   ? "Join Requests"
                   : isStaffPage
                     ? "Staff"
-                    : isMembershipPage
-                      ? "Membership"
-                      : server?.name || "Server workspace";
+                    : isMembershipAdministrationPage
+                      ? "Membership Administration"
+                      : isMembershipPage
+                        ? "Membership"
+                        : activePlayerPage === "available-offers"
+                          ? "Available Offers"
+                          : activePlayerPage === "purchases"
+                            ? "My Purchases"
+                            : activePlayerPage === "payment-history"
+                              ? "Payment History"
+                              : server?.name || "Server workspace";
 
   const subtitle = isDashboard
     ? "Manage your Minecraft communities"
@@ -621,10 +645,11 @@ export default function AppLayout() {
           isExpensesPage ||
           isReportsPage ||
           isJoinRequestsPage ||
-          isStaffPage
+          isStaffPage ||
+          isMembershipAdministrationPage
         ? server?.name || "Server management"
-        : isMembershipPage
-          ? server?.name || "Your membership"
+        : isMembershipPage || isPlayerOnlyPage
+          ? server?.name || "Your player workspace"
           : "Server overview";
 
   return (
@@ -646,13 +671,13 @@ export default function AppLayout() {
           onMenuClick={() => setSidebarOpen(true)}
         />
 
-        {isMembershipLoading ? (
+        {isMembershipLoading || isPlayerPageLoading ? (
           <div className="flex min-h-[60vh] items-center justify-center">
             <div className="text-sm text-zinc-400">
               Verifying membership access...
             </div>
           </div>
-        ) : isMembershipError ? (
+        ) : isMembershipError || isPlayerPageError ? (
           <div className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-5 py-12">
             <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/40 p-8 text-center">
               <h2 className="text-lg font-semibold text-white">
@@ -679,6 +704,19 @@ export default function AppLayout() {
               <p className="mt-2 text-sm leading-6 text-zinc-400">
                 Your membership page becomes available after the server owner
                 approves your application.
+              </p>
+            </div>
+          </div>
+        ) : isPlayerOnlyPage && !hasPlayerMembership ? (
+          <div className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-5 py-12">
+            <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/40 p-8 text-center">
+              <h2 className="text-lg font-semibold text-white">
+                Player access required
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">
+                These pages are available to active players of this server. Your
+                player access becomes available after the server owner approves
+                your application.
               </p>
             </div>
           </div>
@@ -728,7 +766,7 @@ export default function AppLayout() {
             <Outlet />
           </main>
         ) : (
-          <Outlet />
+          <Outlet context={{ can }} />
         )}
       </div>
     </div>

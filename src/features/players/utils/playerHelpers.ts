@@ -23,7 +23,6 @@ export type ServerRecord = {
 export type PlayerFormValues = {
   minecraft_username: string;
   discord_username: string;
-  status: PlayerStatus;
   joined_at: string;
   notes: string;
 };
@@ -45,18 +44,10 @@ export function getLocalDateString(): string {
   return `${year}-${month}-${day}`;
 }
 
-export function isMembershipExpired(
-  paidThrough: string | null,
-  today = getLocalDateString(),
-): boolean {
-  return paidThrough !== null && paidThrough <= today;
-}
-
 export function createInitialFormValues(): PlayerFormValues {
   return {
     minecraft_username: "",
     discord_username: "",
-    status: "active",
     joined_at: getLocalDateString(),
     notes: "",
   };
@@ -101,18 +92,13 @@ export function formatDate(value: string): string {
   });
 }
 
-export function statusClasses(status: PlayerStatus): string {
-  switch (status) {
-    case "active":
-      return "border-emerald-500/20 bg-emerald-500/10 text-emerald-400";
-    case "banned":
-      return "border-red-500/20 bg-red-500/10 text-red-400";
-    default:
-      return "border-zinc-700 bg-zinc-800 text-zinc-400";
-  }
-}
-
 export function isDuplicatePlayerError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+
+  if ("code" in error && error.code === "23505") {
+    return true;
+  }
+
   const message = getErrorMessage(error, "").toLowerCase();
 
   return (

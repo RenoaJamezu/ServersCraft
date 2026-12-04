@@ -48,13 +48,13 @@ export function useServerWorkspace(serverId: string | undefined) {
         throw new Error("Invalid server address.");
       }
 
-      const { data, error: queryError } = await supabase
+      const { data, error } = await supabase
         .from("servers")
         .select(SERVER_WORKSPACE_COLUMNS)
         .eq("id", serverId)
         .maybeSingle();
 
-      if (queryError) throw queryError;
+      if (error) throw error;
 
       if (!data) {
         throw new Error(
@@ -91,7 +91,7 @@ export function useServerWorkspace(serverId: string | undefined) {
         refreshSilently,
       )
       .subscribe((status) => {
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        if (active && (status === "CHANNEL_ERROR" || status === "TIMED_OUT")) {
           console.error(
             "Server workspace realtime subscription failed:",
             status,
@@ -110,7 +110,10 @@ export function useServerWorkspace(serverId: string | undefined) {
     if (!serverId) return;
 
     function handleVisibilityChange() {
-      if (document.visibilityState === "visible") {
+      if (
+        document.visibilityState === "visible" &&
+        queryClient.isFetching({ queryKey }) === 0
+      ) {
         void queryClient.invalidateQueries({ queryKey });
       }
     }

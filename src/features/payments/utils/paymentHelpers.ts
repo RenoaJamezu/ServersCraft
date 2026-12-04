@@ -2,13 +2,41 @@ export type PaymentStatus = "pending" | "approved" | "rejected";
 
 export type PaymentFilter = "all" | PaymentStatus;
 
+export type PaymentOfferType =
+  | "membership"
+  | "perk"
+  | "product"
+  | "subscription";
+
+export type PaymentDurationType = "days" | "months" | "lifetime";
+
+export type SubscriptionPaymentPeriod = {
+  starts_at: string;
+  expires_at: string;
+};
+
 export type PaymentRecord = {
   id: string;
   server_id: string;
   player_id: string;
   amount: number;
-  monthly_fee_snapshot: number;
-  months_purchased: number;
+
+  // Legacy membership payment fields; null for offer payments.
+  monthly_fee_snapshot: number | null;
+  months_purchased: number | null;
+
+  // Immutable offer details; null for legacy membership payments.
+  offer_id?: string | null;
+  offer_name_snapshot?: string | null;
+  offer_type_snapshot?: PaymentOfferType | null;
+  offer_price_snapshot?: number | null;
+  offer_description_snapshot?: string | null;
+  duration_type_snapshot?: PaymentDurationType | null;
+  duration_value_snapshot?: number | null;
+
+  // Present for approved Subscription payments with a created period.
+  subscription_period?: SubscriptionPaymentPeriod | null;
+
   payment_method: string;
   payment_reference: string | null;
   status: PaymentStatus;
@@ -44,20 +72,56 @@ export const PAYMENT_FILTERS: {
   { label: "Rejected", value: "rejected" },
 ];
 
+const PAYMENT_DATE_FORMATTER = new Intl.DateTimeFormat("en-PH", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 export function formatPaymentDate(value: string) {
-  return new Intl.DateTimeFormat("en-PH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Unknown date";
+  }
+
+  return PAYMENT_DATE_FORMATTER.format(date);
 }
 
 export function formatPaymentMoney(value: number, currency: string) {
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: currency || "PHP",
-  }).format(Number(value));
+  const amount = Number(value);
+  const currencyCode = currency?.trim().toUpperCase() || "PHP";
+
+  if (!Number.isFinite(amount)) {
+    return "—";
+  }
+
+  try {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: currencyCode,
+    }).format(amount);
+  } catch {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: "PHP",
+    }).format(amount);
+  }
 }
 
 export function getPaymentErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
+  if (typeof error === "string" && error.trim()) {
+    return error;
+  }
+
+  if (
+    error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message.trim()
+  ) {
+    return error.message;
+  }
+
+  return "Something went wrong.";
 }

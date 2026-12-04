@@ -1,4 +1,5 @@
 import { Pencil, Receipt, Trash2 } from "lucide-react";
+
 import {
   formatExpenseCurrency,
   formatExpenseDate,
@@ -26,8 +27,14 @@ export default function ExpenseTable({
 }: ExpenseTableProps) {
   if (expenses.length === 0) {
     return (
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-5 py-14 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/50 text-zinc-500">
+      <section
+        aria-label="Expense results"
+        className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-5 py-14 text-center"
+      >
+        <div
+          aria-hidden="true"
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/50 text-zinc-500"
+        >
           <Receipt size={21} />
         </div>
 
@@ -40,29 +47,49 @@ export default function ExpenseTable({
             ? "Add an expense or adjust your search."
             : "Expenses matching your search will appear here."}
         </p>
-      </div>
+      </section>
     );
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+    <section
+      aria-label="Expense results"
+      className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40"
+    >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm">
+          <caption className="sr-only">Server expense history</caption>
+
           <thead className="border-b border-zinc-800 bg-zinc-900/70">
             <tr>
-              <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 Description
               </th>
-              <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 Date
               </th>
-              <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 Notes
               </th>
-              <th className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 Amount
               </th>
-              <th className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 {canManageExpenses ? "Actions" : ""}
               </th>
             </tr>
@@ -108,7 +135,7 @@ export default function ExpenseTable({
                         title="Edit expense"
                         className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <Pencil size={16} />
+                        <Pencil size={16} aria-hidden="true" />
                       </button>
 
                       <button
@@ -119,7 +146,7 @@ export default function ExpenseTable({
                         title="Delete expense"
                         className="rounded-lg p-2 text-zinc-500 transition hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={16} aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -129,6 +156,6 @@ export default function ExpenseTable({
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   );
 }

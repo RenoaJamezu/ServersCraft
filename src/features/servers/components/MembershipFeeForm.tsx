@@ -1,5 +1,6 @@
 import { type FormEvent } from "react";
-import { AlertCircle, CheckCircle2, LoaderCircle, Save } from "lucide-react";
+import { Save } from "lucide-react";
+import { Button, Input } from "../../../components/ui";
 
 type MembershipFeeFormProps = {
   currentFee: number;
@@ -71,39 +72,25 @@ export default function MembershipFeeForm({
         </div>
 
         {/* New fee */}
-        <div className="space-y-2">
-          <label
-            htmlFor="monthlyFee"
-            className="block text-sm font-medium text-zinc-300"
-          >
-            New monthly fee
-          </label>
-
-          <div className="relative max-w-md">
-            <input
-              id="monthlyFee"
-              type="number"
-              min="0"
-              max="9999999999.99"
-              step="0.01"
-              inputMode="decimal"
-              value={monthlyFee}
-              onChange={(event) => onFeeChange(event.target.value)}
-              disabled={saving}
-              required
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 pr-16 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-50"
-              placeholder="50.00"
-            />
-
-            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-zinc-500">
-              {currencyCode}
-            </span>
-          </div>
-
-          <p className="text-xs leading-5 text-zinc-500">
-            Enter 0 if your server offers free membership. Maximum two decimal
-            places.
-          </p>
+        <div className="max-w-md">
+          <Input
+            id="monthlyFee"
+            label="New monthly fee"
+            type="number"
+            min="0"
+            max="9999999999.99"
+            step="0.01"
+            inputMode="decimal"
+            value={monthlyFee}
+            onChange={(event) => onFeeChange(event.target.value)}
+            disabled={saving}
+            required
+            placeholder="50.00"
+            rightIcon={
+              <span className="text-xs font-medium">{currencyCode}</span>
+            }
+            helperText="Enter 0 if your server offers free membership. Maximum two decimal places."
+          />
         </div>
 
         {/* Fee preview */}
@@ -120,20 +107,18 @@ export default function MembershipFeeForm({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/5 px-3.5 py-3 text-sm text-red-400"
+            className="rounded-lg border border-red-500/20 bg-red-500/5 px-3.5 py-3 text-sm text-red-400"
           >
-            <AlertCircle size={16} className="mt-0.5 shrink-0" />
-            <p>{error}</p>
+            {error}
           </div>
         )}
 
         {success && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-3 text-sm text-emerald-400"
+            className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-3 text-sm text-emerald-400"
           >
-            <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
-            <p>{success}</p>
+            {success}
           </div>
         )}
 
@@ -143,18 +128,14 @@ export default function MembershipFeeForm({
             Existing payments keep their original fee records.
           </p>
 
-          <button
+          <Button
             type="submit"
-            disabled={saving || !hasChanges}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-500"
+            disabled={!hasChanges}
+            loading={saving}
+            leftIcon={<Save size={16} />}
           >
-            {saving ? (
-              <LoaderCircle size={16} className="animate-spin" />
-            ) : (
-              <Save size={16} />
-            )}
             {saving ? "Saving..." : "Save changes"}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

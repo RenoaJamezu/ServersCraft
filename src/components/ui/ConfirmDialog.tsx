@@ -1,7 +1,8 @@
-import { AlertTriangle, LoaderCircle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useBodyScrollLock } from "../../hooks/useBodyScrollLock";
+import Button from "./Button";
 
 type ConfirmDialogProps = {
   title: string;
@@ -16,9 +17,6 @@ type ConfirmDialogProps = {
   onConfirm: () => void;
 };
 
-const buttonClassName =
-  "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50";
-
 export default function ConfirmDialog({
   title,
   description,
@@ -32,11 +30,6 @@ export default function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   useBodyScrollLock(true);
-
-  const confirmClassName =
-    variant === "danger"
-      ? "bg-red-500 text-white hover:bg-red-400"
-      : "bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300";
 
   const iconClassName =
     variant === "danger"
@@ -89,24 +82,17 @@ export default function ConfirmDialog({
         </div>
 
         <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-zinc-800 p-5 sm:flex-row sm:justify-end sm:p-6">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className={`${buttonClassName} border border-zinc-700 text-zinc-300 hover:bg-zinc-800`}
-          >
+          <Button variant="outline" onClick={onCancel} disabled={busy}>
             {cancelLabel}
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant={variant === "danger" ? "danger" : "primary"}
             onClick={onConfirm}
-            disabled={busy}
-            className={`${buttonClassName} ${confirmClassName}`}
+            loading={busy}
           >
-            {busy && <LoaderCircle size={16} className="animate-spin" />}
             {busy ? "Please wait..." : confirmLabel}
-          </button>
+          </Button>
         </div>
       </section>
     </div>

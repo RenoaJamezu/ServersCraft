@@ -38,6 +38,10 @@ export type DateRange = {
 };
 
 export function getErrorMessage(error: unknown): string {
+  if (typeof error === "string" && error.trim()) {
+    return error;
+  }
+
   if (error instanceof Error) return error.message;
 
   if (
@@ -139,15 +143,17 @@ export function formatReportCurrency(
   amount: number,
   currencyCode = "PHP",
 ): string {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+
   try {
     return new Intl.NumberFormat("en-PH", {
       style: "currency",
       currency: currencyCode,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    }).format(amount);
+    }).format(safeAmount);
   } catch {
-    return `${currencyCode} ${amount.toFixed(2)}`;
+    return `${currencyCode} ${safeAmount.toFixed(2)}`;
   }
 }
 

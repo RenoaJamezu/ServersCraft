@@ -1,4 +1,5 @@
 import { ArrowDownLeft, Pencil, Trash2, Wallet } from "lucide-react";
+
 import {
   formatCurrency,
   formatTransactionDate,
@@ -43,9 +44,12 @@ export default function TransactionTable({
 }: TransactionTableProps) {
   if (transactions.length === 0) {
     return (
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-5 py-14 text-center">
+      <section
+        aria-label="Transaction results"
+        className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-5 py-14 text-center"
+      >
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/50 text-zinc-500">
-          <Wallet size={21} />
+          <Wallet size={21} aria-hidden="true" />
         </div>
 
         <h3 className="mt-4 text-sm font-semibold text-zinc-100">
@@ -55,7 +59,7 @@ export default function TransactionTable({
         <p className="mt-1 text-sm leading-6 text-zinc-500">
           Transactions matching your filters will appear here.
         </p>
-      </div>
+      </section>
     );
   }
 
@@ -63,25 +67,45 @@ export default function TransactionTable({
     <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[850px] text-left">
+          <caption className="sr-only">Transaction history</caption>
+
           <thead className="border-b border-zinc-800 bg-zinc-900/70">
             <tr>
-              <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 Transaction
               </th>
-              <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 Date
               </th>
-              <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 Type
               </th>
-              <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 Status
               </th>
-              <th className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <th
+                scope="col"
+                className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
                 Amount
               </th>
-              <th className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                {canManageIncome ? "Actions" : " "}
+              <th
+                scope="col"
+                className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500"
+              >
+                {canManageIncome ? "Actions" : ""}
               </th>
             </tr>
           </thead>
@@ -125,11 +149,13 @@ export default function TransactionTable({
                       {isManualIncome ? (
                         <ArrowDownLeft
                           size={15}
+                          aria-hidden="true"
                           className="shrink-0 text-blue-400"
                         />
                       ) : (
                         <Wallet
                           size={15}
+                          aria-hidden="true"
                           className="shrink-0 text-emerald-400"
                         />
                       )}
@@ -158,20 +184,20 @@ export default function TransactionTable({
                           type="button"
                           onClick={() => onEditManualIncome(transaction.id)}
                           title="Edit income"
-                          aria-label="Edit manual income"
+                          aria-label={`Edit income: ${transaction.description}`}
                           className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
                         >
-                          <Pencil size={16} />
+                          <Pencil size={16} aria-hidden="true" />
                         </button>
 
                         <button
                           type="button"
                           onClick={() => onDeleteManualIncome(transaction.id)}
                           title="Delete income"
-                          aria-label="Delete manual income"
+                          aria-label={`Delete income: ${transaction.description}`}
                           className="rounded-lg p-2 text-zinc-500 transition hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50"
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={16} aria-hidden="true" />
                         </button>
                       </div>
                     ) : (

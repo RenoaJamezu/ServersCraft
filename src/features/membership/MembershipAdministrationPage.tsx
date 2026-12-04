@@ -1,0 +1,320 @@
+import { useMemo, useState } from "react";
+import { Link, useOutletContext, useParams } from "react-router-dom";
+import { Crown } from "lucide-react";
+
+import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+import {
+  getMembershipStatus,
+  getTodayInTimezone,
+} from "./utils/membershipHelpers";
+import {
+  useMembershipAdministration,
+  type MembershipAdministrationPlayer,
+  type MembershipDurationType,
+} from "./hooks/useMembershipAdministration";
+
+import MembershipAdministrationStats from "./components/administration/MembershipAdministrationStats";
+import MembershipAdministrationFilters, {
+  type AccountFilter,
+  type MembershipFilter,
+} from "./components/administration/MembershipAdministrationFilters";
+import MembershipPlayerList from "./components/administration/MembershipPlayerList";
+import GrantMembershipDialog from "./components/administration/GrantMembershipDialog";
+import MembershipActionDialog, {
+  type MembershipAction,
+} from "./components/administration/MembershipActionDialog";
+
+type MembershipAdministrationOutletContext = {
+  can: (permission: string) => boolean;
+};
+
+function matchesMembershipFilter(
+  filter: MembershipFilter,
+  membershipLabel: string,
+): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "active":
+      return ["Active", "Comped", "Lifetime"].includes(membershipLabel);
+    case "expired":
+      return membershipLabel === "Expired";
+    case "pending":
+      return membershipLabel === "Payment pending";
+    case "unpaid":
+      return membershipLabel === "Unpaid";
+    case "rejected":
+      return membershipLabel === "Payment rejected";
+  }
+}
+
+export default function MembershipAdministrationPage() {
+  const { serverId } = useParams<{ serverId: string }>();
+
+  const { can } = useOutletContext<MembershipAdministrationOutletContext>();
+
+  const canManage = can("membership.manage");
+
+  const {
+    server,
+    players,
+    loading,
+    error,
+    grantMembership,
+    expireMembership,
+    grantGameAccess,
+    revokeGameAccess,
+    banPlayer,
+    unbanPlayer,
+    grantingMembership,
+    expiringMembership,
+    grantingGameAccess,
+    revokingGameAccess,
+    banningPlayer,
+    unbanningPlayer,
+  } = useMembershipAdministration(serverId);
+
+  const [search, setSearch] = useState("");
+  const [accountFilter, setAccountFilter] = useState<AccountFilter>("all");
+  const [membershipFilter, setMembershipFilter] =
+    useState<MembershipFilter>("all");
+
+  const [membershipPlayer, setMembershipPlayer] =
+    useState<MembershipAdministrationPlayer | null>(null);
+
+  const [confirmation, setConfirmation] = useState<{
+    action: MembershipAction;
+    player: MembershipAdministrationPlayer;
+  } | null>(null);
+
+  const today = server ? getTodayInTimezone(server.timezone) : "";
+
+  const busy =
+    grantingMembership ||
+    expiringMembership ||
+    grantingGameAccess ||
+    revokingGameAccess ||
+    banningPlayer ||
+    unbanningPlayer;
+
+  const filteredPlayers = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
+
+    return players.filter((player) => {
+      const matchesSearch =
+        !normalizedSearch ||
+        player.minecraft_username.toLowerCase().includes(normalizedSearch) ||
+        (player.discord_username ?? "")
+          .toLowerCase()
+          .includes(normalizedSearch);
+
+      const matchesAccount =
+        accountFilter === "all" || player.status === accountFilter;
+
+      const membership = getMembershipStatus(player, today);
+
+      const matchesMembership = matchesMembershipFilter(
+        membershipFilter,
+        membership.label,
+      );
+
+      return matchesSearch && matchesAccount && matchesMembership;
+    });
+  }, [players, search, accountFilter, membershipFilter, today]);
+
+  const stats = useMemo(
+    () => ({
+      total: players.length,
+      active: players.filter((player) => player.status === "active").length,
+      inactive: players.filter((player) => player.status === "inactive").length,
+      banned: players.filter((player) => player.status === "banned").length,
+    }),
+    [players],
+  );
+
+  async function handleMembershipGrant(
+    durationType: MembershipDurationType,
+    durationValue?: number,
+  ) {
+    if (!canManage || !membershipPlayer) return;
+
+    try {
+      await grantMembership(membershipPlayer.id, durationType, durationValue);
+      setMembershipPlayer(null);
+    } catch {
+      // The mutation hook already displays the error toast.
+    }
+  }
+
+  async function handleActionConfirm() {
+    if (!canManage || !confirmation) return;
+
+    const { action, player } = confirmation;
+
+    try {
+      switch (action) {
+        case "expire":
+          await expireMembership(player.id);
+          break;
+        case "grant-access":
+          await grantGameAccess(player.id);
+          break;
+        case "revoke-access":
+          await revokeGameAccess(player.id);
+          break;
+        case "ban":
+          await banPlayer(player.id);
+          break;
+        case "unban":
+          await unbanPlayer(player.id);
+          break;
+      }
+
+      setConfirmation(null);
+    } catch {
+      // The mutation hook already displays the error toast.
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
+        <div className="space-y-5">
+          <div className="h-4 w-48 animate-pulse rounded bg-zinc-800" />
+          <div className="h-9 w-64 animate-pulse rounded bg-zinc-800" />
+          <div className="h-4 w-full max-w-lg animate-pulse rounded bg-zinc-800" />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-24 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/40"
+            />
+          ))}
+        </div>
+
+        <div className="h-11 animate-pulse rounded-lg bg-zinc-800" />
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-72 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/40"
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !server) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-5xl items-center justify-center px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
+          <h2 className="font-semibold text-red-400">
+            Unable to load membership administration
+          </h2>
+
+          <p className="mt-2 text-sm leading-6 text-zinc-400">
+            {error || "This server is unavailable."}
+          </p>
+
+          <Link
+            to={serverId ? `/servers/${serverId}` : "/dashboard"}
+            className="mt-5 inline-flex items-center rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+          >
+            Back to server
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={NARROW_PAGE_CLASS_NAME}>
+      <div className="space-y-5">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+        >
+          <Link
+            to={`/servers/${server.id}`}
+            className="max-w-[220px] truncate transition hover:text-zinc-300"
+          >
+            {server.name}
+          </Link>
+
+          <span aria-hidden="true">/</span>
+
+          <span aria-current="page" className="text-zinc-300">
+            Membership administration
+          </span>
+        </nav>
+
+        <div className="border-b border-zinc-800 pb-6">
+          <div className="flex items-center gap-2">
+            <Crown size={18} className="text-emerald-400" />
+
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              Membership administration
+            </h1>
+          </div>
+
+          <p className="mt-2 text-sm leading-7 text-zinc-400">
+            Manage player memberships, Minecraft game access, and account status
+            for {server.name}.
+          </p>
+        </div>
+      </div>
+
+      <MembershipAdministrationStats stats={stats} />
+
+      <MembershipAdministrationFilters
+        search={search}
+        onSearchChange={setSearch}
+        accountFilter={accountFilter}
+        onAccountFilterChange={setAccountFilter}
+        membershipFilter={membershipFilter}
+        onMembershipFilterChange={setMembershipFilter}
+      />
+
+      <MembershipPlayerList
+        players={filteredPlayers}
+        totalPlayers={players.length}
+        today={today}
+        timezone={server.timezone}
+        busy={busy}
+        canManage={canManage}
+        onGrantMembership={setMembershipPlayer}
+        onPlayerAction={(action, player) => {
+          if (!canManage) return;
+          setConfirmation({ action, player });
+        }}
+      />
+
+      {canManage && membershipPlayer && (
+        <GrantMembershipDialog
+          player={membershipPlayer}
+          busy={grantingMembership}
+          onCancel={() => {
+            if (!grantingMembership) setMembershipPlayer(null);
+          }}
+          onConfirm={handleMembershipGrant}
+        />
+      )}
+
+      {canManage && confirmation && (
+        <MembershipActionDialog
+          action={confirmation.action}
+          player={confirmation.player}
+          busy={busy}
+          onCancel={() => {
+            if (!busy) setConfirmation(null);
+          }}
+          onConfirm={handleActionConfirm}
+        />
+      )}
+    </div>
+  );
+}

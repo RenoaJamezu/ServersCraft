@@ -1,16 +1,109 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
+
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import PageError from "../../components/ui/PageError";
+import Skeleton from "../../components/ui/Skeleton";
+import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+import { showError, showSuccess } from "../../utils/toast";
 import ExpenseDialog from "./components/ExpenseDialog";
 import ExpenseFilters from "./components/ExpenseFilters";
 import ExpenseStats from "./components/ExpenseStats";
 import ExpenseTable from "./components/ExpenseTable";
 import { useExpenses } from "./hooks/useExpenses";
 import type { ExpenseRecord } from "./utils/expenseHelpers";
-import Skeleton from "../../components/ui/Skeleton";
-import PageError from "../../components/ui/PageError";
-import ConfirmDialog from "../../components/ui/ConfirmDialog";
-import { showError, showSuccess } from "../../utils/toast";
+
+function ExpenseTableSkeleton() {
+  return (
+    <div
+      aria-label="Loading expense history"
+      aria-busy="true"
+      className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40"
+    >
+      <div className="overflow-x-auto">
+        <div className="min-w-[760px]">
+          <div className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
+            {["w-24", "w-12", "w-16", "w-16", "w-16"].map((width, index) => (
+              <Skeleton key={index} className={`h-3 ${width}`} />
+            ))}
+          </div>
+
+          <div className="divide-y divide-zinc-800/70">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div
+                key={index}
+                className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] items-center gap-4 px-5 py-5"
+              >
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="ml-auto h-4 w-20" />
+                <div className="flex justify-end gap-2">
+                  <Skeleton className="h-8 w-8 rounded-lg" />
+                  <Skeleton className="h-8 w-8 rounded-lg" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ExpensesPageSkeleton() {
+  return (
+    <div className={NARROW_PAGE_CLASS_NAME}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Skeleton className="h-4 w-16" />
+        <Skeleton className="h-3 w-2" />
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-3 w-2" />
+        <Skeleton className="h-4 w-16" />
+      </div>
+
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1 space-y-3">
+          <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
+          <Skeleton className="h-4 w-72 max-w-full" />
+        </div>
+
+        <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
+      </div>
+
+      <section className="space-y-4 border-t border-zinc-800 pt-6">
+        <Skeleton className="h-4 w-32" />
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div
+              key={index}
+              className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-9 w-9 rounded-lg" />
+              </div>
+              <Skeleton className="mt-4 h-7 w-36" />
+              <Skeleton className="mt-3 h-3 w-32" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-5 border-t border-zinc-800 pt-6">
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-4 w-24" />
+        </div>
+
+        <Skeleton className="h-11 w-full rounded-lg" />
+        <ExpenseTableSkeleton />
+      </section>
+    </div>
+  );
+}
 
 export default function ExpensesPage() {
   const { serverId } = useParams<{ serverId: string }>();
@@ -127,87 +220,7 @@ export default function ExpensesPage() {
   }
 
   if (loading && !server && !error) {
-    return (
-      <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-        <div className="mb-5 flex items-center gap-2">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-3 w-2" />
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-3 w-2" />
-          <Skeleton className="h-4 w-16" />
-        </div>
-
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 flex-1 space-y-3">
-            <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
-            <Skeleton className="h-4 w-72 max-w-full" />
-          </div>
-
-          <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
-        </div>
-
-        <section className="mt-10 border-t border-zinc-800 pt-6">
-          <Skeleton className="mb-4 h-4 w-32" />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div
-                key={index}
-                className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-9 w-9 rounded-lg" />
-                </div>
-                <Skeleton className="mt-4 h-7 w-36" />
-                <Skeleton className="mt-3 h-3 w-32" />
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-10 border-t border-zinc-800 pt-6">
-          <div className="mb-5 space-y-2">
-            <Skeleton className="h-6 w-36" />
-            <Skeleton className="h-4 w-24" />
-          </div>
-
-          <Skeleton className="h-11 w-full rounded-lg" />
-
-          <div className="mt-4 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-            <div className="overflow-x-auto">
-              <div className="min-w-[760px]">
-                <div className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
-                  {["w-24", "w-12", "w-16", "w-16", "w-16"].map(
-                    (width, index) => (
-                      <Skeleton key={index} className={`h-3 ${width}`} />
-                    ),
-                  )}
-                </div>
-
-                <div className="divide-y divide-zinc-800/70">
-                  {Array.from({ length: 5 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] items-center gap-4 px-5 py-5"
-                    >
-                      <Skeleton className="h-4 w-36" />
-                      <Skeleton className="h-4 w-24" />
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="ml-auto h-4 w-20" />
-                      <div className="flex justify-end gap-2">
-                        <Skeleton className="h-8 w-8 rounded-lg" />
-                        <Skeleton className="h-8 w-8 rounded-lg" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-    );
+    return <ExpensesPageSkeleton />;
   }
 
   if (error && !server) {
@@ -231,10 +244,10 @@ export default function ExpensesPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
+    <div className={NARROW_PAGE_CLASS_NAME}>
       <nav
         aria-label="Breadcrumb"
-        className="mb-5 flex flex-wrap items-center gap-2 text-sm text-zinc-500"
+        className="flex flex-wrap items-center gap-2 text-sm text-zinc-500"
       >
         <Link to="/dashboard" className="transition hover:text-zinc-200">
           Dashboard
@@ -250,7 +263,9 @@ export default function ExpensesPage() {
         </Link>
 
         <span aria-hidden="true">/</span>
-        <span className="text-zinc-300">Expenses</span>
+        <span aria-current="page" className="text-zinc-300">
+          Expenses
+        </span>
       </nav>
 
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
@@ -271,7 +286,7 @@ export default function ExpensesPage() {
             disabled={loading || saving}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Plus size={17} />
+            <Plus size={17} aria-hidden="true" />
             Add expense
           </button>
         )}
@@ -280,7 +295,7 @@ export default function ExpensesPage() {
       {error && (
         <div
           role="alert"
-          className="mt-8 rounded-xl border border-red-500/20 bg-red-500/5 p-4"
+          className="rounded-xl border border-red-500/20 bg-red-500/5 p-4"
         >
           <h2 className="text-sm font-semibold text-red-400">
             Unable to refresh expenses
@@ -289,8 +304,8 @@ export default function ExpensesPage() {
         </div>
       )}
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
-        <h2 className="mb-4 text-sm font-semibold text-zinc-200">
+      <section className="space-y-4 border-t border-zinc-800 pt-6">
+        <h2 className="text-sm font-semibold text-zinc-200">
           Expense overview
         </h2>
 
@@ -300,8 +315,8 @@ export default function ExpensesPage() {
         />
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
-        <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+      <section className="space-y-5 border-t border-zinc-800 pt-6">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-zinc-100">
               Expense history
@@ -315,51 +330,19 @@ export default function ExpensesPage() {
 
         <ExpenseFilters search={search} onSearchChange={setSearch} />
 
-        <div className="mt-4">
-          {loading ? (
-            <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-              <div className="overflow-x-auto">
-                <div className="min-w-[760px]">
-                  <div className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
-                    {["w-24", "w-12", "w-16", "w-16", "w-16"].map(
-                      (width, index) => (
-                        <Skeleton key={index} className={`h-3 ${width}`} />
-                      ),
-                    )}
-                  </div>
-
-                  <div className="divide-y divide-zinc-800/70">
-                    {Array.from({ length: 5 }).map((_, index) => (
-                      <div
-                        key={index}
-                        className="grid grid-cols-[2fr_1fr_1.5fr_1fr_0.7fr] items-center gap-4 px-5 py-5"
-                      >
-                        <Skeleton className="h-4 w-36" />
-                        <Skeleton className="h-4 w-24" />
-                        <Skeleton className="h-4 w-32" />
-                        <Skeleton className="ml-auto h-4 w-20" />
-                        <div className="flex justify-end gap-2">
-                          <Skeleton className="h-8 w-8 rounded-lg" />
-                          <Skeleton className="h-8 w-8 rounded-lg" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <ExpenseTable
-              expenses={filteredExpenses}
-              currencyCode={server.currency_code ?? "PHP"}
-              timezone={server.timezone ?? "Asia/Manila"}
-              canManageExpenses={canManageExpenses}
-              onEdit={handleEditExpense}
-              onDelete={handleRequestDelete}
-              saving={saving}
-            />
-          )}
-        </div>
+        {loading ? (
+          <ExpenseTableSkeleton />
+        ) : (
+          <ExpenseTable
+            expenses={filteredExpenses}
+            currencyCode={server.currency_code ?? "PHP"}
+            timezone={server.timezone ?? "Asia/Manila"}
+            canManageExpenses={canManageExpenses}
+            onEdit={handleEditExpense}
+            onDelete={handleRequestDelete}
+            saving={saving}
+          />
+        )}
       </section>
 
       {canManageExpenses && (
@@ -392,6 +375,6 @@ export default function ExpensesPage() {
           onConfirm={() => void handleConfirmDelete()}
         />
       )}
-    </main>
+    </div>
   );
 }

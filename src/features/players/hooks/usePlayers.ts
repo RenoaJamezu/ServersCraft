@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "../../../utils/supabase";
+
 import { useAuth } from "../../../contexts/AuthContext";
+import { supabase } from "../../../utils/supabase";
 import {
   getErrorMessage,
-  isMembershipExpired,
   type PlayerRecord,
-  type PlayerStats,
-  type PlayerStatus,
   type ServerRecord,
-  type StatusFilter,
 } from "../utils/playerHelpers";
 
 type PlayerPayload = {
   minecraft_username: string;
   discord_username: string | null;
-  status: PlayerStatus;
   joined_at: string;
   notes: string | null;
 };
@@ -24,7 +20,6 @@ type UsePlayersResult = {
   server: ServerRecord | null;
   players: PlayerRecord[];
   filteredPlayers: PlayerRecord[];
-  stats: PlayerStats;
   loading: boolean;
   error: string;
   loadData: () => Promise<void>;
@@ -38,12 +33,14 @@ type UsePlayersResult = {
 export function usePlayers(
   serverId: string | undefined,
   search: string,
-  statusFilter: StatusFilter,
 ): UsePlayersResult {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const queryKey = ["players", user?.id, serverId] as const;
+  const queryKey = useMemo(
+    () => ["players", user?.id, serverId] as const,
+    [user?.id, serverId],
+  );
 
   const {
     data,
@@ -68,7 +65,7 @@ export function usePlayers(
         supabase
           .from("players")
           .select(
-            "id, server_id, minecraft_username, discord_username, status, joined_at, notes, created_at, updated_at, paid_through",
+            "id, server_id, minecraft_username, discord_username, status, joined_at, notes, created_at, updated_at",
           )
           .eq("server_id", serverId)
           .order("joined_at", { ascending: false }),
@@ -99,7 +96,6 @@ export function usePlayers(
     await refetch();
   }, [refetch, serverId, user?.id]);
 
-  // Subscribe to changes affecting this server's player list and details.
   useEffect(() => {
     if (!user?.id || !serverId) return;
 
@@ -145,9 +141,8 @@ export function usePlayers(
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, user?.id]);
 
-  // Refresh quietly when the user returns to the browser tab.
   useEffect(() => {
     if (!user?.id || !serverId) return;
 
@@ -162,41 +157,21 @@ export function usePlayers(
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, user?.id]);
 
   const filteredPlayers = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
-    return players.filter((player) => {
-      const matchesSearch =
-        !normalizedSearch ||
+    if (!normalizedSearch) return players;
+
+    return players.filter(
+      (player) =>
         player.minecraft_username.toLowerCase().includes(normalizedSearch) ||
         (player.discord_username ?? "")
           .toLowerCase()
-          .includes(normalizedSearch);
-
-      const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "expired"
-          ? isMembershipExpired(player.paid_through)
-          : player.status === statusFilter);
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [players, search, statusFilter]);
-
-  const stats = useMemo<PlayerStats>(
-    () => ({
-      total: players.length,
-      active: players.filter((player) => player.status === "active").length,
-      inactive: players.filter((player) => player.status === "inactive").length,
-      banned: players.filter((player) => player.status === "banned").length,
-      expired: players.filter((player) =>
-        isMembershipExpired(player.paid_through),
-      ).length,
-    }),
-    [players],
-  );
+          .includes(normalizedSearch),
+    );
+  }, [players, search]);
 
   const savePlayer = useCallback(
     async (
@@ -204,6 +179,14 @@ export function usePlayers(
       playerId: string | null,
       payload: PlayerPayload,
     ) => {
+      if (!serverId || targetServerId !== serverId) {
+        throw new Error("Cannot save a player for a different server.");
+      }
+
+      if (!user?.id) {
+        throw new Error("You must be signed in to manage players.");
+      }
+
       if (playerId) {
         const { error: updateError } = await supabase
           .from("players")
@@ -215,6 +198,7 @@ export function usePlayers(
       } else {
         const { error: insertError } = await supabase.from("players").insert({
           server_id: targetServerId,
+          status: "active",
           ...payload,
         });
 
@@ -223,15 +207,14 @@ export function usePlayers(
 
       await loadData();
     },
-    [loadData],
+    [loadData, serverId, user?.id],
   );
 
   return {
     server,
     players,
     filteredPlayers,
-    stats,
-    loading: Boolean(serverId) && isPending,
+    loading: Boolean(serverId && user?.id) && isPending,
     error: queryError
       ? getErrorMessage(queryError)
       : !serverId

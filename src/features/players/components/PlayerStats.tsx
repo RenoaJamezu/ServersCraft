@@ -4,45 +4,49 @@ type PlayerStatsProps = {
   stats: PlayerStatsType;
 };
 
-export default function PlayerStats({ stats }: PlayerStatsProps) {
-  const items = [
-    {
-      label: "Total players",
-      value: stats.total,
-      color: "text-white",
-    },
-    {
-      label: "Active",
-      value: stats.active,
-      color: "text-emerald-400",
-    },
-    {
-      label: "Inactive",
-      value: stats.inactive,
-      color: "text-zinc-300",
-    },
-    {
-      label: "Banned",
-      value: stats.banned,
-      color: "text-red-400",
-    },
-    {
-      label: "Expired memberships",
-      value: stats.expired,
-      color: "text-amber-400",
-    },
-  ];
+const STAT_ITEMS = [
+  {
+    key: "total",
+    label: "Total players",
+    color: "text-white",
+  },
+  {
+    key: "active",
+    label: "Active",
+    color: "text-emerald-400",
+  },
+  {
+    key: "inactive",
+    label: "Inactive",
+    color: "text-zinc-300",
+  },
+  {
+    key: "banned",
+    label: "Banned",
+    color: "text-red-400",
+  },
+  {
+    key: "expired",
+    label: "Expired memberships",
+    color: "text-amber-400",
+  },
+] as const;
 
+export default function PlayerStats({ stats }: PlayerStatsProps) {
   return (
-    <section className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {items.map((item) => (
+    <section
+      aria-label="Player statistics"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+    >
+      {STAT_ITEMS.map((item) => (
         <div
-          key={item.label}
+          key={item.key}
           className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
         >
           <p className="text-xs font-medium text-zinc-500">{item.label}</p>
+
           <p className={`mt-2 text-2xl font-semibold ${item.color}`}>
-            {item.value}
+            {stats[item.key]}
           </p>
         </div>
       ))}

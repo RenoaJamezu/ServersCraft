@@ -1,8 +1,8 @@
 import { CalendarDays, Clock3 } from "lucide-react";
-import InfoCard from "./InfoCard";
 import {
   formatDate,
   getDaysRemaining,
+  getMembershipStatus,
   type PlayerMembership,
 } from "../utils/membershipHelpers";
 
@@ -12,35 +12,78 @@ type MembershipDetailsProps = {
   today: string;
 };
 
+function DetailCard({
+  icon: Icon,
+  label,
+  value,
+  valueClassName = "text-zinc-100",
+}: {
+  icon: typeof CalendarDays;
+  label: string;
+  value: string;
+  valueClassName?: string;
+}) {
+  return (
+    <article className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+      <div className="flex items-center gap-2 text-zinc-500">
+        <Icon size={15} aria-hidden="true" />
+        <p className="text-xs">{label}</p>
+      </div>
+
+      <p className={`mt-2 truncate text-sm font-semibold ${valueClassName}`}>
+        {value}
+      </p>
+    </article>
+  );
+}
+
 export default function MembershipDetails({
   player,
   timezone,
   today,
 }: MembershipDetailsProps) {
-  const daysRemaining = getDaysRemaining(player.paid_through, today);
+  const isLifetime = player.membership_is_lifetime;
+  const daysRemaining = isLifetime
+    ? null
+    : getDaysRemaining(player.paid_through, today);
+
+  const membershipStatus = getMembershipStatus(player, today);
+  const isExpired = membershipStatus.label === "Expired";
+
+  const remainingLabel = isLifetime
+    ? "Unlimited"
+    : daysRemaining !== null
+      ? `${daysRemaining} ${daysRemaining === 1 ? "day" : "days"}`
+      : isExpired
+        ? "Expired"
+        : "—";
+
+  const remainingClassName = isExpired ? "text-red-400" : "text-zinc-100";
 
   return (
-    <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      <InfoCard
+    <div
+      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      aria-label="Membership details"
+    >
+      <DetailCard
         icon={CalendarDays}
         label="Membership started"
         value={formatDate(player.membership_started_at, timezone)}
       />
 
-      <InfoCard
+      <DetailCard
         icon={CalendarDays}
-        label="Next due date"
-        value={formatDate(player.paid_through, timezone)}
+        label="Paid through"
+        value={
+          isLifetime ? "Lifetime" : formatDate(player.paid_through, timezone)
+        }
       />
 
-      <InfoCard
+      <DetailCard
         icon={Clock3}
         label="Days remaining"
-        value={
-          daysRemaining === null
-            ? "—"
-            : `${daysRemaining} ${daysRemaining === 1 ? "day" : "days"}`
-        }
+        value={remainingLabel}
+        valueClassName={remainingClassName}
       />
     </div>
   );

@@ -8,6 +8,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PageError from "../../components/ui/PageError";
 import Skeleton from "../../components/ui/Skeleton";
 import { showError, showSuccess } from "../../utils/toast";
+import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 import StaffOverview from "./components/StaffOverview";
 import RolesPermissions from "./components/RolesPermissions";
 import StaffMembers from "./components/StaffMembers";
@@ -39,26 +40,28 @@ type StaffServer = {
 
 function StaffPageSkeleton() {
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Skeleton className="h-4 w-16" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-4 w-12" />
-      </div>
-
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1 space-y-3">
-          <Skeleton className="h-8 w-32 sm:h-9 sm:w-40" />
-          <Skeleton className="h-4 w-72 max-w-full" />
-          <Skeleton className="h-4 w-52 max-w-full" />
+    <div className={NARROW_PAGE_CLASS_NAME}>
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-4 w-12" />
         </div>
 
-        <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-3">
+            <Skeleton className="h-8 w-32 sm:h-9 sm:w-40" />
+            <Skeleton className="h-4 w-72 max-w-full" />
+            <Skeleton className="h-4 w-52 max-w-full" />
+          </div>
+
+          <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
+        </div>
       </div>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="border-t border-zinc-800 pt-6">
         <Skeleton className="mb-4 h-4 w-32" />
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -103,7 +106,7 @@ function StaffPageSkeleton() {
         </div>
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
             <Skeleton className="h-5 w-48" />
@@ -140,7 +143,7 @@ function StaffPageSkeleton() {
         </div>
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
             <Skeleton className="h-6 w-36" />
@@ -174,7 +177,7 @@ function StaffPageSkeleton() {
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }
 
@@ -234,6 +237,7 @@ export default function StaffPage() {
   const isOwner = serverQuery.data?.isOwner ?? false;
   const checkingOwnership = serverQuery.isLoading;
   const pageLoading = serverQuery.isLoading;
+
   const pageError =
     !serverId || !user?.id
       ? "The server could not be identified."
@@ -304,11 +308,21 @@ export default function StaffPage() {
     if (successMessage) {
       showSuccess("Staff updated", successMessage);
       clearMessages();
-    } else if (actionError && !showAddForm) {
-      showError("Staff action failed", actionError);
-      clearMessages();
     }
-  }, [successMessage, actionError, showAddForm]);
+  }, [successMessage]);
+
+  useEffect(() => {
+    if (!actionError) return;
+
+    const invitationError = invitationsHook.actionError;
+
+    if (showAddForm && invitationError === actionError) {
+      return;
+    }
+
+    showError("Staff action failed", actionError);
+    clearMessages();
+  }, [actionError, showAddForm]);
 
   function resetRoleForm() {
     setShowRoleForm(false);
@@ -503,56 +517,60 @@ export default function StaffPage() {
 
   return (
     <>
-      <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-        <nav
-          aria-label="Breadcrumb"
-          className="mb-5 flex flex-wrap items-center gap-2 text-sm text-zinc-500"
-        >
-          <Link to="/dashboard" className="transition hover:text-zinc-200">
-            Dashboard
-          </Link>
-
-          <span aria-hidden="true">/</span>
-
-          <Link
-            to={`/servers/${server.id}`}
-            className="max-w-[180px] truncate transition hover:text-zinc-200"
+      <div className={NARROW_PAGE_CLASS_NAME}>
+        <div className="space-y-5">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-2 text-sm text-zinc-500"
           >
-            {server.name}
-          </Link>
+            <Link to="/dashboard" className="transition hover:text-zinc-200">
+              Dashboard
+            </Link>
 
-          <span aria-hidden="true">/</span>
-          <span className="text-zinc-300">Staff</span>
-        </nav>
+            <span aria-hidden="true">/</span>
 
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-              Staff
-            </h1>
-            <p className="mt-2 text-sm leading-7 text-zinc-400">
-              Manage staff members, roles, and server permissions for{" "}
-              {server.name}.
-            </p>
-          </div>
-
-          {isOwner && (
-            <button
-              type="button"
-              onClick={handleToggleAddForm}
-              disabled={invitationsHook.sending}
-              className={`${buttonClassName} shrink-0 bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
+            <Link
+              to={`/servers/${server.id}`}
+              className="max-w-[180px] truncate transition hover:text-zinc-200"
             >
-              {showAddForm ? <X size={17} /> : <UserPlus size={17} />}
-              {showAddForm ? "Close" : "Invite staff"}
-            </button>
-          )}
+              {server.name}
+            </Link>
+
+            <span aria-hidden="true">/</span>
+            <span aria-current="page" className="text-zinc-300">
+              Staff
+            </span>
+          </nav>
+
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+                Staff
+              </h1>
+              <p className="mt-2 text-sm leading-7 text-zinc-400">
+                Manage staff members, roles, and server permissions for{" "}
+                {server.name}.
+              </p>
+            </div>
+
+            {isOwner && (
+              <button
+                type="button"
+                onClick={handleToggleAddForm}
+                disabled={invitationsHook.sending}
+                className={`${buttonClassName} shrink-0 bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
+              >
+                {showAddForm ? <X size={17} /> : <UserPlus size={17} />}
+                {showAddForm ? "Close" : "Invite staff"}
+              </button>
+            )}
+          </div>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="mt-8 rounded-xl border border-red-500/20 bg-red-500/5 p-4"
+            className="rounded-xl border border-red-500/20 bg-red-500/5 p-4"
           >
             <h2 className="text-sm font-semibold text-red-400">
               Unable to load staff information
@@ -625,7 +643,7 @@ export default function StaffPage() {
             setConfirmation({ type: "remove-staff", member });
           }}
         />
-      </main>
+      </div>
 
       {showAddForm && isOwner && (
         <div
@@ -649,7 +667,10 @@ export default function StaffPage() {
           >
             <div className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800 p-5 sm:p-6">
               <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-400">
+                <div
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-400"
+                >
                   <UserPlus size={19} />
                 </div>
 
@@ -675,7 +696,7 @@ export default function StaffPage() {
                 onClick={handleToggleAddForm}
                 disabled={invitationsHook.sending}
                 aria-label="Close invite staff dialog"
-                className="shrink-0 rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
+                className="shrink-0 rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:opacity-50"
               >
                 <X size={18} />
               </button>
@@ -693,6 +714,7 @@ export default function StaffPage() {
                   autoComplete="off"
                   spellCheck={false}
                   placeholder="Type a username to search..."
+                  aria-label="Search for a ServersCraft account"
                   className={inputClassName}
                   autoFocus
                 />
@@ -737,7 +759,7 @@ export default function StaffPage() {
                         type="button"
                         onClick={() => accountSearch.setAccountResult(account)}
                         aria-pressed={selected}
-                        className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                        className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400/50 ${
                           selected
                             ? "bg-emerald-400/10"
                             : "bg-zinc-950/50 hover:bg-zinc-800/70"
@@ -780,14 +802,15 @@ export default function StaffPage() {
                     </span>
                     <select
                       value={selectedInvitationRoleId}
-                      onChange={(event) => {
-                        setSelectedInvitationRoleId(event.target.value);
-                      }}
+                      onChange={(event) =>
+                        setSelectedInvitationRoleId(event.target.value)
+                      }
                       disabled={
                         rolesHook.rolesLoading ||
                         rolesHook.roles.length === 0 ||
                         invitationsHook.sending
                       }
+                      aria-label="Select invitation role"
                       className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-50`}
                     >
                       <option value="">Select role</option>
@@ -801,12 +824,12 @@ export default function StaffPage() {
                 </div>
               )}
 
-              {actionError && (
+              {invitationsHook.actionError && showAddForm && (
                 <div
                   role="alert"
                   className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2.5 text-sm text-red-300"
                 >
-                  {actionError}
+                  {invitationsHook.actionError}
                 </div>
               )}
             </div>

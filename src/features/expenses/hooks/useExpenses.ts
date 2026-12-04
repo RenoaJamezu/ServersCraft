@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import {
@@ -42,7 +43,17 @@ export function useExpenses() {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
 
-  const queryKey = ["expenses", user?.id, serverId] as const;
+  const queryKey = useMemo(
+    () => ["expenses", user?.id, serverId] as const,
+    [user?.id, serverId],
+  );
+
+  const operationContext = `${user?.id ?? ""}:${serverId ?? ""}`;
+  const operationContextRef = useRef(operationContext);
+  const savingRef = useRef(false);
+  const mutationIdRef = useRef(0);
+
+  operationContextRef.current = operationContext;
 
   const {
     data,
@@ -127,6 +138,34 @@ export function useExpenses() {
     await refetch();
   }, [refetch]);
 
+  const beginMutation = useCallback(() => {
+    if (savingRef.current) {
+      throw new Error("An expense change is already in progress.");
+    }
+
+    savingRef.current = true;
+    mutationIdRef.current += 1;
+
+    const mutationId = mutationIdRef.current;
+
+    setSaving(true);
+
+    return mutationId;
+  }, []);
+
+  const finishMutation = useCallback((mutationId: number) => {
+    if (mutationIdRef.current !== mutationId) return;
+
+    savingRef.current = false;
+    setSaving(false);
+  }, []);
+
+  useEffect(() => {
+    mutationIdRef.current += 1;
+    savingRef.current = false;
+    setSaving(false);
+  }, [operationContext]);
+
   // Subscribe to expense and server changes for this workspace.
   useEffect(() => {
     if (!serverId || !user?.id) return;
@@ -171,7 +210,7 @@ export function useExpenses() {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, user?.id]);
 
   // Refresh quietly when the user returns to this browser tab.
   useEffect(() => {
@@ -188,7 +227,7 @@ export function useExpenses() {
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, user?.id]);
 
   const stats = useMemo<ExpenseStats>(() => {
     const now = new Date();
@@ -236,11 +275,14 @@ export function useExpenses() {
 
   const saveExpense = useCallback(
     async (input: ExpenseInput, expenseId?: string) => {
-      if (!serverId) {
+      const targetServerId = serverId;
+      const targetUserId = user?.id;
+
+      if (!targetServerId) {
         throw new Error("Server information is missing.");
       }
 
-      if (!user?.id) {
+      if (!targetUserId) {
         throw new Error("You must be logged in to save expenses.");
       }
 
@@ -248,59 +290,64 @@ export function useExpenses() {
         throw new Error("You don't have permission to manage expenses.");
       }
 
-      setSaving(true);
+      const mutationId = beginMutation();
 
       try {
+        const payload = {
+          amount: input.amount,
+          date_incurred: input.date_incurred,
+          description: input.description.trim(),
+          notes: input.notes?.trim() || null,
+        };
+
         if (expenseId) {
           const { error: updateError } = await supabase
             .from("server_expense_entries")
-            .update({
-              amount: input.amount,
-              date_incurred: input.date_incurred,
-              description: input.description.trim(),
-              notes: input.notes?.trim() || null,
-            })
+            .update(payload)
             .eq("id", expenseId)
-            .eq("server_id", serverId);
+            .eq("server_id", targetServerId);
 
           if (updateError) throw updateError;
         } else {
           const { error: insertError } = await supabase
             .from("server_expense_entries")
             .insert({
-              server_id: serverId,
-              amount: input.amount,
-              date_incurred: input.date_incurred,
-              description: input.description.trim(),
-              notes: input.notes?.trim() || null,
+              server_id: targetServerId,
+              ...payload,
             });
 
           if (insertError) throw insertError;
         }
 
-        await queryClient.invalidateQueries({ queryKey });
-        await loadExpenses();
+        await queryClient.invalidateQueries({
+          queryKey: ["expenses", targetUserId, targetServerId],
+        });
+      } catch (saveError) {
+        throw new Error(getExpenseErrorMessage(saveError));
       } finally {
-        setSaving(false);
+        finishMutation(mutationId);
       }
     },
     [
       serverId,
       user?.id,
       canManageExpenses,
+      beginMutation,
+      finishMutation,
       queryClient,
-      queryKey,
-      loadExpenses,
     ],
   );
 
   const deleteExpense = useCallback(
     async (expenseId: string) => {
-      if (!serverId) {
+      const targetServerId = serverId;
+      const targetUserId = user?.id;
+
+      if (!targetServerId) {
         throw new Error("Server information is missing.");
       }
 
-      if (!user?.id) {
+      if (!targetUserId) {
         throw new Error("You must be logged in to delete expenses.");
       }
 
@@ -308,30 +355,33 @@ export function useExpenses() {
         throw new Error("You don't have permission to manage expenses.");
       }
 
-      setSaving(true);
+      const mutationId = beginMutation();
 
       try {
         const { error: deleteError } = await supabase
           .from("server_expense_entries")
           .delete()
           .eq("id", expenseId)
-          .eq("server_id", serverId);
+          .eq("server_id", targetServerId);
 
         if (deleteError) throw deleteError;
 
-        await queryClient.invalidateQueries({ queryKey });
-        await loadExpenses();
+        await queryClient.invalidateQueries({
+          queryKey: ["expenses", targetUserId, targetServerId],
+        });
+      } catch (deleteError) {
+        throw new Error(getExpenseErrorMessage(deleteError));
       } finally {
-        setSaving(false);
+        finishMutation(mutationId);
       }
     },
     [
       serverId,
       user?.id,
       canManageExpenses,
+      beginMutation,
+      finishMutation,
       queryClient,
-      queryKey,
-      loadExpenses,
     ],
   );
 

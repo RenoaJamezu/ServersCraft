@@ -24,18 +24,42 @@ export type ExpenseStats = {
 };
 
 export function formatExpenseCurrency(amount: number, currencyCode = "PHP") {
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: currencyCode,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  const normalizedAmount = Number.isFinite(amount) ? amount : 0;
+
+  try {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: currencyCode,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(normalizedAmount);
+  } catch {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: "PHP",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(normalizedAmount);
+  }
 }
 
-export function formatExpenseDate(date: string, timezone = "Asia/Manila") {
-  const parsedDate = new Date(`${date.slice(0, 10)}T12:00:00`);
+export function formatExpenseDate(date: string, _timezone = "Asia/Manila") {
+  const dateValue = date.slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
 
-  if (Number.isNaN(parsedDate.getTime())) {
+  if (!match) return date;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  const parsedDate = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    parsedDate.getUTCFullYear() !== year ||
+    parsedDate.getUTCMonth() !== month - 1 ||
+    parsedDate.getUTCDate() !== day
+  ) {
     return date;
   }
 
@@ -43,7 +67,7 @@ export function formatExpenseDate(date: string, timezone = "Asia/Manila") {
     day: "numeric",
     month: "short",
     year: "numeric",
-    timeZone: timezone,
+    timeZone: "UTC",
   }).format(parsedDate);
 }
 
@@ -59,6 +83,10 @@ export function getExpenseErrorMessage(error: unknown): string {
     typeof error.message === "string"
   ) {
     return error.message;
+  }
+
+  if (typeof error === "string" && error.trim()) {
+    return error;
   }
 
   return "Something went wrong. Please try again.";

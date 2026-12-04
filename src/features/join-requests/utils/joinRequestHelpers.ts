@@ -21,11 +21,16 @@ export type ServerRecord = {
 };
 
 export function getErrorMessage(error: unknown): string {
+  if (typeof error === "string" && error.trim()) {
+    return error;
+  }
+
   if (
     typeof error === "object" &&
     error !== null &&
     "message" in error &&
-    typeof error.message === "string"
+    typeof error.message === "string" &&
+    error.message.trim()
   ) {
     return error.message;
   }
@@ -36,7 +41,9 @@ export function getErrorMessage(error: unknown): string {
 export function formatDate(value: string): string {
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) return value;
+  if (Number.isNaN(date.getTime())) {
+    return "Unknown date";
+  }
 
   return date.toLocaleString(undefined, {
     year: "numeric",

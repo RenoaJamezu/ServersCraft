@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
 import type { Permission, ServerRole } from "../types";
@@ -26,8 +26,22 @@ export function useStaffRoles({
   const [actionError, setActionError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const rolesQueryKey = ["server-staff-roles", serverId] as const;
-  const permissionsQueryKey = ["server-staff-permissions", serverId] as const;
+  const contextKey = `${serverId ?? ""}:${enabled}`;
+  const contextRef = useRef(contextKey);
+  contextRef.current = contextKey;
+
+  const savingContextsRef = useRef(new Set<string>());
+  const deletingContextsRef = useRef(new Set<string>());
+
+  const rolesQueryKey = useMemo(
+    () => ["server-staff-roles", serverId] as const,
+    [serverId],
+  );
+
+  const permissionsQueryKey = useMemo(
+    () => ["server-staff-permissions", serverId] as const,
+    [serverId],
+  );
 
   const rolesQuery = useQuery({
     queryKey: rolesQueryKey,
@@ -76,10 +90,14 @@ export function useStaffRoles({
   const roles = rolesQuery.data ?? [];
   const permissions = permissionsQuery.data ?? [];
 
-  const assignablePermissionKeys = new Set(
-    permissions
-      .filter((permission) => permission.is_assignable_to_staff)
-      .map((permission) => permission.permission_key),
+  const assignablePermissionKeys = useMemo(
+    () =>
+      new Set(
+        permissions
+          .filter((permission) => permission.is_assignable_to_staff)
+          .map((permission) => permission.permission_key),
+      ),
+    [permissions],
   );
 
   const rolesLoading = rolesQuery.isLoading;
@@ -87,6 +105,13 @@ export function useStaffRoles({
 
   const error =
     rolesQuery.error?.message ?? permissionsQuery.error?.message ?? null;
+
+  useEffect(() => {
+    setSavingRole(false);
+    setDeletingRoleId(null);
+    setActionError(null);
+    setSuccessMessage(null);
+  }, [contextKey]);
 
   const loadRoles = useCallback(async () => {
     if (!serverId || !enabled) return;
@@ -104,11 +129,15 @@ export function useStaffRoles({
     async (roleId: string): Promise<string[] | null> => {
       if (!serverId || !enabled) return null;
 
+      const operationContext = contextKey;
+
       const { data, error: fetchError } = await supabase
         .from("server_role_permissions")
         .select("permission_key")
         .eq("server_id", serverId)
         .eq("role_id", roleId);
+
+      if (operationContext !== contextRef.current) return null;
 
       if (fetchError) {
         setActionError(fetchError.message);
@@ -119,7 +148,7 @@ export function useStaffRoles({
         .map((item) => item.permission_key)
         .filter((key) => assignablePermissionKeys.has(key));
     },
-    [serverId, enabled, permissions],
+    [serverId, enabled, contextKey, assignablePermissionKeys],
   );
 
   // Keep cached role data synchronized with database changes.
@@ -161,18 +190,7 @@ export function useStaffRoles({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [serverId, enabled, queryClient]);
-
-  // Automatically dismiss success messages after four seconds.
-  useEffect(() => {
-    if (!successMessage) return;
-
-    const timeoutId = window.setTimeout(() => {
-      setSuccessMessage(null);
-    }, 4000);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [successMessage]);
+  }, [serverId, enabled, queryClient, rolesQueryKey]);
 
   const saveRole = useCallback(
     async ({
@@ -183,122 +201,165 @@ export function useStaffRoles({
     }: SaveRoleInput): Promise<boolean> => {
       if (!serverId || !enabled) return false;
 
+      const operationContext = contextKey;
+
+      if (savingContextsRef.current.has(operationContext)) return false;
+
+      savingContextsRef.current.add(operationContext);
       setSavingRole(true);
       setActionError(null);
       setSuccessMessage(null);
 
-      // Only allow permissions currently marked as assignable to staff.
-      const safePermissionKeys = [
-        ...new Set(
-          permissionKeys.filter((key) => assignablePermissionKeys.has(key)),
-        ),
-      ];
+      try {
+        const safePermissionKeys = [
+          ...new Set(
+            permissionKeys.filter((key) => assignablePermissionKeys.has(key)),
+          ),
+        ];
 
-      let targetRoleId = roleId;
+        let targetRoleId = roleId;
 
-      if (roleId) {
-        const { error: updateError } = await supabase.rpc(
-          "update_server_role",
+        if (roleId) {
+          const { error: updateError } = await supabase.rpc(
+            "update_server_role",
+            {
+              p_server_id: serverId,
+              p_role_id: roleId,
+              p_name: name.trim(),
+              p_description: description.trim() || null,
+            },
+          );
+
+          if (updateError) throw updateError;
+        } else {
+          const { data, error: createError } = await supabase.rpc(
+            "create_server_role",
+            {
+              p_server_id: serverId,
+              p_name: name.trim(),
+              p_description: description.trim() || null,
+            },
+          );
+
+          if (createError) throw createError;
+
+          targetRoleId = data as string;
+        }
+
+        if (!targetRoleId) {
+          throw new Error(
+            "The role was saved, but its ID could not be retrieved.",
+          );
+        }
+
+        const { error: permissionsError } = await supabase.rpc(
+          "set_server_role_permissions",
           {
             p_server_id: serverId,
-            p_role_id: roleId,
-            p_name: name.trim(),
-            p_description: description.trim() || null,
+            p_role_id: targetRoleId,
+            p_permission_keys: safePermissionKeys,
           },
         );
 
-        if (updateError) {
-          setActionError(updateError.message);
-          setSavingRole(false);
-          return false;
-        }
-      } else {
-        const { data, error: createError } = await supabase.rpc(
-          "create_server_role",
-          {
-            p_server_id: serverId,
-            p_name: name.trim(),
-            p_description: description.trim() || null,
-          },
-        );
-
-        if (createError) {
-          setActionError(createError.message);
-          setSavingRole(false);
-          return false;
+        if (permissionsError) {
+          throw new Error(
+            `The role was saved, but its permissions could not be updated: ${permissionsError.message}`,
+          );
         }
 
-        targetRoleId = data as string;
-      }
+        await queryClient.invalidateQueries({
+          queryKey: rolesQueryKey,
+        });
 
-      if (!targetRoleId) {
-        setActionError(
-          "The role was saved, but its ID could not be retrieved.",
+        if (operationContext !== contextRef.current) return false;
+
+        setSuccessMessage(
+          roleId ? "Role updated successfully." : "Role created successfully.",
         );
 
-        await loadRoles();
-        setSavingRole(false);
+        return true;
+      } catch (error) {
+        if (operationContext === contextRef.current) {
+          setActionError(
+            error instanceof Error ? error.message : "Unable to save the role.",
+          );
+        }
+
+        await queryClient.invalidateQueries({
+          queryKey: rolesQueryKey,
+        });
+
         return false;
+      } finally {
+        savingContextsRef.current.delete(operationContext);
+
+        if (operationContext === contextRef.current) {
+          setSavingRole(false);
+        }
       }
-
-      const { error: permissionsError } = await supabase.rpc(
-        "set_server_role_permissions",
-        {
-          p_server_id: serverId,
-          p_role_id: targetRoleId,
-          p_permission_keys: safePermissionKeys,
-        },
-      );
-
-      if (permissionsError) {
-        setActionError(
-          `The role was saved, but its permissions could not be updated: ${permissionsError.message}`,
-        );
-
-        await loadRoles();
-        setSavingRole(false);
-        return false;
-      }
-
-      await loadRoles();
-
-      setSuccessMessage(
-        roleId ? "Role updated successfully." : "Role created successfully.",
-      );
-
-      setSavingRole(false);
-      return true;
     },
-    [serverId, enabled, loadRoles, permissions],
+    [
+      serverId,
+      enabled,
+      contextKey,
+      assignablePermissionKeys,
+      queryClient,
+      rolesQueryKey,
+    ],
   );
 
   const deleteRole = useCallback(
     async (roleId: string): Promise<boolean> => {
       if (!serverId || !enabled) return false;
 
+      const operationContext = contextKey;
+
+      if (deletingContextsRef.current.has(operationContext)) return false;
+
+      deletingContextsRef.current.add(operationContext);
       setDeletingRoleId(roleId);
       setActionError(null);
       setSuccessMessage(null);
 
-      const { error: deleteError } = await supabase.rpc("delete_server_role", {
-        p_server_id: serverId,
-        p_role_id: roleId,
-      });
+      try {
+        const { error: deleteError } = await supabase.rpc(
+          "delete_server_role",
+          {
+            p_server_id: serverId,
+            p_role_id: roleId,
+          },
+        );
 
-      if (deleteError) {
-        setActionError(deleteError.message);
-        setDeletingRoleId(null);
+        if (deleteError) throw deleteError;
+
+        await queryClient.invalidateQueries({
+          queryKey: rolesQueryKey,
+        });
+
+        if (operationContext !== contextRef.current) return false;
+
+        setSuccessMessage("Role deleted successfully.");
+
+        return true;
+      } catch (error) {
+        if (operationContext === contextRef.current) {
+          setActionError(
+            error instanceof Error
+              ? error.message
+              : "Unable to delete the role.",
+          );
+        }
+
         return false;
+      } finally {
+        deletingContextsRef.current.delete(operationContext);
+
+        if (operationContext === contextRef.current) {
+          setDeletingRoleId(null);
+        }
       }
-
-      await loadRoles();
-
-      setSuccessMessage("Role deleted successfully.");
-      setDeletingRoleId(null);
-
-      return true;
     },
-    [serverId, enabled, loadRoles],
+    [serverId, enabled, contextKey, queryClient, rolesQueryKey],
   );
 
   const clearMessages = useCallback(() => {

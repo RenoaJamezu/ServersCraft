@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "../../../utils/supabase";
+
 import { useAuth } from "../../../contexts/AuthContext";
+import { supabase } from "../../../utils/supabase";
 import {
   getErrorMessage,
   type ManualIncomeRecord,
@@ -46,6 +47,11 @@ type TransactionsData = {
   canManageIncome: boolean;
 };
 
+type MutationToken = {
+  id: number;
+  context: string;
+};
+
 const PAYMENT_SELECT =
   "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, payment_method, status, description, receipt_path, created_at, reviewed_at";
 
@@ -55,7 +61,6 @@ export function useTransactions() {
   const queryClient = useQueryClient();
 
   const [saving, setSaving] = useState(false);
-
   const [transactionFilter, setTransactionFilter] =
     useState<TransactionFilter>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | PaymentStatus>(
@@ -63,7 +68,19 @@ export function useTransactions() {
   );
   const [search, setSearch] = useState("");
 
-  const queryKey = ["transactions", user?.id, serverId] as const;
+  const userId = user?.id ?? null;
+
+  const queryKey = useMemo(
+    () => ["transactions", userId, serverId] as const,
+    [userId, serverId],
+  );
+
+  const operationContext = `${userId ?? ""}:${serverId ?? ""}`;
+  const operationContextRef = useRef(operationContext);
+  const savingRef = useRef(false);
+  const mutationIdRef = useRef(0);
+
+  operationContextRef.current = operationContext;
 
   const {
     data,
@@ -72,10 +89,10 @@ export function useTransactions() {
     refetch,
   } = useQuery({
     queryKey,
-    enabled: Boolean(serverId && user?.id),
+    enabled: Boolean(serverId && userId),
     refetchOnWindowFocus: false,
     queryFn: async (): Promise<TransactionsData> => {
-      if (!serverId || !user?.id) {
+      if (!serverId || !userId) {
         throw new Error("Server not found.");
       }
 
@@ -91,7 +108,7 @@ export function useTransactions() {
         throw new Error("Server not found or you do not have access.");
       }
 
-      const isServerOwner = serverData.owner_user_id === user.id;
+      const isServerOwner = serverData.owner_user_id === userId;
 
       let canViewPayments = isServerOwner;
       let canViewIncome = isServerOwner;
@@ -199,7 +216,7 @@ export function useTransactions() {
   const payments = data?.payments ?? [];
   const manualIncome = data?.manualIncome ?? [];
 
-  const isOwner = Boolean(user?.id && server?.owner_user_id === user.id);
+  const isOwner = Boolean(userId && server?.owner_user_id === userId);
   const canViewPayments = data?.canViewPayments ?? false;
   const canViewIncome = data?.canViewIncome ?? false;
   const canManageIncome = data?.canManageIncome ?? false;
@@ -208,9 +225,44 @@ export function useTransactions() {
     await refetch();
   }, [refetch]);
 
-  // Keep transaction data synchronized with database changes.
+  const beginMutation = useCallback((): MutationToken => {
+    if (savingRef.current) {
+      throw new Error("An income change is already in progress.");
+    }
+
+    savingRef.current = true;
+    mutationIdRef.current += 1;
+
+    const token = {
+      id: mutationIdRef.current,
+      context: operationContextRef.current,
+    };
+
+    setSaving(true);
+
+    return token;
+  }, []);
+
+  const finishMutation = useCallback((token: MutationToken) => {
+    if (
+      token.id !== mutationIdRef.current ||
+      token.context !== operationContextRef.current
+    ) {
+      return;
+    }
+
+    savingRef.current = false;
+    setSaving(false);
+  }, []);
+
   useEffect(() => {
-    if (!serverId || !user?.id) return;
+    mutationIdRef.current += 1;
+    savingRef.current = false;
+    setSaving(false);
+  }, [operationContext]);
+
+  useEffect(() => {
+    if (!serverId || !userId) return;
 
     let active = true;
 
@@ -221,7 +273,7 @@ export function useTransactions() {
     };
 
     const channel = supabase
-      .channel(`transactions-page-${serverId}-${user.id}`)
+      .channel(`transactions-page-${serverId}-${userId}`)
       .on(
         "postgres_changes",
         {
@@ -272,11 +324,10 @@ export function useTransactions() {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, userId]);
 
-  // Refresh quietly when the user returns to this browser tab.
   useEffect(() => {
-    if (!serverId || !user?.id) return;
+    if (!serverId || !userId) return;
 
     function handleVisibilityChange() {
       if (document.visibilityState === "visible") {
@@ -289,7 +340,7 @@ export function useTransactions() {
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [queryClient, serverId, user?.id]);
+  }, [queryClient, queryKey, serverId, userId]);
 
   const transactions = useMemo<TransactionRecord[]>(() => {
     const paymentTransactions: TransactionRecord[] = payments.map(
@@ -414,11 +465,14 @@ export function useTransactions() {
 
   const saveManualIncome = useCallback(
     async (input: ManualIncomeInput, entryId?: string) => {
-      if (!serverId || !canManageIncome) {
+      const targetServerId = serverId;
+      const targetUserId = userId;
+
+      if (!targetServerId || !targetUserId || !canManageIncome) {
         throw new Error("You do not have permission to manage manual income.");
       }
 
-      setSaving(true);
+      const mutationToken = beginMutation();
 
       try {
         const payload = {
@@ -433,57 +487,76 @@ export function useTransactions() {
             .from("server_income_entries")
             .update(payload)
             .eq("id", entryId)
-            .eq("server_id", serverId);
+            .eq("server_id", targetServerId);
 
           if (updateError) throw updateError;
         } else {
           const { error: insertError } = await supabase
             .from("server_income_entries")
             .insert({
-              server_id: serverId,
+              server_id: targetServerId,
               ...payload,
             });
 
           if (insertError) throw insertError;
         }
 
-        await queryClient.invalidateQueries({ queryKey });
-        await loadTransactions();
+        await queryClient.invalidateQueries({
+          queryKey: ["transactions", targetUserId, targetServerId],
+        });
       } catch (saveError) {
         throw new Error(getErrorMessage(saveError));
       } finally {
-        setSaving(false);
+        finishMutation(mutationToken);
       }
     },
-    [serverId, canManageIncome, queryClient, queryKey, loadTransactions],
+    [
+      serverId,
+      userId,
+      canManageIncome,
+      beginMutation,
+      finishMutation,
+      queryClient,
+    ],
   );
 
   const deleteManualIncome = useCallback(
     async (entryId: string) => {
-      if (!serverId || !canManageIncome) {
+      const targetServerId = serverId;
+      const targetUserId = userId;
+
+      if (!targetServerId || !targetUserId || !canManageIncome) {
         throw new Error("You do not have permission to delete manual income.");
       }
 
-      setSaving(true);
+      const mutationToken = beginMutation();
 
       try {
         const { error: deleteError } = await supabase
           .from("server_income_entries")
           .delete()
           .eq("id", entryId)
-          .eq("server_id", serverId);
+          .eq("server_id", targetServerId);
 
         if (deleteError) throw deleteError;
 
-        await queryClient.invalidateQueries({ queryKey });
-        await loadTransactions();
+        await queryClient.invalidateQueries({
+          queryKey: ["transactions", targetUserId, targetServerId],
+        });
       } catch (deleteError) {
         throw new Error(getErrorMessage(deleteError));
       } finally {
-        setSaving(false);
+        finishMutation(mutationToken);
       }
     },
-    [serverId, canManageIncome, queryClient, queryKey, loadTransactions],
+    [
+      serverId,
+      userId,
+      canManageIncome,
+      beginMutation,
+      finishMutation,
+      queryClient,
+    ],
   );
 
   return {
@@ -493,7 +566,7 @@ export function useTransactions() {
     transactions,
     filteredTransactions,
     stats,
-    loading: Boolean(serverId && user?.id && isPending),
+    loading: Boolean(serverId && userId && isPending),
     error: queryError ? getErrorMessage(queryError) : null,
     saving,
     isOwner,

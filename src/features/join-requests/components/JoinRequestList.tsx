@@ -48,7 +48,10 @@ export default function JoinRequestList({
   const reasonLength = rejectionReason.trim().length;
 
   return (
-    <section className="mt-8 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/30">
+    <section
+      aria-label="Join requests"
+      className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/30"
+    >
       <JoinRequestFilters
         search={search}
         onSearchChange={onSearchChange}
@@ -148,6 +151,7 @@ export default function JoinRequestList({
                 <p className="text-xs text-zinc-500">
                   This reason will be visible to the applicant.
                 </p>
+
                 <span className="shrink-0 text-xs tabular-nums text-zinc-500">
                   {rejectionReason.length}/500
                 </span>

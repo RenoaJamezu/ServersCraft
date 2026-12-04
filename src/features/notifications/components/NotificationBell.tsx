@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, CheckCheck, LoaderCircle, X } from "lucide-react";
+import { Bell, LoaderCircle, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   useNotifications,
@@ -33,9 +33,8 @@ function NotificationItem({
   onRespond,
 }: NotificationItemProps) {
   const isUnread = notification.read_at === null;
-  const notificationType = notification.notification_type;
-
-  const isStaffInvitation = notificationType === "staff_invitation";
+  const isStaffInvitation =
+    notification.notification_type === "staff_invitation";
 
   return (
     <div
@@ -81,9 +80,7 @@ function NotificationItem({
             >
               {responding ? (
                 <LoaderCircle size={14} className="animate-spin" />
-              ) : (
-                <Check size={14} />
-              )}
+              ) : null}
               Accept
             </button>
 
@@ -95,9 +92,7 @@ function NotificationItem({
             >
               {responding ? (
                 <LoaderCircle size={14} className="animate-spin" />
-              ) : (
-                <X size={14} />
-              )}
+              ) : null}
               Reject
             </button>
           </div>
@@ -118,10 +113,8 @@ export default function NotificationBell() {
     unreadCount,
     loading,
     error,
-    actionError,
     respondingInvitationId,
     markAsRead,
-    markAllAsRead,
     respondToStaffInvitation,
   } = useNotifications();
 
@@ -153,15 +146,15 @@ export default function NotificationBell() {
   }, [open]);
 
   async function handleNotificationClick(notification: UserNotification) {
-    // Pending invitations have their own Accept/Reject actions.
-    if (notification.notification_type === "staff_invitation") {
-      return;
-    }
-
     if (notification.read_at === null) {
       const success = await markAsRead(notification.id);
 
       if (!success) return;
+    }
+
+    // Keep invitation actions available inside the dropdown.
+    if (notification.notification_type === "staff_invitation") {
+      return;
     }
 
     setOpen(false);
@@ -176,10 +169,6 @@ export default function NotificationBell() {
     accept: boolean,
   ) {
     await respondToStaffInvitation(notification, accept);
-  }
-
-  async function handleMarkAllAsRead() {
-    await markAllAsRead();
   }
 
   return (
@@ -220,38 +209,15 @@ export default function NotificationBell() {
               </p>
             </div>
 
-            <div className="flex items-center gap-1">
-              {unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void handleMarkAllAsRead()}
-                  title="Mark all as read"
-                  aria-label="Mark all as read"
-                  className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-emerald-400"
-                >
-                  <CheckCheck size={17} />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close notifications"
-                className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
-              >
-                <X size={17} />
-              </button>
-            </div>
-          </div>
-
-          {actionError && (
-            <div
-              role="alert"
-              className="border-b border-red-500/20 bg-red-500/10 px-4 py-3 text-xs text-red-300"
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close notifications"
+              className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
             >
-              {actionError}
-            </div>
-          )}
+              <X size={17} />
+            </button>
+          </div>
 
           <div className="max-h-[420px] overflow-y-auto">
             {loading ? (

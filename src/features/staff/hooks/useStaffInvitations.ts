@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
 
@@ -33,11 +33,20 @@ export function useStaffInvitations({
   const [actionError, setActionError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const queryKey = ["server-staff-invitations", serverId] as const;
+  const operationInProgressRef = useRef(false);
+
+  const contextKey = `${userId ?? ""}:${serverId ?? ""}:${enabled}`;
+  const contextRef = useRef(contextKey);
+  contextRef.current = contextKey;
+
+  const queryKey = useMemo(
+    () => ["server-staff-invitations", userId, serverId] as const,
+    [userId, serverId],
+  );
 
   const invitationsQuery = useQuery({
     queryKey,
-    enabled: Boolean(serverId && enabled),
+    enabled: Boolean(serverId && userId && enabled),
     queryFn: async () => {
       if (!serverId) {
         throw new Error("Server could not be identified.");
@@ -63,38 +72,47 @@ export function useStaffInvitations({
   const error = invitationsQuery.error?.message ?? null;
 
   const loadInvitations = useCallback(async () => {
-    if (!serverId || !enabled) return;
+    if (!serverId || !userId || !enabled) return;
 
     await invitationsQuery.refetch();
-  }, [serverId, enabled, invitationsQuery.refetch]);
+  }, [serverId, userId, enabled, invitationsQuery.refetch]);
 
+  // Reset transient state when the account, server, or access changes.
   useEffect(() => {
-    if (!serverId || !enabled) return;
+    setSending(false);
+    setCancellingInvitationId(null);
+    setActionError(null);
+    setSuccessMessage(null);
+  }, [contextKey]);
+
+  // Keep invitation data synchronized with realtime events and periodic refreshes.
+  useEffect(() => {
+    if (!serverId || !userId || !enabled) return;
 
     let active = true;
 
     const refreshInvitations = () => {
-      if (!active) return;
+      if (!active || document.visibilityState === "hidden") return;
 
-      void queryClient.refetchQueries({
-        queryKey: ["server-staff-invitations", serverId],
-        type: "active",
+      void queryClient.invalidateQueries({
+        queryKey,
+        refetchType: "active",
       });
     };
 
-    let channel = supabase.channel(`staff-invitations-${serverId}`).on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "server_staff_invitations",
-        filter: `server_id=eq.${serverId}`,
-      },
-      refreshInvitations,
-    );
-
-    if (userId) {
-      channel = channel.on(
+    let channel = supabase
+      .channel(`staff-invitations-${serverId}-${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_staff_invitations",
+          filter: `server_id=eq.${serverId}`,
+        },
+        refreshInvitations,
+      )
+      .on(
         "postgres_changes",
         {
           event: "INSERT",
@@ -119,16 +137,13 @@ export function useStaffInvitations({
             refreshInvitations();
           }
         },
-      );
-    }
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Staff invitation subscription failed:", status);
+        }
+      });
 
-    channel = channel.subscribe((status) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        console.error("Staff invitation subscription failed:", status);
-      }
-    });
-
-    // Poll independently of userId so the owner list still refreshes.
     const intervalId = window.setInterval(
       refreshInvitations,
       INVITATION_REFRESH_INTERVAL,
@@ -150,8 +165,9 @@ export function useStaffInvitations({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
-  }, [serverId, userId, enabled, queryClient]);
+  }, [serverId, userId, enabled, queryClient, queryKey]);
 
+  // Automatically dismiss success messages after four seconds.
   useEffect(() => {
     if (!successMessage) return;
 
@@ -164,70 +180,114 @@ export function useStaffInvitations({
 
   const sendInvitation = useCallback(
     async (invitedUserId: string, roleId: string): Promise<boolean> => {
-      if (!serverId || !enabled) return false;
+      if (!serverId || !userId || !enabled || operationInProgressRef.current) {
+        return false;
+      }
 
+      const operationContext = contextKey;
+      const targetQueryKey = queryKey;
+
+      operationInProgressRef.current = true;
       setSending(true);
       setActionError(null);
       setSuccessMessage(null);
 
-      const { error: inviteError } = await supabase.rpc(
-        "create_server_staff_invitation",
-        {
-          p_server_id: serverId,
-          p_user_id: invitedUserId,
-          p_role_id: roleId,
-        },
-      );
+      try {
+        const { error: inviteError } = await supabase.rpc(
+          "create_server_staff_invitation",
+          {
+            p_server_id: serverId,
+            p_user_id: invitedUserId,
+            p_role_id: roleId,
+          },
+        );
 
-      if (inviteError) {
-        setActionError(inviteError.message);
-        setSending(false);
+        if (inviteError) throw inviteError;
+
+        await queryClient.invalidateQueries({
+          queryKey: targetQueryKey,
+        });
+
+        if (contextRef.current !== operationContext) return false;
+
+        setSuccessMessage("Staff invitation sent successfully.");
+        return true;
+      } catch (error) {
+        if (contextRef.current === operationContext) {
+          setActionError(
+            error instanceof Error
+              ? error.message
+              : "Unable to send the staff invitation.",
+          );
+        }
+
         return false;
+      } finally {
+        operationInProgressRef.current = false;
+
+        if (contextRef.current === operationContext) {
+          setSending(false);
+        }
       }
-
-      await loadInvitations();
-      setSuccessMessage("Staff invitation sent successfully.");
-      setSending(false);
-
-      return true;
     },
-    [serverId, enabled, loadInvitations],
+    [serverId, userId, enabled, contextKey, queryKey, queryClient],
   );
 
   const cancelInvitation = useCallback(
     async (invitationId: string): Promise<boolean> => {
-      if (!serverId || !enabled) return false;
+      if (!serverId || !userId || !enabled || operationInProgressRef.current) {
+        return false;
+      }
 
+      const operationContext = contextKey;
+      const targetQueryKey = queryKey;
+
+      operationInProgressRef.current = true;
       setCancellingInvitationId(invitationId);
       setActionError(null);
       setSuccessMessage(null);
 
-      const { data, error: cancelError } = await supabase.rpc(
-        "cancel_server_staff_invitation",
-        {
-          p_invitation_id: invitationId,
-        },
-      );
+      try {
+        const { data, error: cancelError } = await supabase.rpc(
+          "cancel_server_staff_invitation",
+          {
+            p_invitation_id: invitationId,
+          },
+        );
 
-      if (cancelError) {
-        setActionError(cancelError.message);
-        setCancellingInvitationId(null);
+        if (cancelError) throw cancelError;
+
+        if (data !== true) {
+          throw new Error("This invitation could not be cancelled.");
+        }
+
+        await queryClient.invalidateQueries({
+          queryKey: targetQueryKey,
+        });
+
+        if (contextRef.current !== operationContext) return false;
+
+        setSuccessMessage("Staff invitation cancelled.");
+        return true;
+      } catch (error) {
+        if (contextRef.current === operationContext) {
+          setActionError(
+            error instanceof Error
+              ? error.message
+              : "Unable to cancel the staff invitation.",
+          );
+        }
+
         return false;
+      } finally {
+        operationInProgressRef.current = false;
+
+        if (contextRef.current === operationContext) {
+          setCancellingInvitationId(null);
+        }
       }
-
-      if (data !== true) {
-        setActionError("This invitation could not be cancelled.");
-        setCancellingInvitationId(null);
-        return false;
-      }
-
-      await loadInvitations();
-      setSuccessMessage("Staff invitation cancelled.");
-      setCancellingInvitationId(null);
-
-      return true;
     },
-    [serverId, enabled, loadInvitations],
+    [serverId, userId, enabled, contextKey, queryKey, queryClient],
   );
 
   const clearMessages = useCallback(() => {

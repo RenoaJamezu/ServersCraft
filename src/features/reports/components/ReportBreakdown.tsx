@@ -5,6 +5,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+
 import {
   formatReportCurrency,
   type ReportSummary,
@@ -15,29 +16,35 @@ type ReportBreakdownProps = {
   currencyCode: string;
 };
 
+const INCOME_ITEMS = [
+  {
+    label: "Player payments",
+    getCount: (summary: ReportSummary) => summary.approvedPaymentCount,
+    getAmount: (summary: ReportSummary) => summary.playerPaymentIncome,
+    icon: Users,
+  },
+  {
+    label: "Manual income",
+    getCount: (summary: ReportSummary) => summary.manualIncomeCount,
+    getAmount: (summary: ReportSummary) => summary.manualIncome,
+    icon: Wallet,
+  },
+];
+
 export default function ReportBreakdown({
   summary,
   currencyCode,
 }: ReportBreakdownProps) {
-  const incomeItems = [
-    {
-      label: "Player payments",
-      count: summary.approvedPaymentCount,
-      amount: summary.playerPaymentIncome,
-      icon: Users,
-    },
-    {
-      label: "Manual income",
-      count: summary.manualIncomeCount,
-      amount: summary.manualIncome,
-      icon: Wallet,
-    },
-  ];
-
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
+    <section
+      aria-labelledby="financial-breakdown-title"
+      className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6"
+    >
       <div>
-        <h2 className="text-base font-semibold text-zinc-100">
+        <h2
+          id="financial-breakdown-title"
+          className="text-base font-semibold text-zinc-100"
+        >
           Financial breakdown
         </h2>
         <p className="mt-1 text-sm text-zinc-500">
@@ -48,14 +55,18 @@ export default function ReportBreakdown({
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="min-w-0">
           <div className="mb-3 flex items-center gap-2">
-            <ArrowUpRight size={17} className="text-emerald-400" />
+            <ArrowUpRight
+              size={17}
+              aria-hidden="true"
+              className="text-emerald-400"
+            />
             <h3 className="text-sm font-semibold text-zinc-200">
               Income sources
             </h3>
           </div>
 
           <div className="overflow-hidden rounded-lg border border-zinc-800">
-            {incomeItems.map((item) => {
+            {INCOME_ITEMS.map((item) => {
               const Icon = item.icon;
 
               return (
@@ -64,7 +75,10 @@ export default function ReportBreakdown({
                   className="flex items-center justify-between gap-3 border-b border-zinc-800 p-4"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="shrink-0 rounded-lg bg-zinc-800 p-2 text-zinc-400">
+                    <div
+                      aria-hidden="true"
+                      className="shrink-0 rounded-lg bg-zinc-800 p-2 text-zinc-400"
+                    >
                       <Icon size={16} />
                     </div>
 
@@ -73,13 +87,16 @@ export default function ReportBreakdown({
                         {item.label}
                       </p>
                       <p className="mt-0.5 text-xs text-zinc-500">
-                        {item.count.toLocaleString("en-PH")} records
+                        {item.getCount(summary).toLocaleString("en-PH")} records
                       </p>
                     </div>
                   </div>
 
                   <p className="shrink-0 break-words text-right text-sm font-semibold tabular-nums text-emerald-400">
-                    {formatReportCurrency(item.amount, currencyCode)}
+                    {formatReportCurrency(
+                      item.getAmount(summary),
+                      currencyCode,
+                    )}
                   </p>
                 </div>
               );
@@ -98,14 +115,21 @@ export default function ReportBreakdown({
 
         <div className="min-w-0">
           <div className="mb-3 flex items-center gap-2">
-            <ArrowDownRight size={17} className="text-red-400" />
+            <ArrowDownRight
+              size={17}
+              aria-hidden="true"
+              className="text-red-400"
+            />
             <h3 className="text-sm font-semibold text-zinc-200">Expenses</h3>
           </div>
 
           <div className="overflow-hidden rounded-lg border border-zinc-800">
             <div className="flex items-center justify-between gap-3 border-b border-zinc-800 p-4">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="shrink-0 rounded-lg bg-zinc-800 p-2 text-zinc-400">
+                <div
+                  aria-hidden="true"
+                  className="shrink-0 rounded-lg bg-zinc-800 p-2 text-zinc-400"
+                >
                   <Receipt size={16} />
                 </div>
 

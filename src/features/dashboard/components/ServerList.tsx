@@ -1,14 +1,14 @@
 import { CircleAlert, Compass, Plus, Server } from "lucide-react";
+
 import type { ServerRecord } from "../hooks/useServers";
 import ServerCard from "./ServerCard";
-import Skeleton from "../../../components/ui/Skeleton";
+import { Button, Skeleton } from "../../../components/ui";
 
 type ServerListProps = {
   servers: ServerRecord[];
   loading: boolean;
   error: string;
   onRetry: () => void;
-  onCreateServer: () => void;
 };
 
 function ServerCardSkeleton() {
@@ -42,13 +42,13 @@ export default function ServerList({
   loading,
   error,
   onRetry,
-  onCreateServer,
 }: ServerListProps) {
   if (loading) {
     return (
       <div
-        className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         aria-label="Loading servers"
+        aria-busy="true"
       >
         {Array.from({ length: 3 }).map((_, index) => (
           <ServerCardSkeleton key={index} />
@@ -59,21 +59,27 @@ export default function ServerList({
 
   if (error) {
     return (
-      <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 p-5">
+      <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-5">
         <div className="flex items-start gap-3">
-          <CircleAlert size={19} className="mt-0.5 shrink-0 text-red-400" />
+          <CircleAlert
+            size={19}
+            className="mt-0.5 shrink-0 text-red-400"
+            aria-hidden="true"
+          />
           <div>
             <p className="text-sm font-medium text-red-300">
               Unable to load servers
             </p>
             <p className="mt-1 text-sm text-red-300/70">{error}</p>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
+              className="mt-3 text-red-300 hover:bg-red-500/10 hover:text-red-200"
               onClick={onRetry}
-              className="mt-3 text-sm font-medium text-red-300 underline underline-offset-4"
             >
               Try again
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -82,9 +88,9 @@ export default function ServerList({
 
   if (servers.length === 0) {
     return (
-      <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 px-6 py-16 text-center sm:py-20">
+      <div className="flex flex-col items-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 px-6 py-16 text-center sm:py-20">
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-emerald-400">
-          <Server size={29} />
+          <Server size={29} aria-hidden="true" />
         </div>
 
         <h3 className="mt-6 text-lg font-semibold">
@@ -97,22 +103,21 @@ export default function ServerList({
         </p>
 
         <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row">
-          <button
+          <Button
             type="button"
-            onClick={onCreateServer}
             disabled
             title="Purchase a plan to unlock server creation"
-            className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-500 opacity-70"
+            variant="secondary"
+            leftIcon={<Plus size={17} />}
           >
-            <Plus size={17} />
             Create your first server
-          </button>
+          </Button>
 
           <a
             href="/discover"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
           >
-            <Compass size={17} />
+            <Compass size={17} aria-hidden="true" />
             Discover servers
           </a>
         </div>
@@ -125,7 +130,7 @@ export default function ServerList({
   }
 
   return (
-    <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {servers.map((server) => (
         <ServerCard key={server.id} server={server} />
       ))}

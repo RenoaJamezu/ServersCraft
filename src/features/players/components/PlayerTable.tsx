@@ -1,10 +1,7 @@
 import { Plus, Users } from "lucide-react";
-import {
-  formatDate,
-  isMembershipExpired,
-  statusClasses,
-  type PlayerRecord,
-} from "../utils/playerHelpers";
+
+import { Button } from "../../../components/ui";
+import { formatDate, type PlayerRecord } from "../utils/playerHelpers";
 
 type PlayerTableProps = {
   players: PlayerRecord[];
@@ -12,36 +9,6 @@ type PlayerTableProps = {
   onAdd: () => void;
   onEdit: (player: PlayerRecord) => void;
 };
-
-function MembershipBadge({ player }: { player: PlayerRecord }) {
-  if (!player.paid_through) {
-    return (
-      <span className="inline-flex rounded-full border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-400">
-        No membership
-      </span>
-    );
-  }
-
-  const expired = isMembershipExpired(player.paid_through);
-
-  return (
-    <div>
-      <span
-        className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${
-          expired
-            ? "border-amber-500/20 bg-amber-500/10 text-amber-400"
-            : "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-        }`}
-      >
-        {expired ? "Expired" : "Paid"}
-      </span>
-
-      <p className="mt-1 text-xs text-zinc-500">
-        Through {formatDate(player.paid_through)}
-      </p>
-    </div>
-  );
-}
 
 export default function PlayerTable({
   players,
@@ -64,18 +31,18 @@ export default function PlayerTable({
           <p className="mt-2 text-sm text-zinc-500">
             {totalPlayers === 0
               ? "Add your first Minecraft player to get started."
-              : "Try changing your search or status filter."}
+              : "Try changing your search or filters."}
           </p>
 
           {totalPlayers === 0 && (
-            <button
+            <Button
               type="button"
               onClick={onAdd}
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+              leftIcon={<Plus size={16} />}
+              className="mt-5"
             >
-              <Plus size={16} />
               Add first player
-            </button>
+            </Button>
           )}
         </div>
 
@@ -94,28 +61,19 @@ export default function PlayerTable({
         <table className="w-full text-left text-sm">
           <thead className="bg-zinc-900/70 text-xs uppercase tracking-wider text-zinc-500">
             <tr>
-              <th className="px-5 py-3.5 font-medium">Player</th>
-              <th className="px-5 py-3.5 font-medium">Discord</th>
+              <th className="px-5 py-3.5 font-medium">Minecraft Username</th>
+              <th className="px-5 py-3.5 font-medium">Discord Username</th>
               <th className="px-5 py-3.5 font-medium">Joined</th>
-              <th className="px-5 py-3.5 font-medium">Status</th>
-              <th className="px-5 py-3.5 font-medium">Membership</th>
-              <th className="px-5 py-3.5 text-right font-medium">Action</th>
+              <th className="px-5 py-3.5 font-medium">Notes</th>
+              <th className="px-5 py-3.5 text-right font-medium">Actions</th>
             </tr>
           </thead>
 
           <tbody className="divide-y divide-zinc-800">
             {players.map((player) => (
               <tr key={player.id} className="transition hover:bg-zinc-900/50">
-                <td className="px-5 py-4">
-                  <p className="font-medium text-zinc-100">
-                    {player.minecraft_username}
-                  </p>
-
-                  {player.notes && (
-                    <p className="mt-1 max-w-xs truncate text-xs text-zinc-500">
-                      {player.notes}
-                    </p>
-                  )}
+                <td className="px-5 py-4 font-medium text-zinc-100">
+                  {player.minecraft_username}
                 </td>
 
                 <td className="px-5 py-4 text-zinc-400">
@@ -126,26 +84,19 @@ export default function PlayerTable({
                   {formatDate(player.joined_at)}
                 </td>
 
-                <td className="px-5 py-4">
-                  <span
-                    className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${statusClasses(player.status)}`}
-                  >
-                    {player.status}
-                  </span>
-                </td>
-
-                <td className="px-5 py-4">
-                  <MembershipBadge player={player} />
+                <td className="max-w-xs px-5 py-4 text-zinc-500">
+                  <p className="truncate">{player.notes || "—"}</p>
                 </td>
 
                 <td className="px-5 py-4 text-right">
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => onEdit(player)}
-                    className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 hover:text-white"
                   >
                     Edit
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}
@@ -161,29 +112,17 @@ export default function PlayerTable({
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate text-sm font-semibold">
-                  {player.minecraft_username}
-                </p>
-
-                <span
-                  className={`rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize ${statusClasses(player.status)}`}
-                >
-                  {player.status}
-                </span>
-              </div>
+              <p className="truncate text-sm font-semibold text-zinc-100">
+                {player.minecraft_username}
+              </p>
 
               <p className="mt-1 truncate text-xs text-zinc-500">
                 {player.discord_username || "No Discord username"}
               </p>
 
-              <p className="mt-1 text-xs text-zinc-600">
+              <p className="mt-2 text-xs text-zinc-600">
                 Joined {formatDate(player.joined_at)}
               </p>
-
-              <div className="mt-3">
-                <MembershipBadge player={player} />
-              </div>
 
               {player.notes && (
                 <p className="mt-2 line-clamp-2 text-xs text-zinc-500">
@@ -191,13 +130,15 @@ export default function PlayerTable({
                 </p>
               )}
 
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => onEdit(player)}
-                className="mt-3 text-xs font-medium text-emerald-400 transition hover:text-emerald-300"
+                className="mt-2"
               >
                 Edit player
-              </button>
+              </Button>
             </div>
           </div>
         ))}

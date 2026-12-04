@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
 
@@ -58,6 +58,10 @@ export function useServerPaymentMethods(serverId: string | undefined) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const mutationLockRef = useRef<object | null>(null);
+  const serverIdRef = useRef(serverId);
+  serverIdRef.current = serverId;
+
   const {
     data: methods = [],
     isPending,
@@ -85,12 +89,42 @@ export function useServerPaymentMethods(serverId: string | undefined) {
     },
   });
 
-  // Clear mutation messages when switching workspaces.
   useEffect(() => {
+    mutationLockRef.current = null;
     setError("");
     setSuccess("");
     setSaving(false);
   }, [serverId]);
+
+  const acquireMutation = useCallback((targetServerId: string) => {
+    if (
+      !targetServerId ||
+      serverIdRef.current !== targetServerId ||
+      mutationLockRef.current
+    ) {
+      return null;
+    }
+
+    const lock = {};
+    mutationLockRef.current = lock;
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    return lock;
+  }, []);
+
+  const releaseMutation = useCallback((lock: object) => {
+    if (mutationLockRef.current !== lock) return;
+
+    mutationLockRef.current = null;
+    setSaving(false);
+  }, []);
+
+  const isCurrentServer = useCallback((targetServerId: string) => {
+    return serverIdRef.current === targetServerId;
+  }, []);
 
   const loadMethods = useCallback(async () => {
     await refetch();
@@ -154,11 +188,10 @@ export function useServerPaymentMethods(serverId: string | undefined) {
 
   const addMethod = useCallback(
     async (input: ServerPaymentMethodInput): Promise<boolean> => {
-      if (!serverId || saving) return false;
+      if (!serverId) return false;
 
-      setSaving(true);
-      setError("");
-      setSuccess("");
+      const lock = acquireMutation(serverId);
+      if (!lock) return false;
 
       try {
         const { data, error: insertError } = await supabase
@@ -178,16 +211,29 @@ export function useServerPaymentMethods(serverId: string | undefined) {
           (current = []) => [...current, data as ServerPaymentMethod],
         );
 
-        setSuccess("Payment method added successfully.");
+        if (isCurrentServer(serverId)) {
+          setSuccess("Payment method added successfully.");
+        }
+
         return true;
       } catch (err) {
-        setError(getErrorMessage(err));
+        if (isCurrentServer(serverId)) {
+          setError(getErrorMessage(err));
+        }
+
         return false;
       } finally {
-        setSaving(false);
+        releaseMutation(lock);
       }
     },
-    [serverId, saving, methods.length, queryClient],
+    [
+      serverId,
+      methods.length,
+      queryClient,
+      acquireMutation,
+      isCurrentServer,
+      releaseMutation,
+    ],
   );
 
   const updateMethod = useCallback(
@@ -195,11 +241,10 @@ export function useServerPaymentMethods(serverId: string | undefined) {
       methodId: string,
       input: ServerPaymentMethodInput,
     ): Promise<boolean> => {
-      if (!serverId || saving) return false;
+      if (!serverId) return false;
 
-      setSaving(true);
-      setError("");
-      setSuccess("");
+      const lock = acquireMutation(serverId);
+      if (!lock) return false;
 
       try {
         const { data, error: updateError } = await supabase
@@ -220,25 +265,30 @@ export function useServerPaymentMethods(serverId: string | undefined) {
             ),
         );
 
-        setSuccess("Payment method updated successfully.");
+        if (isCurrentServer(serverId)) {
+          setSuccess("Payment method updated successfully.");
+        }
+
         return true;
       } catch (err) {
-        setError(getErrorMessage(err));
+        if (isCurrentServer(serverId)) {
+          setError(getErrorMessage(err));
+        }
+
         return false;
       } finally {
-        setSaving(false);
+        releaseMutation(lock);
       }
     },
-    [serverId, saving, queryClient],
+    [serverId, queryClient, acquireMutation, isCurrentServer, releaseMutation],
   );
 
   const setMethodEnabled = useCallback(
     async (methodId: string, enabled: boolean): Promise<boolean> => {
-      if (!serverId || saving) return false;
+      if (!serverId) return false;
 
-      setSaving(true);
-      setError("");
-      setSuccess("");
+      const lock = acquireMutation(serverId);
+      if (!lock) return false;
 
       try {
         const { data, error: updateError } = await supabase
@@ -259,27 +309,32 @@ export function useServerPaymentMethods(serverId: string | undefined) {
             ),
         );
 
-        setSuccess(
-          enabled ? "Payment method enabled." : "Payment method disabled.",
-        );
+        if (isCurrentServer(serverId)) {
+          setSuccess(
+            enabled ? "Payment method enabled." : "Payment method disabled.",
+          );
+        }
+
         return true;
       } catch (err) {
-        setError(getErrorMessage(err));
+        if (isCurrentServer(serverId)) {
+          setError(getErrorMessage(err));
+        }
+
         return false;
       } finally {
-        setSaving(false);
+        releaseMutation(lock);
       }
     },
-    [serverId, saving, queryClient],
+    [serverId, queryClient, acquireMutation, isCurrentServer, releaseMutation],
   );
 
   const deleteMethod = useCallback(
     async (methodId: string): Promise<boolean> => {
-      if (!serverId || saving) return false;
+      if (!serverId) return false;
 
-      setSaving(true);
-      setError("");
-      setSuccess("");
+      const lock = acquireMutation(serverId);
+      if (!lock) return false;
 
       try {
         const { error: deleteError } = await supabase
@@ -295,16 +350,22 @@ export function useServerPaymentMethods(serverId: string | undefined) {
           (current = []) => current.filter((method) => method.id !== methodId),
         );
 
-        setSuccess("Payment method deleted.");
+        if (isCurrentServer(serverId)) {
+          setSuccess("Payment method deleted.");
+        }
+
         return true;
       } catch (err) {
-        setError(getErrorMessage(err));
+        if (isCurrentServer(serverId)) {
+          setError(getErrorMessage(err));
+        }
+
         return false;
       } finally {
-        setSaving(false);
+        releaseMutation(lock);
       }
     },
-    [serverId, saving, queryClient],
+    [serverId, queryClient, acquireMutation, isCurrentServer, releaseMutation],
   );
 
   return {

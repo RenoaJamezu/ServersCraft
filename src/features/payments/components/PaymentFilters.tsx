@@ -21,19 +21,21 @@ export default function PaymentFilters({
       <div className="relative">
         <Search
           size={17}
+          aria-hidden="true"
           className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
         />
 
         <input
-          type="text"
+          type="search"
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder="Search players or payment details..."
+          aria-label="Search payment records"
           className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 py-3 pl-10 pr-4 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 hover:border-zinc-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
         />
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" aria-label="Filter payments">
         {PAYMENT_FILTERS.map((option) => {
           const isActive = filter === option.value;
 
@@ -52,6 +54,7 @@ export default function PaymentFilters({
               {option.label}
 
               <span
+                aria-label={`${counts[option.value]} payments`}
                 className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${
                   isActive
                     ? "bg-emerald-500/10 text-emerald-300"

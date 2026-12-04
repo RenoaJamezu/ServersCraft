@@ -35,6 +35,8 @@ export function useServerSettings(serverId: string | undefined) {
   const currentServerIdRef = useRef(serverId);
   currentServerIdRef.current = serverId;
 
+  const mutationLockRef = useRef<object | null>(null);
+
   const serverRef = useRef<ServerSettingsRecord | null>(null);
   const serverNameRef = useRef("");
   const serverDescriptionRef = useRef("");
@@ -52,6 +54,8 @@ export function useServerSettings(serverId: string | undefined) {
   const [success, setSuccess] = useState("");
   const [generalSettingsError, setGeneralSettingsError] = useState("");
   const [generalSettingsSuccess, setGeneralSettingsSuccess] = useState("");
+  const [paymentEnabledError, setPaymentEnabledError] = useState("");
+  const [paymentEnabledSuccess, setPaymentEnabledSuccess] = useState("");
 
   const {
     data: server = null,
@@ -84,8 +88,30 @@ export function useServerSettings(serverId: string | undefined) {
     },
   });
 
+  function acquireMutation(targetServerId: string): object | null {
+    if (
+      !targetServerId ||
+      currentServerIdRef.current !== targetServerId ||
+      mutationLockRef.current
+    ) {
+      return null;
+    }
+
+    const lock = {};
+    mutationLockRef.current = lock;
+
+    return lock;
+  }
+
+  function releaseMutation(lock: object) {
+    if (mutationLockRef.current === lock) {
+      mutationLockRef.current = null;
+    }
+  }
+
   // Reset form state when switching workspaces.
   useEffect(() => {
+    mutationLockRef.current = null;
     serverRef.current = null;
     serverNameRef.current = "";
     serverDescriptionRef.current = "";
@@ -99,6 +125,8 @@ export function useServerSettings(serverId: string | undefined) {
     setSuccess("");
     setGeneralSettingsError("");
     setGeneralSettingsSuccess("");
+    setPaymentEnabledError("");
+    setPaymentEnabledSuccess("");
 
     setSaving(false);
     setSavingGeneralSettings(false);
@@ -210,15 +238,7 @@ export function useServerSettings(serverId: string | undefined) {
     const currentServer = serverRef.current;
     const targetServerId = serverId;
 
-    if (
-      !currentServer ||
-      !targetServerId ||
-      saving ||
-      savingGeneralSettings ||
-      savingPaymentEnabled
-    ) {
-      return;
-    }
+    if (!currentServer || !targetServerId) return;
 
     const name = serverNameRef.current.trim();
     const description = serverDescriptionRef.current.trim();
@@ -238,6 +258,9 @@ export function useServerSettings(serverId: string | undefined) {
       setGeneralSettingsSuccess("");
       return;
     }
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
 
     setSavingGeneralSettings(true);
     setGeneralSettingsError("");
@@ -286,6 +309,8 @@ export function useServerSettings(serverId: string | undefined) {
         setGeneralSettingsError(getErrorMessage(err));
       }
     } finally {
+      releaseMutation(lock);
+
       if (currentServerIdRef.current === targetServerId) {
         setSavingGeneralSettings(false);
       }
@@ -303,9 +328,7 @@ export function useServerSettings(serverId: string | undefined) {
     const currentServer = serverRef.current;
     const targetServerId = serverId;
 
-    if (!currentServer || !targetServerId || saving || savingPaymentEnabled) {
-      return;
-    }
+    if (!currentServer || !targetServerId) return;
 
     const feeInput = monthlyFeeRef.current;
     const fee = Number(feeInput);
@@ -323,6 +346,9 @@ export function useServerSettings(serverId: string | undefined) {
       setSuccess("");
       return;
     }
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
 
     setSaving(true);
     setError("");
@@ -359,6 +385,8 @@ export function useServerSettings(serverId: string | undefined) {
         setError(getErrorMessage(err));
       }
     } finally {
+      releaseMutation(lock);
+
       if (currentServerIdRef.current === targetServerId) {
         setSaving(false);
       }
@@ -366,20 +394,17 @@ export function useServerSettings(serverId: string | undefined) {
   }
 
   async function updatePaymentEnabled(enabled: boolean): Promise<void> {
+    const currentServer = serverRef.current;
     const targetServerId = serverId;
 
-    if (
-      !serverRef.current ||
-      !targetServerId ||
-      saving ||
-      savingPaymentEnabled
-    ) {
-      return;
-    }
+    if (!currentServer || !targetServerId) return;
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
 
     setSavingPaymentEnabled(true);
-    setError("");
-    setSuccess("");
+    setPaymentEnabledError("");
+    setPaymentEnabledSuccess("");
 
     try {
       const { data, error: rpcError } = await supabase.rpc(
@@ -394,10 +419,7 @@ export function useServerSettings(serverId: string | undefined) {
 
       if (currentServerIdRef.current !== targetServerId) return;
 
-      const current = serverRef.current;
-      if (!current) return;
-
-      const updated = { ...current, payment_enabled: data };
+      const updated = { ...currentServer, payment_enabled: data };
 
       serverRef.current = updated;
 
@@ -406,16 +428,18 @@ export function useServerSettings(serverId: string | undefined) {
         updated,
       );
 
-      setSuccess(
+      setPaymentEnabledSuccess(
         data
           ? "Player payments enabled successfully."
           : "Player payments disabled successfully.",
       );
     } catch (err) {
       if (currentServerIdRef.current === targetServerId) {
-        setError(getErrorMessage(err));
+        setPaymentEnabledError(getErrorMessage(err));
       }
     } finally {
+      releaseMutation(lock);
+
       if (currentServerIdRef.current === targetServerId) {
         setSavingPaymentEnabled(false);
       }
@@ -435,6 +459,8 @@ export function useServerSettings(serverId: string | undefined) {
     success,
     generalSettingsError,
     generalSettingsSuccess,
+    paymentEnabledError,
+    paymentEnabledSuccess,
     hasChanges: Number(monthlyFee) !== (server?.monthly_fee ?? 0),
     hasGeneralSettingsChanges:
       serverName.trim() !== (server?.name ?? "") ||

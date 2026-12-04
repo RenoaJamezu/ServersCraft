@@ -9,6 +9,14 @@ type MonthlyReportChartProps = {
   currencyCode: string;
 };
 
+function getBarWidth(value: number, maxValue: number) {
+  return `${Math.min(100, Math.max(0, (value / maxValue) * 100))}%`;
+}
+
+function getAccessibleValue(value: number, maxValue: number) {
+  return Math.min(maxValue, Math.max(0, value));
+}
+
 export default function MonthlyReportChart({
   reports,
   currencyCode,
@@ -19,10 +27,16 @@ export default function MonthlyReportChart({
   );
 
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
+    <section
+      aria-labelledby="monthly-comparison-title"
+      className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6"
+    >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-zinc-100">
+          <h2
+            id="monthly-comparison-title"
+            className="text-base font-semibold text-zinc-100"
+          >
             Monthly comparison
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
@@ -62,73 +76,79 @@ export default function MonthlyReportChart({
         </div>
       ) : (
         <div className="mt-7 space-y-7">
-          {reports.map((report) => (
-            <div key={report.month} className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-zinc-200">
-                  {formatMonthLabel(report.month)}
-                </p>
+          {reports.map((report) => {
+            const monthLabel = formatMonthLabel(report.month);
+            const incomeValue = getAccessibleValue(report.income, maxValue);
+            const expenseValue = getAccessibleValue(report.expenses, maxValue);
 
-                <p
-                  className={`text-xs font-medium tabular-nums ${
-                    report.profit >= 0 ? "text-emerald-400" : "text-red-400"
-                  }`}
-                >
-                  Net: {formatReportCurrency(report.profit, currencyCode)}
-                </p>
-              </div>
+            return (
+              <div key={report.month} className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-zinc-200">
+                    {monthLabel}
+                  </p>
 
-              <div className="space-y-3">
-                <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)_8rem]">
-                  <span className="text-xs text-zinc-500">Income</span>
-
-                  <div
-                    role="progressbar"
-                    aria-label={`${formatMonthLabel(report.month)} income`}
-                    aria-valuemin={0}
-                    aria-valuemax={maxValue}
-                    aria-valuenow={report.income}
-                    className="h-3 min-w-0 overflow-hidden rounded-full bg-zinc-800"
+                  <p
+                    className={`text-xs font-medium tabular-nums ${
+                      report.profit >= 0 ? "text-emerald-400" : "text-red-400"
+                    }`}
                   >
-                    <div
-                      className="h-full rounded-full bg-emerald-400 transition-all duration-500"
-                      style={{
-                        width: `${Math.min(100, Math.max(0, (report.income / maxValue) * 100))}%`,
-                      }}
-                    />
-                  </div>
-
-                  <span className="col-start-2 text-right text-xs tabular-nums text-zinc-400 sm:col-start-auto">
-                    {formatReportCurrency(report.income, currencyCode)}
-                  </span>
+                    Net: {formatReportCurrency(report.profit, currencyCode)}
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)_8rem]">
-                  <span className="text-xs text-zinc-500">Expenses</span>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)_8rem]">
+                    <span className="text-xs text-zinc-500">Income</span>
 
-                  <div
-                    role="progressbar"
-                    aria-label={`${formatMonthLabel(report.month)} expenses`}
-                    aria-valuemin={0}
-                    aria-valuemax={maxValue}
-                    aria-valuenow={report.expenses}
-                    className="h-3 min-w-0 overflow-hidden rounded-full bg-zinc-800"
-                  >
                     <div
-                      className="h-full rounded-full bg-red-400 transition-all duration-500"
-                      style={{
-                        width: `${Math.min(100, Math.max(0, (report.expenses / maxValue) * 100))}%`,
-                      }}
-                    />
+                      role="progressbar"
+                      aria-label={`${monthLabel} income`}
+                      aria-valuemin={0}
+                      aria-valuemax={maxValue}
+                      aria-valuenow={incomeValue}
+                      className="h-3 min-w-0 overflow-hidden rounded-full bg-zinc-800"
+                    >
+                      <div
+                        className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+                        style={{
+                          width: getBarWidth(report.income, maxValue),
+                        }}
+                      />
+                    </div>
+
+                    <span className="col-start-2 text-right text-xs tabular-nums text-zinc-400 sm:col-start-auto">
+                      {formatReportCurrency(report.income, currencyCode)}
+                    </span>
                   </div>
 
-                  <span className="col-start-2 text-right text-xs tabular-nums text-zinc-400 sm:col-start-auto">
-                    {formatReportCurrency(report.expenses, currencyCode)}
-                  </span>
+                  <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)_8rem]">
+                    <span className="text-xs text-zinc-500">Expenses</span>
+
+                    <div
+                      role="progressbar"
+                      aria-label={`${monthLabel} expenses`}
+                      aria-valuemin={0}
+                      aria-valuemax={maxValue}
+                      aria-valuenow={expenseValue}
+                      className="h-3 min-w-0 overflow-hidden rounded-full bg-zinc-800"
+                    >
+                      <div
+                        className="h-full rounded-full bg-red-400 transition-all duration-500"
+                        style={{
+                          width: getBarWidth(report.expenses, maxValue),
+                        }}
+                      />
+                    </div>
+
+                    <span className="col-start-2 text-right text-xs tabular-nums text-zinc-400 sm:col-start-auto">
+                      {formatReportCurrency(report.expenses, currencyCode)}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

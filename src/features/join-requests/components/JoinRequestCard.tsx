@@ -28,6 +28,7 @@ export default function JoinRequestCard({
         </div>
 
         <span
+          aria-label={`Status: ${request.status}`}
           className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${statusClasses(request.status)}`}
         >
           {request.status}
@@ -37,7 +38,7 @@ export default function JoinRequestCard({
       <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
         <div>
           <p className="text-xs text-zinc-500">Discord</p>
-          <p className="mt-1 text-zinc-300">
+          <p className="mt-1 break-words text-zinc-300">
             {request.discord_username || "Not provided"}
           </p>
         </div>
@@ -45,7 +46,11 @@ export default function JoinRequestCard({
         <div>
           <p className="text-xs text-zinc-500">Submitted</p>
           <p className="mt-1 flex items-center gap-1.5 text-zinc-300">
-            <Clock size={14} className="text-zinc-500" />
+            <Clock
+              size={14}
+              aria-hidden="true"
+              className="shrink-0 text-zinc-500"
+            />
             {formatDate(request.created_at)}
           </p>
         </div>
@@ -83,9 +88,9 @@ export default function JoinRequestCard({
             type="button"
             disabled={isDisabled}
             onClick={() => onAction(request, "reject")}
-            className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <X size={14} />
+            <X size={14} aria-hidden="true" />
             Reject
           </button>
 
@@ -93,9 +98,9 @@ export default function JoinRequestCard({
             type="button"
             disabled={isDisabled}
             onClick={() => onAction(request, "approve")}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Check size={14} />
+            <Check size={14} aria-hidden="true" />
             Approve application
           </button>
         </div>

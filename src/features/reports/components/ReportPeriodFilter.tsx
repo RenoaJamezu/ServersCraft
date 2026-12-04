@@ -5,7 +5,7 @@ type ReportPeriodFilterProps = {
   onChange: (period: ReportPeriod) => void;
 };
 
-const periods: { value: ReportPeriod; label: string }[] = [
+const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
   { value: "this_month", label: "This month" },
   { value: "last_month", label: "Last month" },
   { value: "this_year", label: "This year" },
@@ -26,9 +26,9 @@ export default function ReportPeriodFilter({
         id="report-period"
         value={period}
         onChange={(event) => onChange(event.target.value as ReportPeriod)}
-        className="w-full cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-sm text-zinc-200 outline-none transition hover:border-zinc-700 focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10"
+        className="w-full cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-sm text-zinc-200 outline-none transition hover:border-zinc-700 focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 focus-visible:outline-none"
       >
-        {periods.map((option) => (
+        {PERIOD_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>

@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import type { ExpenseRecord } from "../utils/expenseHelpers";
+
 import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
+import type { ExpenseRecord } from "../utils/expenseHelpers";
 
 type ExpenseDialogProps = {
   open: boolean;
@@ -45,7 +46,9 @@ export default function ExpenseDialog({
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useBodyScrollLock(open);
 
@@ -57,15 +60,74 @@ export default function ExpenseDialog({
     setDescription(expense?.description ?? "");
     setNotes(expense?.notes ?? "");
     setValidationError(null);
-    setSaveError(null);
   }, [open, expense]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const previouslyFocusedElement =
+      document.activeElement as HTMLElement | null;
+
+    const focusFrame = requestAnimationFrame(() => {
+      closeButtonRef.current?.focus();
+    });
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+
+        if (!saving) {
+          onClose();
+        }
+
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const dialog = dialogRef.current;
+
+      if (!dialog) return;
+
+      const focusableElements = dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      );
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+
+      if (!firstElement || !lastElement) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", handleKeyDown);
+
+      if (previouslyFocusedElement?.isConnected) {
+        previouslyFocusedElement.focus();
+      }
+    };
+  }, [open, saving, onClose]);
 
   if (!open) return null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationError(null);
-    setSaveError(null);
 
     const parsedAmount = Number(amount);
     const trimmedDescription = description.trim();
@@ -109,37 +171,33 @@ export default function ExpenseDialog({
       return;
     }
 
-    try {
-      await onSave(
-        {
-          amount: parsedAmount,
-          date_incurred: dateIncurred,
-          description: trimmedDescription,
-          notes: trimmedNotes || null,
-        },
-        expense?.id,
-      );
-    } catch (error) {
-      setSaveError(
-        error instanceof Error
-          ? error.message
-          : "Unable to save the expense. Please try again.",
-      );
-    }
+    await onSave(
+      {
+        amount: parsedAmount,
+        date_incurred: dateIncurred,
+        description: trimmedDescription,
+        notes: trimmedNotes || null,
+      },
+      expense?.id,
+    );
   }
 
   return (
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !saving) onClose();
+        if (event.target === event.currentTarget && !saving) {
+          onClose();
+        }
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="expense-dialog-title"
-        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+        tabIndex={-1}
+        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl outline-none"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 px-5 py-5 sm:px-6">
           <div>
@@ -156,13 +214,14 @@ export default function ExpenseDialog({
           </div>
 
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             disabled={saving}
             aria-label="Close dialog"
             className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -264,12 +323,12 @@ export default function ExpenseDialog({
               </p>
             </div>
 
-            {(validationError || saveError) && (
+            {validationError && (
               <p
                 role="alert"
                 className="rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-sm text-red-400"
               >
-                {validationError || saveError}
+                {validationError}
               </p>
             )}
           </div>

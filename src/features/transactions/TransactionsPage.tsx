@@ -1,16 +1,125 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import PageError from "../../components/ui/PageError";
+import Skeleton from "../../components/ui/Skeleton";
+import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+import { showError, showSuccess } from "../../utils/toast";
 import ManualIncomeDialog from "./components/ManualIncomeDialog";
 import TransactionFilters from "./components/TransactionFilters";
 import TransactionStats from "./components/TransactionStats";
 import TransactionTable from "./components/TransactionTable";
 import { useTransactions } from "./hooks/useTransactions";
 import type { ManualIncomeRecord } from "./utils/transactionHelpers";
-import Skeleton from "../../components/ui/Skeleton";
-import PageError from "../../components/ui/PageError";
-import ConfirmDialog from "../../components/ui/ConfirmDialog";
-import { showError, showSuccess } from "../../utils/toast";
+
+function TransactionTableSkeleton() {
+  return (
+    <div className="mt-5 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+      <div className="overflow-x-auto">
+        <div className="min-w-[850px]">
+          <div className="grid grid-cols-6 gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
+            {[1, 2, 3, 4, 5, 6].map((item) => (
+              <Skeleton
+                key={item}
+                className={`h-3 w-20 ${
+                  item === 5 || item === 6 ? "ml-auto" : ""
+                }`}
+              />
+            ))}
+          </div>
+
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div
+              key={index}
+              className="grid grid-cols-6 items-center gap-4 border-b border-zinc-800/70 px-5 py-5 last:border-b-0"
+            >
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-6 w-20 rounded-full" />
+              <Skeleton className="ml-auto h-4 w-24" />
+              <Skeleton className="ml-auto h-8 w-16 rounded-lg" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TransactionsPageSkeleton() {
+  return (
+    <div className={NARROW_PAGE_CLASS_NAME}>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2">
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="h-3 w-2" />
+        <Skeleton className="h-3 w-28" />
+      </nav>
+
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="w-full">
+          <Skeleton className="h-8 w-44 sm:h-9" />
+          <Skeleton className="mt-3 h-4 w-64 max-w-full" />
+        </div>
+
+        <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
+      </header>
+
+      <section className="border-t border-zinc-800 pt-6">
+        <div className="mb-5">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="mt-2 h-4 w-72 max-w-full" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-9 w-9 rounded-lg" />
+              </div>
+              <Skeleton className="mt-4 h-8 w-32 max-w-full" />
+              <Skeleton className="mt-3 h-3 w-40 max-w-full" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="border-t border-zinc-800 pt-6">
+        <div className="mb-5">
+          <Skeleton className="h-6 w-44" />
+          <Skeleton className="mt-2 h-4 w-24" />
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <Skeleton
+                key={index}
+                className={`h-9 rounded-lg ${index === 0 ? "w-36" : "w-32"}`}
+              />
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Skeleton className="h-11 min-w-0 flex-1 rounded-lg" />
+            <Skeleton className="h-11 w-full rounded-lg sm:w-52" />
+          </div>
+        </div>
+
+        <TransactionTableSkeleton />
+      </section>
+    </div>
+  );
+}
 
 export default function TransactionsPage() {
   const { serverId } = useParams<{ serverId: string }>();
@@ -128,104 +237,7 @@ export default function TransactionsPage() {
   const timezone = server?.timezone ?? "Asia/Manila";
 
   if (loading && !server && !error) {
-    return (
-      <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-        <div className="mb-8 flex items-center gap-2">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-3 w-2" />
-          <Skeleton className="h-4 w-28" />
-        </div>
-
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="w-full">
-            <Skeleton className="h-8 w-44 sm:h-9" />
-            <Skeleton className="mt-3 h-4 w-64 max-w-full" />
-          </div>
-
-          <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
-        </header>
-
-        <section className="mt-10 border-t border-zinc-800 pt-6">
-          <div className="mb-5">
-            <Skeleton className="h-6 w-40" />
-            <Skeleton className="mt-2 h-4 w-72 max-w-full" />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div
-                key={index}
-                className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="h-9 w-9 rounded-lg" />
-                </div>
-                <Skeleton className="mt-4 h-8 w-32 max-w-full" />
-                <Skeleton className="mt-3 h-3 w-40 max-w-full" />
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-10 border-t border-zinc-800 pt-6">
-          <div className="mb-5">
-            <Skeleton className="h-6 w-44" />
-            <Skeleton className="mt-2 h-4 w-24" />
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              {Array.from({ length: 3 }).map((_, index) => (
-                <Skeleton
-                  key={index}
-                  className={`h-9 rounded-lg ${index === 0 ? "w-36" : "w-32"}`}
-                />
-              ))}
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Skeleton className="h-11 min-w-0 flex-1 rounded-lg" />
-              <Skeleton className="h-11 w-full rounded-lg sm:w-52" />
-            </div>
-          </div>
-
-          <div className="mt-5 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-            <div className="overflow-x-auto">
-              <div className="min-w-[850px]">
-                <div className="grid grid-cols-6 gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
-                  {[1, 2, 3, 4, 5, 6].map((item) => (
-                    <Skeleton
-                      key={item}
-                      className={`h-3 w-20 ${
-                        item === 5 || item === 6 ? "ml-auto" : ""
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <div
-                    key={index}
-                    className="grid grid-cols-6 items-center gap-4 border-b border-zinc-800/70 px-5 py-5 last:border-b-0"
-                  >
-                    <div className="space-y-2">
-                      <Skeleton className="h-4 w-36" />
-                      <Skeleton className="h-3 w-24" />
-                    </div>
-                    <Skeleton className="h-4 w-24" />
-                    <Skeleton className="h-4 w-28" />
-                    <Skeleton className="h-6 w-20 rounded-full" />
-                    <Skeleton className="ml-auto h-4 w-24" />
-                    <Skeleton className="ml-auto h-8 w-16 rounded-lg" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-    );
+    return <TransactionsPageSkeleton />;
   }
 
   if (error) {
@@ -249,21 +261,26 @@ export default function TransactionsPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      <div className="mb-8 flex flex-wrap items-center gap-2 text-sm text-zinc-500">
+    <div className={NARROW_PAGE_CLASS_NAME}>
+      <nav
+        aria-label="Breadcrumb"
+        className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+      >
         <Link to="/dashboard" className="transition hover:text-zinc-200">
           Dashboard
         </Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <Link
           to={`/servers/${server.id}`}
           className="max-w-[180px] truncate transition hover:text-zinc-200"
         >
           {server.name}
         </Link>
-        <span>/</span>
-        <span className="text-zinc-300">Transactions</span>
-      </div>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" className="text-zinc-300">
+          Transactions
+        </span>
+      </nav>
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
@@ -282,13 +299,13 @@ export default function TransactionsPage() {
             disabled={loading || saving}
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Plus size={17} />
+            <Plus size={17} aria-hidden="true" />
             Add income
           </button>
         )}
       </header>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5">
           <h2 className="text-lg font-semibold text-zinc-100">
             Income overview
@@ -301,7 +318,7 @@ export default function TransactionsPage() {
         <TransactionStats stats={stats} currencyCode={currencyCode} />
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-zinc-100">
@@ -326,49 +343,14 @@ export default function TransactionsPage() {
             onSearchChange={setSearch}
           />
 
-          {loading ? (
-            <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-              <div className="overflow-x-auto">
-                <div className="min-w-[850px]">
-                  <div className="grid grid-cols-6 gap-4 border-b border-zinc-800 bg-zinc-900/70 px-5 py-4">
-                    {[1, 2, 3, 4, 5, 6].map((item) => (
-                      <Skeleton
-                        key={item}
-                        className={`h-3 w-20 ${
-                          item === 5 || item === 6 ? "ml-auto" : ""
-                        }`}
-                      />
-                    ))}
-                  </div>
-
-                  {Array.from({ length: 5 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className="grid grid-cols-6 items-center gap-4 border-b border-zinc-800/70 px-5 py-5 last:border-b-0"
-                    >
-                      <div className="space-y-2">
-                        <Skeleton className="h-4 w-36" />
-                        <Skeleton className="h-3 w-24" />
-                      </div>
-                      <Skeleton className="h-4 w-24" />
-                      <Skeleton className="h-4 w-28" />
-                      <Skeleton className="h-6 w-20 rounded-full" />
-                      <Skeleton className="ml-auto h-4 w-24" />
-                      <Skeleton className="ml-auto h-8 w-16 rounded-lg" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <TransactionTable
-              transactions={filteredTransactions}
-              currencyCode={currencyCode}
-              timezone={timezone}
-              onEditManualIncome={handleEditIncome}
-              onDeleteManualIncome={handleRequestDelete}
-            />
-          )}
+          <TransactionTable
+            transactions={filteredTransactions}
+            currencyCode={currencyCode}
+            timezone={timezone}
+            canManageIncome={canManageIncome}
+            onEditManualIncome={handleEditIncome}
+            onDeleteManualIncome={handleRequestDelete}
+          />
         </div>
       </section>
 
@@ -401,6 +383,6 @@ export default function TransactionsPage() {
           onConfirm={() => void handleConfirmDelete()}
         />
       )}
-    </main>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, LoaderCircle, Plus, Shield, Trash2, X } from "lucide-react";
+
 import Skeleton from "../../../components/ui/Skeleton";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
@@ -73,9 +74,9 @@ function PermissionListSkeleton() {
       {Array.from({ length: 3 }).map((_, index) => (
         <div
           key={index}
-          className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4"
+          className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4"
         >
-          <Skeleton className="mb-4 h-4 w-28" />
+          <Skeleton className="h-4 w-28" />
 
           <div className="grid gap-2 sm:grid-cols-2">
             {Array.from({ length: 4 }).map((_, permissionIndex) => (
@@ -125,9 +126,81 @@ export default function RolesPermissions({
   const [roleToDelete, setRoleToDelete] = useState<ServerRole | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const dialogRef = useRef<HTMLElement>(null);
+  const closeEditorRef = useRef(onResetRoleForm);
+  const editorBusyRef = useRef(false);
+
+  closeEditorRef.current = onResetRoleForm;
+  editorBusyRef.current = savingRole || loadingRolePermissions;
+
   useBodyScrollLock(showRoleForm || roleToDelete !== null);
 
   const selectedRole = roles.find((role) => role.id === editingRoleId);
+
+  useEffect(() => {
+    if (!showRoleForm) return;
+
+    const previousActiveElement = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+
+    const focusableSelector = [
+      "a[href]",
+      "button:not([disabled])",
+      "input:not([disabled])",
+      "select:not([disabled])",
+      "textarea:not([disabled])",
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(",");
+
+    const focusFirstElement = () => {
+      const focusableElements =
+        dialog?.querySelectorAll<HTMLElement>(focusableSelector);
+
+      focusableElements?.[0]?.focus();
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (!editorBusyRef.current) {
+          event.preventDefault();
+          closeEditorRef.current();
+        }
+
+        return;
+      }
+
+      if (event.key !== "Tab" || !dialog) return;
+
+      const focusableElements = Array.from(
+        dialog.querySelectorAll<HTMLElement>(focusableSelector),
+      );
+
+      if (focusableElements.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+    };
+
+    focusFirstElement();
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      previousActiveElement?.focus();
+    };
+  }, [showRoleForm]);
 
   async function handleConfirmDelete() {
     if (!roleToDelete || deleting) return;
@@ -151,102 +224,114 @@ export default function RolesPermissions({
   }
 
   return (
-    <>
-      <section className="mt-10 border-t border-zinc-800 pt-6">
-        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <Shield size={17} className="text-zinc-400" />
-              <h2 className="text-lg font-semibold text-zinc-100">
-                Roles and permissions
-              </h2>
-            </div>
-            <p className="mt-1 text-sm text-zinc-500">
-              Configure staff roles and control what each role can access.
-            </p>
+    <section
+      aria-labelledby="roles-permissions-heading"
+      className="space-y-5 border-t border-zinc-800 pt-6"
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Shield size={17} aria-hidden="true" className="text-zinc-400" />
+            <h2
+              id="roles-permissions-heading"
+              className="text-lg font-semibold text-zinc-100"
+            >
+              Roles and permissions
+            </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenCreateRole}
-            disabled={rolesLoading}
-            className={`${buttonClassName} bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
-          >
-            <Plus size={16} />
-            Create custom role
-          </button>
+          <p className="text-sm text-zinc-500">
+            Configure staff roles and control what each role can access.
+          </p>
         </div>
 
-        {rolesLoading ? (
-          <RoleCardsSkeleton />
-        ) : roles.length === 0 ? (
-          <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-700 bg-zinc-900/20 px-5 text-center">
-            <Shield size={25} className="text-zinc-600" />
-            <p className="mt-3 text-sm font-medium text-zinc-300">
-              No roles found
-            </p>
-            <p className="mt-1 text-xs text-zinc-500">
-              Create a custom role to get started.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {roles.map((role) => (
-              <article
-                key={role.id}
-                className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-400/10 text-emerald-400">
-                    <Shield size={17} />
-                  </div>
+        <button
+          type="button"
+          onClick={onOpenCreateRole}
+          disabled={rolesLoading}
+          className={`${buttonClassName} bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Create custom role
+        </button>
+      </div>
 
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-semibold text-zinc-100">
-                      {role.name}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-zinc-500">
-                      {role.is_system ? "Built-in role" : "Custom role"}
-                    </p>
-                  </div>
+      {rolesLoading ? (
+        <RoleCardsSkeleton />
+      ) : roles.length === 0 ? (
+        <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-700 bg-zinc-900/20 px-5 text-center">
+          <Shield size={25} aria-hidden="true" className="text-zinc-600" />
+          <p className="mt-3 text-sm font-medium text-zinc-300">
+            No roles found
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Create a custom role to get started.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {roles.map((role) => (
+            <article
+              key={role.id}
+              className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div
+                  aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-400/10 text-emerald-400"
+                >
+                  <Shield size={17} />
                 </div>
 
-                <p className="mt-4 min-h-10 flex-1 text-sm leading-relaxed text-zinc-400">
-                  {role.description || "No description provided."}
-                </p>
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-semibold text-zinc-100">
+                    {role.name}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    {role.is_system ? "Built-in role" : "Custom role"}
+                  </p>
+                </div>
+              </div>
 
-                <div className="mt-4 flex items-center gap-2 border-t border-zinc-800 pt-3">
+              <p className="mt-4 min-h-10 flex-1 text-sm leading-relaxed text-zinc-400">
+                {role.description || "No description provided."}
+              </p>
+
+              <div className="mt-4 flex items-center gap-2 border-t border-zinc-800 pt-3">
+                <button
+                  type="button"
+                  onClick={() => onOpenRoleEditor(role)}
+                  className="inline-flex flex-1 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900/50 px-3 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+                >
+                  Edit permissions
+                </button>
+
+                {!role.is_system && (
                   <button
                     type="button"
-                    onClick={() => onOpenRoleEditor(role)}
-                    className="inline-flex flex-1 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900/50 px-3 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+                    onClick={() => setRoleToDelete(role)}
+                    disabled={
+                      deletingRoleId === role.id || roleToDelete !== null
+                    }
+                    aria-label={`Delete ${role.name}`}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-red-500/20 text-red-300 transition hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Edit permissions
+                    {deletingRoleId === role.id ? (
+                      <LoaderCircle
+                        size={16}
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    ) : (
+                      <Trash2 size={16} aria-hidden="true" />
+                    )}
                   </button>
-
-                  {!role.is_system && (
-                    <button
-                      type="button"
-                      onClick={() => setRoleToDelete(role)}
-                      disabled={
-                        deletingRoleId === role.id || roleToDelete !== null
-                      }
-                      aria-label={`Delete ${role.name}`}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-red-500/20 text-red-300 transition hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {deletingRoleId === role.id ? (
-                        <LoaderCircle size={16} className="animate-spin" />
-                      ) : (
-                        <Trash2 size={16} />
-                      )}
-                    </button>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
 
       {showRoleForm && (
         <div
@@ -263,10 +348,12 @@ export default function RolesPermissions({
           }}
         >
           <section
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="role-editor-title"
-            className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl"
+            tabIndex={-1}
+            className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl outline-none"
           >
             <div className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800 p-5 sm:p-6">
               <div>
@@ -288,7 +375,7 @@ export default function RolesPermissions({
                 aria-label="Close role editor"
                 className="shrink-0 rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:opacity-50"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
 
@@ -330,16 +417,17 @@ export default function RolesPermissions({
                 </label>
               </div>
 
-              <div>
-                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
+              <div className="space-y-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="space-y-1">
                     <h4 className="text-sm font-semibold text-zinc-100">
                       Permissions
                     </h4>
-                    <p className="mt-1 text-sm text-zinc-500">
+                    <p className="text-sm text-zinc-500">
                       Select the actions this role is allowed to perform.
                     </p>
                   </div>
+
                   <span className="text-xs font-medium tabular-nums text-emerald-300">
                     {selectedPermissions.length} selected
                   </span>
@@ -357,9 +445,9 @@ export default function RolesPermissions({
                       ([category, categoryPermissions]) => (
                         <div
                           key={category}
-                          className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4"
+                          className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4"
                         >
-                          <h5 className="mb-3 text-sm font-semibold capitalize text-zinc-200">
+                          <h5 className="text-sm font-semibold capitalize text-zinc-200">
                             {category.replaceAll("_", " ")}
                           </h5>
 
@@ -383,7 +471,7 @@ export default function RolesPermissions({
                                       )
                                     }
                                     disabled={savingRole}
-                                    className="mt-1 h-4 w-4 shrink-0 accent-emerald-400"
+                                    className="mt-1 h-4 w-4 shrink-0 accent-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
                                   />
 
                                   <span className="min-w-0">
@@ -428,9 +516,13 @@ export default function RolesPermissions({
                 className={`${buttonClassName} bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
               >
                 {savingRole ? (
-                  <LoaderCircle size={16} className="animate-spin" />
+                  <LoaderCircle
+                    size={16}
+                    aria-hidden="true"
+                    className="animate-spin"
+                  />
                 ) : (
-                  <Check size={16} />
+                  <Check size={16} aria-hidden="true" />
                 )}
                 {editingRoleId ? "Save changes" : "Create role"}
               </button>
@@ -453,6 +545,6 @@ export default function RolesPermissions({
           onConfirm={() => void handleConfirmDelete()}
         />
       )}
-    </>
+    </section>
   );
 }

@@ -33,7 +33,7 @@ function formatDate(value: string) {
 
 function StaffListSkeleton({ isOwner }: { isOwner: boolean }) {
   return (
-    <div className="divide-y divide-zinc-800/70">
+    <div className="divide-y divide-zinc-800/70" aria-hidden="true">
       {Array.from({ length: 3 }).map((_, index) => (
         <div
           key={index}
@@ -83,12 +83,20 @@ export default function StaffMembers({
   const isLoading = loading || checkingOwnership;
 
   return (
-    <section className="mt-10 border-t border-zinc-800 pt-6">
+    <section aria-labelledby="staff-members-heading">
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-100">Staff members</h2>
+          <h2
+            id="staff-members-heading"
+            className="text-lg font-semibold text-zinc-100"
+          >
+            Staff members
+          </h2>
 
-          <div className="mt-1 min-h-5 text-sm text-zinc-500">
+          <div
+            className="mt-1 min-h-5 text-sm text-zinc-500"
+            aria-live="polite"
+          >
             {isLoading ? (
               <Skeleton className="h-4 w-36" />
             ) : (
@@ -106,6 +114,7 @@ export default function StaffMembers({
         <div className="relative w-full sm:max-w-xs">
           <Search
             size={16}
+            aria-hidden="true"
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
           />
           <input
@@ -119,16 +128,19 @@ export default function StaffMembers({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+      <div
+        className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40"
+        aria-busy={isLoading}
+      >
         {isLoading ? (
           <StaffListSkeleton isOwner={isOwner} />
         ) : error ? (
-          <div className="p-8 text-center">
+          <div className="p-8 text-center" role="alert">
             <p className="text-sm text-red-300">{error}</p>
           </div>
         ) : filteredStaff.length === 0 ? (
           <div className="flex min-h-48 flex-col items-center justify-center px-5 text-center">
-            <Users size={26} className="text-zinc-600" />
+            <Users size={26} aria-hidden="true" className="text-zinc-600" />
             <p className="mt-3 text-sm font-medium text-zinc-300">
               {staff.length === 0
                 ? "No staff members yet"
@@ -153,7 +165,10 @@ export default function StaffMembers({
                   className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-emerald-400/10 bg-emerald-400/10 text-sm font-semibold text-emerald-300">
+                    <div
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-emerald-400/10 bg-emerald-400/10 text-sm font-semibold text-emerald-300"
+                    >
                       {member.username.charAt(0).toUpperCase()}
                     </div>
 

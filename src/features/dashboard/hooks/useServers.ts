@@ -1,7 +1,9 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
+
+export type ServerAccessType = "owner" | "staff" | "player";
 
 export type ServerRecord = {
   id: string;
@@ -14,6 +16,7 @@ export type ServerRecord = {
   status: string;
   created_at: string;
   owner_username: string;
+  access_type: ServerAccessType;
 };
 
 export type CreateServerInput = {
@@ -81,7 +84,7 @@ export function useServers() {
   const userId = user?.id;
   const queryClient = useQueryClient();
 
-  const queryKey = ["servers", userId] as const;
+  const queryKey = useMemo(() => ["servers", userId] as const, [userId]);
 
   const {
     data: servers = [],
@@ -105,7 +108,6 @@ export function useServers() {
     await refetch();
   }, [refetch]);
 
-  // Keep the server list synchronized with database changes.
   useEffect(() => {
     if (!userId) return;
 
@@ -138,9 +140,8 @@ export function useServers() {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [userId, queryClient]);
+  }, [userId, queryClient, queryKey]);
 
-  // Refresh when returning to the browser tab.
   useEffect(() => {
     if (!userId) return;
 
@@ -155,7 +156,7 @@ export function useServers() {
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [userId, queryClient]);
+  }, [userId, queryClient, queryKey]);
 
   const createServer = useCallback(
     async (input: CreateServerInput): Promise<string | null> => {

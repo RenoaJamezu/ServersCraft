@@ -15,6 +15,7 @@ import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 import PaymentFilters from "./components/PaymentFilters";
 import PaymentRecordCard from "./components/PaymentRecordCard";
 import PaymentStatCard from "./components/PaymentStatCard";
+import PaymentDetailsModal from "./components/PaymentDetailsModal";
 import ReceiptModal from "./components/ReceiptModal";
 import { usePayments } from "./hooks/usePayments";
 import { formatPaymentMoney, type PaymentRecord } from "./utils/paymentHelpers";
@@ -126,9 +127,13 @@ function getApprovalDescription(
   currency: string,
 ) {
   const amount = formatPaymentMoney(Number(payment.amount), currency);
-  const offerName = payment.offer_name_snapshot || payment.offer_type_snapshot;
-
   const paymentSummary = `Are you sure you want to approve ${playerName}'s payment of ${amount}`;
+
+  if (payment.checkout_type === "offer_checkout") {
+    return `${paymentSummary}? Approval processes each purchased offer independently. Membership approval through this checkout does not automatically grant Minecraft game access.`;
+  }
+
+  const offerName = payment.offer_name_snapshot || payment.offer_type_snapshot;
 
   switch (payment.offer_type_snapshot) {
     case "subscription":
@@ -152,6 +157,9 @@ export default function PaymentsPage() {
   const [paymentToApprove, setPaymentToApprove] =
     useState<PaymentRecord | null>(null);
   const [paymentToReject, setPaymentToReject] = useState<PaymentRecord | null>(
+    null,
+  );
+  const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(
     null,
   );
   const [rejectionReason, setRejectionReason] = useState("");
@@ -187,6 +195,14 @@ export default function PaymentsPage() {
     paymentToReject && busyPaymentId === paymentToReject.id,
   );
 
+  const selectedReceiptLoading = Boolean(
+    selectedPayment && receiptLoadingId === selectedPayment.id,
+  );
+
+  function getPlayer(payment: PaymentRecord) {
+    return payment.player_id ? players[payment.player_id] : players[payment.id];
+  }
+
   function closeApprovalDialog() {
     if (isApproving) return;
     setPaymentToApprove(null);
@@ -196,6 +212,21 @@ export default function PaymentsPage() {
     if (isRejecting) return;
     setPaymentToReject(null);
     setRejectionReason("");
+  }
+
+  function closeDetailsModal() {
+    setSelectedPayment(null);
+    setReceiptUrl("");
+  }
+
+  function openPaymentDetails(payment: PaymentRecord) {
+    setError("");
+    setReceiptUrl("");
+    setSelectedPayment(payment);
+
+    if (canViewReceipt && payment.receipt_path) {
+      void handleViewReceipt(payment);
+    }
   }
 
   async function submitApproval() {
@@ -365,9 +396,7 @@ export default function PaymentsPage() {
               <PaymentRecordCard
                 key={payment.id}
                 payment={payment}
-                player={
-                  payment.player_id ? players[payment.player_id] : undefined
-                }
+                player={getPlayer(payment)}
                 currency={server.currency_code}
                 busy={busyPaymentId === payment.id}
                 receiptLoading={receiptLoadingId === payment.id}
@@ -385,7 +414,11 @@ export default function PaymentsPage() {
                   setPaymentToReject(record);
                   setRejectionReason("");
                 }}
-                onViewReceipt={(record) => void handleViewReceipt(record)}
+                onViewReceipt={(record) => {
+                  if (selectedPayment) return;
+                  void handleViewReceipt(record);
+                }}
+                onViewDetails={openPaymentDetails}
               />
             ))}
           </div>
@@ -397,7 +430,7 @@ export default function PaymentsPage() {
           title="Approve payment"
           description={getApprovalDescription(
             paymentToApprove,
-            players[paymentToApprove.player_id || ""]?.minecraft_username ||
+            getPlayer(paymentToApprove)?.minecraft_username ||
               paymentToApprove.player_minecraft_username_snapshot ||
               "this player",
             server.currency_code || "PHP",
@@ -415,7 +448,7 @@ export default function PaymentsPage() {
         <ConfirmDialog
           title="Reject payment"
           description={`You're rejecting ${
-            players[paymentToReject.player_id || ""]?.minecraft_username ||
+            getPlayer(paymentToReject)?.minecraft_username ||
             paymentToReject.player_minecraft_username_snapshot ||
             "this player"
           }'s payment of ${formatPaymentMoney(
@@ -460,7 +493,25 @@ export default function PaymentsPage() {
         </ConfirmDialog>
       )}
 
-      <ReceiptModal receiptUrl={receiptUrl} onClose={() => setReceiptUrl("")} />
+      {selectedPayment && (
+        <PaymentDetailsModal
+          payment={selectedPayment}
+          player={getPlayer(selectedPayment)}
+          currency={server.currency_code || "PHP"}
+          receiptUrl={receiptUrl}
+          receiptLoading={selectedReceiptLoading}
+          canViewReceipt={canViewReceipt}
+          onViewReceipt={(payment) => void handleViewReceipt(payment)}
+          onClose={closeDetailsModal}
+        />
+      )}
+
+      {!selectedPayment && (
+        <ReceiptModal
+          receiptUrl={receiptUrl}
+          onClose={() => setReceiptUrl("")}
+        />
+      )}
     </div>
   );
 }

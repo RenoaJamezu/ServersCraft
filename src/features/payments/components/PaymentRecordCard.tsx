@@ -12,12 +12,17 @@ import PaymentInfoItem from "./PaymentInfoItem";
 import {
   formatPaymentDate,
   formatPaymentMoney,
+  type PaymentItemRecord,
   type PaymentRecord,
   type PlayerRecord,
 } from "../utils/paymentHelpers";
 
+type PaymentRecordWithItems = PaymentRecord & {
+  items?: PaymentItemRecord[];
+};
+
 type PaymentRecordCardProps = {
-  payment: PaymentRecord;
+  payment: PaymentRecordWithItems;
   player?: PlayerRecord;
   currency: string;
   busy: boolean;
@@ -28,6 +33,7 @@ type PaymentRecordCardProps = {
   onApprove: (payment: PaymentRecord) => void;
   onReject: (payment: PaymentRecord) => void;
   onViewReceipt: (payment: PaymentRecord) => void;
+  onViewDetails: (payment: PaymentRecord) => void;
 };
 
 function getOfferTypeLabel(type: PaymentRecord["offer_type_snapshot"]) {
@@ -45,29 +51,6 @@ function getOfferTypeLabel(type: PaymentRecord["offer_type_snapshot"]) {
   }
 }
 
-function formatOfferDuration(payment: PaymentRecord) {
-  const { duration_type_snapshot: type, duration_value_snapshot: value } =
-    payment;
-
-  if (!type) return null;
-  if (type === "lifetime") return "Lifetime";
-  if (!value || value <= 0) return null;
-
-  const unit = type === "days" ? "day" : "month";
-
-  return `${value} ${unit}${value === 1 ? "" : "s"}`;
-}
-
-function formatCoverageDate(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-
-  if (!year || !month || !day) return value;
-
-  return new Intl.DateTimeFormat("en-PH", {
-    dateStyle: "medium",
-  }).format(new Date(year, month - 1, day));
-}
-
 export default function PaymentRecordCard({
   payment,
   player,
@@ -80,23 +63,13 @@ export default function PaymentRecordCard({
   onApprove,
   onReject,
   onViewReceipt,
+  onViewDetails,
 }: PaymentRecordCardProps) {
+  const isMultiOfferCheckout = payment.checkout_type === "offer_checkout";
+  const items = payment.items ?? [];
+
   const canReviewPendingPayment =
     payment.status === "pending" && (canApprove || canReject);
-
-  const isOfferPayment = Boolean(payment.offer_type_snapshot);
-  const offerDuration = formatOfferDuration(payment);
-
-  const buyerInput = payment.buyer_input_snapshot?.trim() || "";
-  const hasPerUnitPricing = payment.pricing_model_snapshot === "per_unit";
-
-  const hasCustomizationDetails = Boolean(
-    buyerInput ||
-    (hasPerUnitPricing &&
-      (payment.unit_price_snapshot != null ||
-        payment.quantity_snapshot != null ||
-        payment.unit_label_snapshot)),
-  );
 
   const playerMinecraftUsername =
     player?.minecraft_username ||
@@ -110,6 +83,16 @@ export default function PaymentRecordCard({
 
   const actionButtonClassName =
     "inline-flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50";
+
+  const checkoutLabel = isMultiOfferCheckout
+    ? `Offer checkout · ${items.length || "Multiple"} ${
+        items.length === 1 ? "item" : "items"
+      }`
+    : getOfferTypeLabel(payment.offer_type_snapshot);
+
+  const checkoutDescription = isMultiOfferCheckout
+    ? items.map((item) => item.offer_name_snapshot).join(", ")
+    : payment.offer_name_snapshot;
 
   return (
     <article className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 transition-colors hover:border-zinc-700 sm:p-6">
@@ -134,16 +117,16 @@ export default function PaymentRecordCard({
 
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="rounded-md border border-zinc-700 bg-zinc-800/70 px-2 py-1 text-xs font-medium text-zinc-300">
-              {getOfferTypeLabel(payment.offer_type_snapshot)}
+              {checkoutLabel}
             </span>
             <p className="text-xs text-zinc-500">
               Submitted {formatPaymentDate(payment.created_at)}
             </p>
           </div>
 
-          {payment.offer_name_snapshot && (
+          {checkoutDescription && (
             <p className="mt-3 break-words text-sm font-medium text-zinc-200">
-              {payment.offer_name_snapshot}
+              {checkoutDescription}
             </p>
           )}
         </div>
@@ -162,45 +145,6 @@ export default function PaymentRecordCard({
           value={payment.payment_method}
         />
 
-        {isOfferPayment ? (
-          <>
-            {offerDuration && (
-              <PaymentInfoItem label="Offer duration" value={offerDuration} />
-            )}
-
-            {payment.offer_price_snapshot != null && (
-              <PaymentInfoItem
-                label="Offer price"
-                value={formatPaymentMoney(
-                  Number(payment.offer_price_snapshot),
-                  currency,
-                )}
-              />
-            )}
-          </>
-        ) : (
-          <>
-            {payment.months_purchased != null && (
-              <PaymentInfoItem
-                label="Months purchased"
-                value={`${payment.months_purchased} ${
-                  payment.months_purchased === 1 ? "month" : "months"
-                }`}
-              />
-            )}
-
-            {payment.monthly_fee_snapshot != null && (
-              <PaymentInfoItem
-                label="Monthly fee at payment"
-                value={formatPaymentMoney(
-                  Number(payment.monthly_fee_snapshot),
-                  currency,
-                )}
-              />
-            )}
-          </>
-        )}
-
         <PaymentInfoItem
           label="Reference"
           value={payment.payment_reference || "—"}
@@ -212,90 +156,67 @@ export default function PaymentRecordCard({
             value={formatPaymentDate(payment.reviewed_at)}
           />
         )}
-      </div>
 
-      {hasCustomizationDetails && (
-        <div className="mt-5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-4">
-          <div>
-            <p className="text-sm font-semibold text-emerald-300">
-              Buyer customization
-            </p>
-            <p className="mt-1 text-xs leading-5 text-zinc-400">
-              Details submitted by the player with this purchase.
-            </p>
-          </div>
+        {!isMultiOfferCheckout && (
+          <>
+            {payment.offer_type_snapshot ? (
+              <>
+                {payment.duration_type_snapshot === "lifetime" && (
+                  <PaymentInfoItem label="Offer duration" value="Lifetime" />
+                )}
 
-          {buyerInput && (
-            <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/60 p-3">
-              <p className="text-xs font-medium text-zinc-500">
-                Player&apos;s input
-              </p>
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-200">
-                {buyerInput}
-              </p>
-            </div>
-          )}
-
-          {hasPerUnitPricing && (
-            <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3">
-              {payment.unit_price_snapshot != null && (
-                <PaymentInfoItem
-                  label="Unit price"
-                  value={formatPaymentMoney(
-                    Number(payment.unit_price_snapshot),
-                    currency,
+                {payment.duration_type_snapshot &&
+                  payment.duration_type_snapshot !== "lifetime" &&
+                  payment.duration_value_snapshot != null && (
+                    <PaymentInfoItem
+                      label="Offer duration"
+                      value={`${payment.duration_value_snapshot} ${
+                        payment.duration_type_snapshot === "days"
+                          ? payment.duration_value_snapshot === 1
+                            ? "day"
+                            : "days"
+                          : payment.duration_value_snapshot === 1
+                            ? "month"
+                            : "months"
+                      }`}
+                    />
                   )}
-                />
-              )}
 
-              {payment.quantity_snapshot != null && (
-                <PaymentInfoItem
-                  label="Quantity"
-                  value={String(payment.quantity_snapshot)}
-                />
-              )}
+                {payment.offer_price_snapshot != null && (
+                  <PaymentInfoItem
+                    label="Offer price"
+                    value={formatPaymentMoney(
+                      Number(payment.offer_price_snapshot),
+                      currency,
+                    )}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                {payment.months_purchased != null && (
+                  <PaymentInfoItem
+                    label="Months purchased"
+                    value={`${payment.months_purchased} ${
+                      payment.months_purchased === 1 ? "month" : "months"
+                    }`}
+                  />
+                )}
 
-              {payment.unit_label_snapshot && (
-                <PaymentInfoItem
-                  label="Unit"
-                  value={payment.unit_label_snapshot}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {payment.offer_description_snapshot && (
-        <div className="mt-5 rounded-lg border border-zinc-800 bg-zinc-950/40 p-4">
-          <p className="text-xs font-medium text-zinc-500">Offer description</p>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-300">
-            {payment.offer_description_snapshot}
-          </p>
-        </div>
-      )}
-
-      {payment.subscription_period && (
-        <div className="mt-5 rounded-lg border border-sky-500/20 bg-sky-500/5 p-4">
-          <p className="text-sm font-semibold text-sky-300">
-            Subscription period
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-4">
-            <PaymentInfoItem
-              label="Starts"
-              value={formatCoverageDate(payment.subscription_period.starts_at)}
-            />
-            <PaymentInfoItem
-              label="Expires"
-              value={formatCoverageDate(payment.subscription_period.expires_at)}
-            />
-          </div>
-          <p className="mt-3 text-xs leading-5 text-zinc-400">
-            This subscription provides its configured benefit only. It does not
-            grant Minecraft server access.
-          </p>
-        </div>
-      )}
+                {payment.monthly_fee_snapshot != null && (
+                  <PaymentInfoItem
+                    label="Monthly fee at payment"
+                    value={formatPaymentMoney(
+                      Number(payment.monthly_fee_snapshot),
+                      currency,
+                    )}
+                  />
+                )}
+              </>
+            )}
+          </>
+        )}
+      </div>
 
       {payment.description && (
         <div className="mt-5 rounded-lg border border-zinc-800 bg-zinc-950/40 p-4">
@@ -306,17 +227,16 @@ export default function PaymentRecordCard({
         </div>
       )}
 
-      {payment.rejection_reason && (
-        <div className="mt-5 rounded-lg border border-red-500/20 bg-red-500/5 p-4">
-          <p className="text-xs font-medium text-red-400">Rejection reason</p>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-300">
-            {payment.rejection_reason}
-          </p>
-        </div>
-      )}
-
-      {(canViewReceipt || canReviewPendingPayment) && (
+      {(canViewReceipt || canReviewPendingPayment || true) && (
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-5">
+          <button
+            type="button"
+            onClick={() => onViewDetails(payment)}
+            className={`${actionButtonClassName} border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-600 hover:text-white`}
+          >
+            View details
+          </button>
+
           {canViewReceipt && (
             <button
               type="button"

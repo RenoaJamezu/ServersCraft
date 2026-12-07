@@ -9,9 +9,11 @@ import { showError, showSuccess } from "../../../utils/toast";
 import {
   getPaymentErrorMessage,
   type PaymentFilter,
+  type PaymentItemRecord,
   type PaymentRecord,
   type PlayerRecord,
   type ServerRecord,
+  type SubscriptionPaymentPeriod,
 } from "../utils/paymentHelpers";
 
 type ServerPermission = {
@@ -20,20 +22,19 @@ type ServerPermission = {
 
 type SubscriptionPeriodRecord = {
   payment_id: string;
+  payment_item_id: string | null;
   starts_at: string;
   expires_at: string;
 };
 
-type PaymentWithSubscriptionPeriod = PaymentRecord & {
-  subscription_period: {
-    starts_at: string;
-    expires_at: string;
-  } | null;
+export type PaymentWithDetails = PaymentRecord & {
+  subscription_period: SubscriptionPaymentPeriod | null;
+  items: PaymentItemRecord[];
 };
 
 type PaymentsData = {
   server: ServerRecord;
-  payments: PaymentWithSubscriptionPeriod[];
+  payments: PaymentWithDetails[];
   players: Record<string, PlayerRecord>;
   permissions: string[];
   isOwner: boolean;
@@ -122,7 +123,7 @@ export function usePayments() {
       const { data: paymentData, error: paymentError } = await supabase
         .from("server_payments")
         .select(
-          "id, server_id, player_id, player_id_snapshot, player_user_id_snapshot, player_minecraft_username_snapshot, player_discord_username_snapshot, amount, monthly_fee_snapshot, months_purchased, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, pricing_model_snapshot, pricing_input_type_snapshot, unit_price_snapshot, quantity_snapshot, unit_label_snapshot, buyer_input_snapshot, total_price_snapshot, payment_method, payment_reference, status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
+          "id, server_id, player_id, player_id_snapshot, player_user_id_snapshot, player_minecraft_username_snapshot, player_discord_username_snapshot, amount, monthly_fee_snapshot, months_purchased, checkout_type, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, pricing_model_snapshot, pricing_input_type_snapshot, unit_price_snapshot, quantity_snapshot, unit_label_snapshot, buyer_input_snapshot, total_price_snapshot, payment_method, payment_reference, status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
         )
         .eq("server_id", serverId)
         .order("created_at", { ascending: false });
@@ -131,39 +132,62 @@ export function usePayments() {
 
       const records = (paymentData ?? []) as PaymentRecord[];
 
+      const { data: itemData, error: itemError } = await supabase
+        .from("server_payment_items")
+        .select(
+          "id, server_id, payment_id, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, pricing_model_snapshot, pricing_input_type_snapshot, unit_price_snapshot, quantity_snapshot, unit_label_snapshot, buyer_input_snapshot, total_price_snapshot, player_id_snapshot, player_user_id_snapshot, player_minecraft_username_snapshot, player_discord_username_snapshot, created_at",
+        )
+        .eq("server_id", serverId);
+
+      if (itemError) throw itemError;
+
+      const itemsByPayment = new Map<string, PaymentItemRecord[]>();
+
+      for (const item of (itemData ?? []) as PaymentItemRecord[]) {
+        const existing = itemsByPayment.get(item.payment_id) ?? [];
+        existing.push(item);
+        itemsByPayment.set(item.payment_id, existing);
+      }
+
       const { data: subscriptionPeriodData, error: subscriptionPeriodError } =
         await supabase
           .from("server_subscription_periods")
-          .select("payment_id, starts_at, expires_at")
+          .select("payment_id, payment_item_id, starts_at, expires_at")
           .eq("server_id", serverId);
 
       if (subscriptionPeriodError) throw subscriptionPeriodError;
 
-      const subscriptionPeriodsByPayment = new Map<
-        string,
-        SubscriptionPeriodRecord
-      >();
+      const periodsByItem = new Map<string, SubscriptionPaymentPeriod>();
+      const periodsByPayment = new Map<string, SubscriptionPaymentPeriod>();
 
       for (const period of (subscriptionPeriodData ??
         []) as SubscriptionPeriodRecord[]) {
-        subscriptionPeriodsByPayment.set(period.payment_id, period);
+        const subscriptionPeriod = {
+          starts_at: period.starts_at,
+          expires_at: period.expires_at,
+        };
+
+        if (period.payment_item_id) {
+          periodsByItem.set(period.payment_item_id, subscriptionPeriod);
+        } else {
+          periodsByPayment.set(period.payment_id, subscriptionPeriod);
+        }
       }
 
-      const payments: PaymentWithSubscriptionPeriod[] = records.map(
-        (payment) => {
-          const period = subscriptionPeriodsByPayment.get(payment.id);
+      const payments: PaymentWithDetails[] = records.map((payment) => {
+        const items = (itemsByPayment.get(payment.id) ?? [])
+          .map((item) => ({
+            ...item,
+            subscription_period: periodsByItem.get(item.id) ?? null,
+          }))
+          .sort((a, b) => a.created_at.localeCompare(b.created_at));
 
-          return {
-            ...payment,
-            subscription_period: period
-              ? {
-                  starts_at: period.starts_at,
-                  expires_at: period.expires_at,
-                }
-              : null,
-          };
-        },
-      );
+        return {
+          ...payment,
+          items,
+          subscription_period: periodsByPayment.get(payment.id) ?? null,
+        };
+      });
 
       const playerIds = [
         ...new Set(
@@ -268,6 +292,16 @@ export function usePayments() {
         {
           event: "*",
           schema: "public",
+          table: "server_payment_items",
+          filter: `server_id=eq.${serverId}`,
+        },
+        invalidatePayments,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
           table: "server_subscription_periods",
           filter: `server_id=eq.${serverId}`,
         },
@@ -355,6 +389,14 @@ export function usePayments() {
         ? players[payment.player_id]
         : players[payment.id];
 
+      const itemSearchValues = payment.items.flatMap((item) => [
+        item.offer_name_snapshot,
+        item.offer_type_snapshot,
+        item.offer_description_snapshot,
+        item.buyer_input_snapshot,
+        item.unit_label_snapshot,
+      ]);
+
       return [
         player?.minecraft_username,
         player?.discord_username,
@@ -367,6 +409,7 @@ export function usePayments() {
         payment.offer_name_snapshot,
         payment.offer_type_snapshot,
         payment.buyer_input_snapshot,
+        ...itemSearchValues,
       ]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
@@ -458,12 +501,14 @@ export function usePayments() {
           );
         } else {
           const successMessage =
-            payment.offer_type_snapshot === "subscription"
-              ? "The player's subscription period is now active."
-              : payment.offer_type_snapshot === "perk" ||
-                  payment.offer_type_snapshot === "product"
-                ? "The purchase has been approved."
-                : "The player's membership payment status has been updated.";
+            payment.checkout_type === "offer_checkout"
+              ? "The checkout has been approved and its items have been processed."
+              : payment.offer_type_snapshot === "subscription"
+                ? "The player's subscription period is now active."
+                : payment.offer_type_snapshot === "perk" ||
+                    payment.offer_type_snapshot === "product"
+                  ? "The purchase has been approved."
+                  : "The player's membership payment status has been updated.";
 
           showSuccess("Payment approved", successMessage);
         }

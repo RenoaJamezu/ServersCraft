@@ -122,7 +122,7 @@ export function usePayments() {
       const { data: paymentData, error: paymentError } = await supabase
         .from("server_payments")
         .select(
-          "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, payment_method, payment_reference, status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
+          "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, pricing_model_snapshot, pricing_input_type_snapshot, unit_price_snapshot, quantity_snapshot, unit_label_snapshot, buyer_input_snapshot, total_price_snapshot, payment_method, payment_reference, status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
         )
         .eq("server_id", serverId)
         .order("created_at", { ascending: false });
@@ -339,6 +339,7 @@ export function usePayments() {
         payment.rejection_reason,
         payment.offer_name_snapshot,
         payment.offer_type_snapshot,
+        payment.buyer_input_snapshot,
       ]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));

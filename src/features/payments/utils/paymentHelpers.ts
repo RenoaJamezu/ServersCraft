@@ -10,6 +10,10 @@ export type PaymentOfferType =
 
 export type PaymentDurationType = "days" | "months" | "lifetime";
 
+export type PaymentPricingModel = "fixed" | "per_unit";
+
+export type PaymentPricingInputType = "none" | "text" | "quantity";
+
 export type SubscriptionPaymentPeriod = {
   starts_at: string;
   expires_at: string;
@@ -33,6 +37,15 @@ export type PaymentRecord = {
   offer_description_snapshot?: string | null;
   duration_type_snapshot?: PaymentDurationType | null;
   duration_value_snapshot?: number | null;
+
+  // Immutable pricing and buyer customization details.
+  pricing_model_snapshot?: PaymentPricingModel;
+  pricing_input_type_snapshot?: PaymentPricingInputType;
+  unit_price_snapshot?: number | null;
+  quantity_snapshot?: number | null;
+  unit_label_snapshot?: string | null;
+  buyer_input_snapshot?: string | null;
+  total_price_snapshot?: number | null;
 
   // Present for approved Subscription payments with a created period.
   subscription_period?: SubscriptionPaymentPeriod | null;

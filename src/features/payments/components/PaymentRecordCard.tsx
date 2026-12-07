@@ -86,6 +86,17 @@ export default function PaymentRecordCard({
   const isOfferPayment = Boolean(payment.offer_type_snapshot);
   const offerDuration = formatOfferDuration(payment);
 
+  const buyerInput = payment.buyer_input_snapshot?.trim() || "";
+  const hasPerUnitPricing = payment.pricing_model_snapshot === "per_unit";
+
+  const hasCustomizationDetails = Boolean(
+    buyerInput ||
+    (hasPerUnitPricing &&
+      (payment.unit_price_snapshot != null ||
+        payment.quantity_snapshot != null ||
+        payment.unit_label_snapshot)),
+  );
+
   const actionButtonClassName =
     "inline-flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -184,6 +195,58 @@ export default function PaymentRecordCard({
           />
         )}
       </div>
+
+      {hasCustomizationDetails && (
+        <div className="mt-5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-4">
+          <div>
+            <p className="text-sm font-semibold text-emerald-300">
+              Buyer customization
+            </p>
+            <p className="mt-1 text-xs leading-5 text-zinc-400">
+              Details submitted by the player with this purchase.
+            </p>
+          </div>
+
+          {buyerInput && (
+            <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/60 p-3">
+              <p className="text-xs font-medium text-zinc-500">
+                Player's input
+              </p>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-200">
+                {buyerInput}
+              </p>
+            </div>
+          )}
+
+          {hasPerUnitPricing && (
+            <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3">
+              {payment.unit_price_snapshot != null && (
+                <PaymentInfoItem
+                  label="Unit price"
+                  value={formatPaymentMoney(
+                    Number(payment.unit_price_snapshot),
+                    currency,
+                  )}
+                />
+              )}
+
+              {payment.quantity_snapshot != null && (
+                <PaymentInfoItem
+                  label="Quantity"
+                  value={String(payment.quantity_snapshot)}
+                />
+              )}
+
+              {payment.unit_label_snapshot && (
+                <PaymentInfoItem
+                  label="Unit"
+                  value={payment.unit_label_snapshot}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {payment.offer_description_snapshot && (
         <div className="mt-5 rounded-lg border border-zinc-800 bg-zinc-950/40 p-4">

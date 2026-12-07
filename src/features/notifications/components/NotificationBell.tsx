@@ -105,6 +105,7 @@ function NotificationItem({
 export default function NotificationBell() {
   const navigate = useNavigate();
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const markAllAsReadRef = useRef<() => Promise<boolean>>(async () => false);
 
   const [open, setOpen] = useState(false);
 
@@ -119,10 +120,12 @@ export default function NotificationBell() {
     respondToStaffInvitation,
   } = useNotifications();
 
+  markAllAsReadRef.current = markAllAsRead;
+
   useEffect(() => {
     if (!open) return;
 
-    void markAllAsRead();
+    void markAllAsReadRef.current();
 
     function handleOutsideClick(event: MouseEvent) {
       if (
@@ -146,7 +149,7 @@ export default function NotificationBell() {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [open, markAllAsRead]);
+  }, [open]);
 
   function handleNotificationClick(notification: UserNotification) {
     if (notification.notification_type === "staff_invitation") {

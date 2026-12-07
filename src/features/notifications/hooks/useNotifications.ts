@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "../../../utils/supabase";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -33,7 +33,13 @@ export type UserNotification = {
 export type StaffInvitationResponse = "accepted" | "rejected";
 
 const NOTIFICATION_LIMIT = 30;
-const NOTIFICATION_REFRESH_INTERVAL = 15_000;
+
+function sortNotifications(items: UserNotification[]) {
+  return [...items].sort(
+    (a, b) =>
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+  );
+}
 
 export function useNotifications() {
   const { user } = useAuth();
@@ -47,9 +53,27 @@ export function useNotifications() {
     string | null
   >(null);
 
+  const notificationsRef = useRef<UserNotification[]>([]);
+  const activeUserIdRef = useRef<string | undefined>(user?.id);
+  const requestVersionRef = useRef(0);
+  const markingAllAsReadRef = useRef(false);
+  const respondingInvitationIdRef = useRef<string | null>(null);
+
+  const updateNotifications = useCallback(
+    (updater: (current: UserNotification[]) => UserNotification[]) => {
+      const next = updater(notificationsRef.current);
+      notificationsRef.current = next;
+      setNotifications(next);
+    },
+    [],
+  );
+
   const loadNotifications = useCallback(
     async (silent = false) => {
-      if (!user?.id) {
+      const userId = user?.id;
+
+      if (!userId) {
+        notificationsRef.current = [];
         setNotifications([]);
         setUnreadCount(0);
         setLoading(false);
@@ -57,8 +81,11 @@ export function useNotifications() {
         return;
       }
 
-      if (!silent) setLoading(true);
-      setError(null);
+      const requestVersion = ++requestVersionRef.current;
+
+      if (!silent) {
+        setLoading(true);
+      }
 
       try {
         const [notificationsResult, unreadResult] = await Promise.all([
@@ -67,14 +94,14 @@ export function useNotifications() {
             .select(
               "id, recipient_user_id, server_id, notification_type, title, message, action_url, related_id, created_at, read_at",
             )
-            .eq("recipient_user_id", user.id)
+            .eq("recipient_user_id", userId)
             .order("created_at", { ascending: false })
             .limit(NOTIFICATION_LIMIT),
 
           supabase
             .from("notifications")
             .select("id", { count: "exact", head: true })
-            .eq("recipient_user_id", user.id)
+            .eq("recipient_user_id", userId)
             .is("read_at", null),
         ]);
 
@@ -86,51 +113,190 @@ export function useNotifications() {
           throw unreadResult.error;
         }
 
-        setNotifications(
-          (notificationsResult.data ?? []) as UserNotification[],
-        );
+        if (
+          activeUserIdRef.current !== userId ||
+          requestVersionRef.current !== requestVersion
+        ) {
+          return;
+        }
+
+        const nextNotifications = (notificationsResult.data ??
+          []) as UserNotification[];
+
+        notificationsRef.current = nextNotifications;
+        setNotifications(nextNotifications);
         setUnreadCount(unreadResult.count ?? 0);
+        setError(null);
       } catch (err) {
         console.error("Unable to load notifications:", err);
+
+        if (
+          activeUserIdRef.current !== userId ||
+          requestVersionRef.current !== requestVersion
+        ) {
+          return;
+        }
+
         setError("Unable to load notifications.");
 
         if (!silent) {
           toast.error("Unable to load notifications.");
         }
       } finally {
-        if (!silent) setLoading(false);
+        if (
+          activeUserIdRef.current === userId &&
+          requestVersionRef.current === requestVersion
+        ) {
+          if (!silent) {
+            setLoading(false);
+          }
+        }
       }
     },
     [user?.id],
   );
 
   useEffect(() => {
+    activeUserIdRef.current = user?.id;
+    requestVersionRef.current += 1;
+
     if (!user?.id) {
+      notificationsRef.current = [];
       setNotifications([]);
       setUnreadCount(0);
       setLoading(false);
+      setError(null);
       return;
     }
 
     let active = true;
-
-    const refreshSilently = () => {
-      if (active) {
-        void loadNotifications(true);
-      }
-    };
 
     const channel = supabase
       .channel(`user-notifications-${user.id}`)
       .on(
         "postgres_changes",
         {
-          event: "*",
+          event: "INSERT",
           schema: "public",
           table: "notifications",
           filter: `recipient_user_id=eq.${user.id}`,
         },
-        refreshSilently,
+        (payload) => {
+          if (!active) return;
+
+          const notification = payload.new as UserNotification;
+
+          if (
+            notificationsRef.current.some((item) => item.id === notification.id)
+          ) {
+            return;
+          }
+
+          updateNotifications((current) =>
+            sortNotifications([notification, ...current]).slice(
+              0,
+              NOTIFICATION_LIMIT,
+            ),
+          );
+
+          if (notification.read_at === null) {
+            setUnreadCount((current) => current + 1);
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "notifications",
+          filter: `recipient_user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          if (!active) return;
+
+          const updated = payload.new as UserNotification;
+          const existing = notificationsRef.current.find(
+            (item) => item.id === updated.id,
+          );
+
+          if (existing) {
+            updateNotifications((current) =>
+              sortNotifications(
+                current.map((item) =>
+                  item.id === updated.id ? updated : item,
+                ),
+              ),
+            );
+
+            if (existing.read_at === null && updated.read_at !== null) {
+              setUnreadCount((current) => Math.max(0, current - 1));
+            } else if (existing.read_at !== null && updated.read_at === null) {
+              setUnreadCount((current) => current + 1);
+            }
+
+            return;
+          }
+
+          const oldNotification = payload.old as Partial<UserNotification>;
+
+          if (
+            "read_at" in oldNotification &&
+            oldNotification.read_at === null &&
+            updated.read_at !== null
+          ) {
+            setUnreadCount((current) => Math.max(0, current - 1));
+          } else if (
+            "read_at" in oldNotification &&
+            oldNotification.read_at !== null &&
+            updated.read_at === null
+          ) {
+            setUnreadCount((current) => current + 1);
+          }
+
+          if (
+            !notificationsRef.current.some((item) => item.id === updated.id) &&
+            updated.created_at >=
+              (notificationsRef.current.at(-1)?.created_at ?? "")
+          ) {
+            updateNotifications((current) =>
+              sortNotifications([updated, ...current]).slice(
+                0,
+                NOTIFICATION_LIMIT,
+              ),
+            );
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "notifications",
+          filter: `recipient_user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          if (!active) return;
+
+          const deleted = payload.old as Partial<UserNotification>;
+
+          if (!deleted.id) return;
+
+          const existing = notificationsRef.current.find(
+            (item) => item.id === deleted.id,
+          );
+
+          if (!existing) return;
+
+          updateNotifications((current) =>
+            current.filter((item) => item.id !== deleted.id),
+          );
+
+          if (existing.read_at === null) {
+            setUnreadCount((current) => Math.max(0, current - 1));
+          }
+        },
       )
       .subscribe((status) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
@@ -140,31 +306,16 @@ export function useNotifications() {
 
     void loadNotifications();
 
-    const intervalId = window.setInterval(() => {
-      refreshSilently();
-    }, NOTIFICATION_REFRESH_INTERVAL);
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        refreshSilently();
-      }
-    };
-
-    window.addEventListener("focus", refreshSilently);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
     return () => {
       active = false;
-      window.clearInterval(intervalId);
-      window.removeEventListener("focus", refreshSilently);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      requestVersionRef.current += 1;
       void supabase.removeChannel(channel);
     };
-  }, [user?.id, loadNotifications]);
+  }, [user?.id, loadNotifications, updateNotifications]);
 
   const markAsRead = useCallback(
     async (notificationId: string) => {
-      const notification = notifications.find(
+      const notification = notificationsRef.current.find(
         (item) => item.id === notificationId,
       );
 
@@ -174,7 +325,7 @@ export function useNotifications() {
 
       const readAt = new Date().toISOString();
 
-      setNotifications((current) =>
+      updateNotifications((current) =>
         current.map((item) =>
           item.id === notificationId ? { ...item, read_at: readAt } : item,
         ),
@@ -196,12 +347,15 @@ export function useNotifications() {
 
       return true;
     },
-    [loadNotifications, notifications],
+    [loadNotifications, updateNotifications],
   );
 
   const markAllAsRead = useCallback(async () => {
-    if (!user?.id || markingAllAsRead) return false;
+    if (!user?.id || markingAllAsReadRef.current) {
+      return false;
+    }
 
+    markingAllAsReadRef.current = true;
     setMarkingAllAsRead(true);
 
     try {
@@ -211,7 +365,9 @@ export function useNotifications() {
         .eq("recipient_user_id", user.id)
         .is("read_at", null);
 
-      if (queryError) throw queryError;
+      if (queryError) {
+        throw queryError;
+      }
 
       const unreadIds = (data ?? []).map((item) => item.id);
 
@@ -222,7 +378,7 @@ export function useNotifications() {
 
       const readAt = new Date().toISOString();
 
-      setNotifications((current) =>
+      updateNotifications((current) =>
         current.map((item) =>
           item.read_at === null ? { ...item, read_at: readAt } : item,
         ),
@@ -251,9 +407,10 @@ export function useNotifications() {
       await loadNotifications(true);
       return false;
     } finally {
+      markingAllAsReadRef.current = false;
       setMarkingAllAsRead(false);
     }
-  }, [user?.id, markingAllAsRead, loadNotifications]);
+  }, [user?.id, loadNotifications, updateNotifications]);
 
   const respondToStaffInvitation = useCallback(
     async (
@@ -268,8 +425,11 @@ export function useNotifications() {
         return null;
       }
 
-      if (respondingInvitationId) return null;
+      if (respondingInvitationIdRef.current) {
+        return null;
+      }
 
+      respondingInvitationIdRef.current = notification.related_id;
       setRespondingInvitationId(notification.related_id);
 
       try {
@@ -281,7 +441,9 @@ export function useNotifications() {
           },
         );
 
-        if (rpcError) throw rpcError;
+        if (rpcError) {
+          throw rpcError;
+        }
 
         if (data !== "accepted" && data !== "rejected") {
           throw new Error("The server returned an unexpected response.");
@@ -321,10 +483,11 @@ export function useNotifications() {
         await loadNotifications(true);
         return null;
       } finally {
+        respondingInvitationIdRef.current = null;
         setRespondingInvitationId(null);
       }
     },
-    [loadNotifications, respondingInvitationId],
+    [loadNotifications],
   );
 
   return {

@@ -1,6 +1,13 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AlertCircle, ArrowLeft, Save, Settings } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Save,
+  Settings,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { Button, Input, Switch, Textarea } from "../../components/ui";
@@ -99,12 +106,15 @@ export default function ServerSettingsPage() {
     saving,
     savingGeneralSettings,
     savingPaymentEnabled,
+    savingVisibility,
     error,
     success,
     generalSettingsError,
     generalSettingsSuccess,
     paymentEnabledError,
     paymentEnabledSuccess,
+    visibilityError,
+    visibilitySuccess,
     hasChanges,
     hasGeneralSettingsChanges,
     updateServerName,
@@ -113,42 +123,39 @@ export default function ServerSettingsPage() {
     updateMonthlyFee,
     saveMonthlyFee,
     updatePaymentEnabled,
+    updateServerVisibility,
   } = useServerSettings(serverId);
 
   useEffect(() => {
-    if (generalSettingsError) {
-      toast.error(generalSettingsError);
-    }
+    if (generalSettingsError) toast.error(generalSettingsError);
   }, [generalSettingsError]);
 
   useEffect(() => {
-    if (generalSettingsSuccess) {
-      toast.success(generalSettingsSuccess);
-    }
+    if (generalSettingsSuccess) toast.success(generalSettingsSuccess);
   }, [generalSettingsSuccess]);
 
   useEffect(() => {
-    if (paymentEnabledError) {
-      toast.error(paymentEnabledError);
-    }
+    if (paymentEnabledError) toast.error(paymentEnabledError);
   }, [paymentEnabledError]);
 
   useEffect(() => {
-    if (paymentEnabledSuccess) {
-      toast.success(paymentEnabledSuccess);
-    }
+    if (paymentEnabledSuccess) toast.success(paymentEnabledSuccess);
   }, [paymentEnabledSuccess]);
 
   useEffect(() => {
-    if (error) {
-      toast.error(error);
-    }
+    if (visibilityError) toast.error(visibilityError);
+  }, [visibilityError]);
+
+  useEffect(() => {
+    if (visibilitySuccess) toast.success(visibilitySuccess);
+  }, [visibilitySuccess]);
+
+  useEffect(() => {
+    if (error) toast.error(error);
   }, [error]);
 
   useEffect(() => {
-    if (success) {
-      toast.success(success);
-    }
+    if (success) toast.success(success);
   }, [success]);
 
   if (loading) {
@@ -178,7 +185,7 @@ export default function ServerSettingsPage() {
   }
 
   const generalSettingsBusy =
-    savingGeneralSettings || saving || savingPaymentEnabled;
+    savingGeneralSettings || saving || savingPaymentEnabled || savingVisibility;
 
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
@@ -290,6 +297,60 @@ export default function ServerSettingsPage() {
             >
               {savingGeneralSettings ? "Saving..." : "Save changes"}
             </Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+        <div className="border-b border-zinc-800 px-5 py-4">
+          <h2 className="text-sm font-semibold text-zinc-100">
+            Server visibility
+          </h2>
+
+          <p className="mt-1 text-sm text-zinc-400">
+            Control whether new players can discover your server.
+          </p>
+        </div>
+
+        <div className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                {server.is_public ? (
+                  <Eye size={16} className="text-emerald-400" />
+                ) : (
+                  <EyeOff size={16} className="text-zinc-400" />
+                )}
+
+                <span className="text-sm font-medium text-zinc-200">
+                  {server.is_public
+                    ? "Visible in Discover"
+                    : "Hidden from Discover"}
+                </span>
+              </div>
+
+              <p className="mt-1.5 max-w-lg text-sm leading-6 text-zinc-400">
+                {server.is_public
+                  ? "Players can find your server in Discover and submit join applications."
+                  : "Your server is removed from Discover, and new players cannot submit join applications."}
+              </p>
+            </div>
+
+            <Switch
+              checked={server.is_public}
+              onChange={(checked) => void updateServerVisibility(checked)}
+              label="Show in Discover"
+              disabled={generalSettingsBusy}
+              loading={savingVisibility}
+            />
+          </div>
+
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950/40 p-3">
+            <p className="text-xs leading-5 text-zinc-400">
+              Hiding your server does not remove existing members or affect
+              their access. You, your staff, and existing members can continue
+              using the server.
+            </p>
           </div>
         </div>
       </section>

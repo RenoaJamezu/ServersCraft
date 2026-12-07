@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
@@ -10,10 +11,11 @@ export type ServerSettingsRecord = {
   monthly_fee: number;
   currency_code: string;
   payment_enabled: boolean;
+  is_public: boolean;
 };
 
 const SERVER_SETTINGS_COLUMNS =
-  "id, owner_user_id, name, description, monthly_fee, currency_code, payment_enabled";
+  "id, owner_user_id, name, description, monthly_fee, currency_code, payment_enabled, is_public";
 
 function getErrorMessage(error: unknown): string {
   if (
@@ -49,6 +51,7 @@ export function useServerSettings(serverId: string | undefined) {
   const [saving, setSaving] = useState(false);
   const [savingGeneralSettings, setSavingGeneralSettings] = useState(false);
   const [savingPaymentEnabled, setSavingPaymentEnabled] = useState(false);
+  const [savingVisibility, setSavingVisibility] = useState(false);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -56,6 +59,8 @@ export function useServerSettings(serverId: string | undefined) {
   const [generalSettingsSuccess, setGeneralSettingsSuccess] = useState("");
   const [paymentEnabledError, setPaymentEnabledError] = useState("");
   const [paymentEnabledSuccess, setPaymentEnabledSuccess] = useState("");
+  const [visibilityError, setVisibilityError] = useState("");
+  const [visibilitySuccess, setVisibilitySuccess] = useState("");
 
   const {
     data: server = null,
@@ -127,10 +132,13 @@ export function useServerSettings(serverId: string | undefined) {
     setGeneralSettingsSuccess("");
     setPaymentEnabledError("");
     setPaymentEnabledSuccess("");
+    setVisibilityError("");
+    setVisibilitySuccess("");
 
     setSaving(false);
     setSavingGeneralSettings(false);
     setSavingPaymentEnabled(false);
+    setSavingVisibility(false);
   }, [serverId]);
 
   // Synchronize fetched data without overwriting unsaved form edits.
@@ -446,6 +454,59 @@ export function useServerSettings(serverId: string | undefined) {
     }
   }
 
+  async function updateServerVisibility(isPublic: boolean): Promise<void> {
+    const currentServer = serverRef.current;
+    const targetServerId = serverId;
+
+    if (!currentServer || !targetServerId) return;
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
+
+    setSavingVisibility(true);
+    setVisibilityError("");
+    setVisibilitySuccess("");
+
+    try {
+      const { data, error: rpcError } = await supabase.rpc(
+        "update_server_visibility",
+        {
+          p_server_id: targetServerId,
+          p_is_public: isPublic,
+        },
+      );
+
+      if (rpcError) throw rpcError;
+
+      if (currentServerIdRef.current !== targetServerId) return;
+
+      const updated = { ...currentServer, is_public: data };
+
+      serverRef.current = updated;
+
+      queryClient.setQueryData<ServerSettingsRecord>(
+        ["server-settings", targetServerId],
+        updated,
+      );
+
+      setVisibilitySuccess(
+        data
+          ? "Server is now visible in Discover."
+          : "Server is now hidden from Discover.",
+      );
+    } catch (err) {
+      if (currentServerIdRef.current === targetServerId) {
+        setVisibilityError(getErrorMessage(err));
+      }
+    } finally {
+      releaseMutation(lock);
+
+      if (currentServerIdRef.current === targetServerId) {
+        setSavingVisibility(false);
+      }
+    }
+  }
+
   return {
     server,
     serverName,
@@ -455,12 +516,15 @@ export function useServerSettings(serverId: string | undefined) {
     saving,
     savingGeneralSettings,
     savingPaymentEnabled,
+    savingVisibility,
     error: error || (queryError ? getErrorMessage(queryError) : ""),
     success,
     generalSettingsError,
     generalSettingsSuccess,
     paymentEnabledError,
     paymentEnabledSuccess,
+    visibilityError,
+    visibilitySuccess,
     hasChanges: Number(monthlyFee) !== (server?.monthly_fee ?? 0),
     hasGeneralSettingsChanges:
       serverName.trim() !== (server?.name ?? "") ||
@@ -471,5 +535,6 @@ export function useServerSettings(serverId: string | undefined) {
     updateMonthlyFee,
     saveMonthlyFee,
     updatePaymentEnabled,
+    updateServerVisibility,
   };
 }

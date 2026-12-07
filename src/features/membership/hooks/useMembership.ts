@@ -43,6 +43,12 @@ export type SubscriptionPeriod = {
   created_at: string;
 };
 
+export type OfferCartItem = {
+  offerId: string;
+  buyerInput: string;
+  quantity: string;
+};
+
 type MembershipData = {
   player: PlayerMembership | null;
   server: ServerMembershipInfo | null;
@@ -52,15 +58,20 @@ type MembershipData = {
   subscriptionPeriods: SubscriptionPeriod[];
 };
 
+type OfferCartItemUpdate = {
+  buyerInput?: string;
+  quantity?: string;
+};
+
+const MAX_CART_ITEMS = 20;
+
 export function useMembership(serverId: string | undefined) {
   const { user } = useAuth();
   const userId = user?.id;
   const queryClient = useQueryClient();
 
   const [months, setMonths] = useState("1");
-  const [selectedOfferId, setSelectedOfferId] = useState("");
-  const [buyerInput, setBuyerInput] = useState("");
-  const [quantity, setQuantity] = useState("1");
+  const [cartItems, setCartItems] = useState<OfferCartItem[]>([]);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [description, setDescription] = useState("");
   const [receipt, setReceipt] = useState<File | null>(null);
@@ -203,9 +214,7 @@ export function useMembership(serverId: string | undefined) {
     submittingRef.current = false;
 
     setMonths("1");
-    setSelectedOfferId("");
-    setBuyerInput("");
-    setQuantity("1");
+    setCartItems([]);
     setPaymentMethod("");
     setDescription("");
     setReceipt(null);
@@ -225,8 +234,10 @@ export function useMembership(serverId: string | undefined) {
         : (paymentMethods[0]?.name ?? ""),
     );
 
-    setSelectedOfferId((current) =>
-      offers.some((offer) => offer.id === current) ? current : "",
+    setCartItems((current) =>
+      current.filter((item) =>
+        offers.some((offer) => offer.id === item.offerId && offer.is_active),
+      ),
     );
   }, [data, paymentMethods, offers]);
 
@@ -340,6 +351,77 @@ export function useMembership(serverId: string | undefined) {
     };
   }, [serverId, userId, queryClient, queryKey]);
 
+  const addOfferToCart = useCallback(
+    (offerId: string) => {
+      const offer = offers.find(
+        (item) => item.id === offerId && item.is_active,
+      );
+
+      if (!offer) {
+        toast.error("This offer is no longer available.");
+        return;
+      }
+
+      if (offer.offer_type === "membership" && player?.membership_is_lifetime) {
+        toast.error("You already have lifetime membership.");
+        return;
+      }
+
+      setCartItems((current) => {
+        if (current.some((item) => item.offerId === offerId)) {
+          return current;
+        }
+
+        if (current.length >= MAX_CART_ITEMS) {
+          toast.error(`You can select up to ${MAX_CART_ITEMS} offers.`);
+          return current;
+        }
+
+        if (
+          offer.offer_type === "membership" &&
+          current.some((item) => {
+            const existingOffer = offers.find(
+              (candidate) => candidate.id === item.offerId,
+            );
+            return existingOffer?.offer_type === "membership";
+          })
+        ) {
+          toast.error(
+            "You can only include one membership offer per checkout.",
+          );
+          return current;
+        }
+
+        return [
+          ...current,
+          {
+            offerId,
+            buyerInput: "",
+            quantity: "1",
+          },
+        ];
+      });
+    },
+    [offers, player?.membership_is_lifetime],
+  );
+
+  const removeOfferFromCart = useCallback((offerId: string) => {
+    setCartItems((current) =>
+      current.filter((item) => item.offerId !== offerId),
+    );
+  }, []);
+
+  const updateCartItem = useCallback(
+    (offerId: string, updates: OfferCartItemUpdate) => {
+      setCartItems((current) =>
+        current.map((item) =>
+          item.offerId === offerId ? { ...item, ...updates } : item,
+        ),
+      );
+    },
+    [],
+  );
+
   const handleReceiptChange = useCallback((file: File | null) => {
     setReceiptError("");
 
@@ -381,27 +463,7 @@ export function useMembership(serverId: string | undefined) {
 
       setSubmitSuccess(false);
 
-      const selectedOffer = selectedOfferId
-        ? offers.find((offer) => offer.id === selectedOfferId)
-        : null;
-
-      if (selectedOfferId && !selectedOffer) {
-        toast.error("Choose an available offer.");
-        return;
-      }
-
-      const selectedMonths = Number(months);
-
-      if (
-        !selectedOffer &&
-        (!Number.isInteger(selectedMonths) ||
-          selectedMonths < 1 ||
-          selectedMonths > 120)
-      ) {
-        toast.error("Choose a valid membership duration.");
-        return;
-      }
-
+      const hasOffers = offers.length > 0;
       const selectedMethod = paymentMethods.find(
         (method) => method.is_enabled && method.name === paymentMethod,
       );
@@ -431,50 +493,31 @@ export function useMembership(serverId: string | undefined) {
         return;
       }
 
-      if (selectedOffer) {
-        if (!selectedOffer.is_active || Number(selectedOffer.price) <= 0) {
-          toast.error("This offer is no longer available.");
-          return;
-        }
+      const selectedMonths = Number(months);
 
-        if (
-          selectedOffer.offer_type === "membership" &&
-          player.membership_is_lifetime
-        ) {
-          toast.error("You already have lifetime membership.");
-          return;
-        }
+      if (hasOffers && cartItems.length === 0) {
+        toast.error("Add at least one offer to your checkout.");
+        return;
+      }
 
-        if (selectedOffer.pricing_model === "per_unit") {
-          if (selectedOffer.pricing_input_type === "text") {
-            const trimmedInput = buyerInput.trim();
-            const letterCount = countLetters(trimmedInput);
+      if (hasOffers && cartItems.length > MAX_CART_ITEMS) {
+        toast.error(`You can select up to ${MAX_CART_ITEMS} offers.`);
+        return;
+      }
 
-            if (!trimmedInput || letterCount < 1 || letterCount > 10000) {
-              toast.error(
-                "Enter text containing at least one letter. The maximum is 10,000 letters.",
-              );
-              return;
-            }
-          } else if (selectedOffer.pricing_input_type === "quantity") {
-            const parsedQuantity = Number(quantity);
+      if (
+        !hasOffers &&
+        (!Number.isInteger(selectedMonths) ||
+          selectedMonths < 1 ||
+          selectedMonths > 120)
+      ) {
+        toast.error("Choose a membership duration between 1 and 120 months.");
+        return;
+      }
 
-            if (
-              !Number.isInteger(parsedQuantity) ||
-              parsedQuantity < 1 ||
-              parsedQuantity > 10000
-            ) {
-              toast.error("Enter a quantity between 1 and 10,000.");
-              return;
-            }
-          } else {
-            toast.error("This offer has an invalid pricing configuration.");
-            return;
-          }
-        }
-      } else if (
-        player.membership_is_lifetime ||
-        Number(server.monthly_fee) <= 0
+      if (
+        !hasOffers &&
+        (player.membership_is_lifetime || Number(server.monthly_fee) <= 0)
       ) {
         toast.error(
           player.membership_is_lifetime
@@ -484,11 +527,119 @@ export function useMembership(serverId: string | undefined) {
         return;
       }
 
-      const amount = selectedOffer
-        ? calculateOfferEstimate(selectedOffer, buyerInput, quantity)
-        : Number(server.monthly_fee) * selectedMonths;
+      const checkoutItems: Array<{
+        offer_id: string;
+        quantity?: number;
+        buyer_input?: string;
+      }> = [];
 
-      if (amount === null || !Number.isFinite(amount) || amount <= 0) {
+      let checkoutAmount = 0;
+      let membershipCount = 0;
+
+      if (hasOffers) {
+        const seenOfferIds = new Set<string>();
+
+        for (const cartItem of cartItems) {
+          if (seenOfferIds.has(cartItem.offerId)) {
+            toast.error("An offer can only appear once in your checkout.");
+            return;
+          }
+
+          seenOfferIds.add(cartItem.offerId);
+
+          const offer = offers.find(
+            (item) => item.id === cartItem.offerId && item.is_active,
+          );
+
+          if (!offer || Number(offer.price) <= 0) {
+            toast.error("One of your selected offers is no longer available.");
+            return;
+          }
+
+          if (offer.offer_type === "membership") {
+            membershipCount += 1;
+
+            if (player.membership_is_lifetime) {
+              toast.error("You already have lifetime membership.");
+              return;
+            }
+          }
+
+          if (membershipCount > 1) {
+            toast.error("Only one membership offer is allowed per checkout.");
+            return;
+          }
+
+          let itemQuantity: number | undefined;
+          let itemBuyerInput: string | undefined;
+
+          if (offer.pricing_model === "per_unit") {
+            if (offer.pricing_input_type === "text") {
+              const trimmedInput = cartItem.buyerInput.trim();
+              const letterCount = countLetters(trimmedInput);
+
+              if (!trimmedInput || letterCount < 1 || letterCount > 10000) {
+                toast.error(
+                  `Enter valid text for "${offer.name}". The maximum is 10,000 letters.`,
+                );
+                return;
+              }
+
+              itemBuyerInput = trimmedInput;
+            } else if (offer.pricing_input_type === "quantity") {
+              const parsedQuantity = Number(cartItem.quantity);
+
+              if (
+                !Number.isInteger(parsedQuantity) ||
+                parsedQuantity < 1 ||
+                parsedQuantity > 10000
+              ) {
+                toast.error(
+                  `Enter a quantity between 1 and 10,000 for "${offer.name}".`,
+                );
+                return;
+              }
+
+              itemQuantity = parsedQuantity;
+            } else {
+              toast.error(
+                `"${offer.name}" has an invalid pricing configuration.`,
+              );
+              return;
+            }
+          }
+
+          const lineTotal = calculateOfferEstimate(
+            offer,
+            cartItem.buyerInput,
+            cartItem.quantity,
+          );
+
+          if (
+            lineTotal === null ||
+            !Number.isFinite(lineTotal) ||
+            lineTotal <= 0
+          ) {
+            toast.error(`Unable to calculate the price for "${offer.name}".`);
+            return;
+          }
+
+          checkoutAmount += lineTotal;
+
+          checkoutItems.push({
+            offer_id: offer.id,
+            ...(itemQuantity !== undefined ? { quantity: itemQuantity } : {}),
+            ...(itemBuyerInput !== undefined
+              ? { buyer_input: itemBuyerInput }
+              : {}),
+          });
+        }
+      }
+
+      const legacyAmount = Number(server.monthly_fee) * selectedMonths;
+      const amount = hasOffers ? checkoutAmount : legacyAmount;
+
+      if (!Number.isFinite(amount) || amount <= 0) {
         toast.error("Unable to calculate the payment amount.");
         return;
       }
@@ -535,28 +686,17 @@ export function useMembership(serverId: string | undefined) {
           return;
         }
 
-        const rpcName = selectedOffer
-          ? "submit_server_offer_payment_v2"
+        const rpcName = hasOffers
+          ? "submit_server_offer_checkout"
           : "submit_server_payment";
 
-        const rpcArgs = selectedOffer
+        const rpcArgs = hasOffers
           ? {
               p_player_id: player.id,
-              p_offer_id: selectedOffer.id,
+              p_items: checkoutItems,
               p_payment_method: selectedMethod.name,
               p_receipt_path: receiptPath,
               p_description: description.trim() || null,
-              p_quantity:
-                selectedOffer.pricing_model === "per_unit" &&
-                selectedOffer.pricing_input_type === "quantity"
-                  ? Number(quantity)
-                  : null,
-              p_buyer_input:
-                selectedOffer.pricing_model === "per_unit" &&
-                selectedOffer.pricing_input_type === "text"
-                  ? buyerInput.trim()
-                  : null,
-              p_expected_amount: null,
             }
           : {
               p_player_id: player.id,
@@ -584,9 +724,7 @@ export function useMembership(serverId: string | undefined) {
         );
 
         setMonths("1");
-        setSelectedOfferId("");
-        setBuyerInput("");
-        setQuantity("1");
+        setCartItems([]);
         setDescription("");
         setReceipt(null);
 
@@ -636,11 +774,9 @@ export function useMembership(serverId: string | undefined) {
       userId,
       operationContext,
       queryKey,
-      selectedOfferId,
       offers,
+      cartItems,
       months,
-      buyerInput,
-      quantity,
       paymentMethods,
       paymentMethod,
       receipt,
@@ -708,12 +844,10 @@ export function useMembership(serverId: string | undefined) {
       : "",
     months,
     setMonths,
-    selectedOfferId,
-    setSelectedOfferId,
-    buyerInput,
-    setBuyerInput,
-    quantity,
-    setQuantity,
+    cartItems,
+    addOfferToCart,
+    removeOfferFromCart,
+    updateCartItem,
     paymentMethod,
     setPaymentMethod,
     description,

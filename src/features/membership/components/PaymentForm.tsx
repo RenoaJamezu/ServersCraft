@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   BellRing,
@@ -8,6 +8,7 @@ import {
   LoaderCircle,
   Package,
   ShieldCheck,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -16,7 +17,10 @@ import type {
   ServerMembershipInfo,
   ServerOffer,
 } from "../utils/membershipHelpers";
-import type { ServerPaymentMethod } from "../hooks/useMembership";
+import type {
+  OfferCartItem,
+  ServerPaymentMethod,
+} from "../hooks/useMembership";
 import {
   calculateOfferEstimate,
   countLetters,
@@ -29,15 +33,15 @@ type PaymentFormProps = {
   server: ServerMembershipInfo;
   paymentMethods: ServerPaymentMethod[];
   offers: ServerOffer[];
+  cartItems: OfferCartItem[];
+  onRemoveOfferFromCart: (offerId: string) => void;
+  onUpdateCartItem: (
+    offerId: string,
+    updates: { buyerInput?: string; quantity?: string },
+  ) => void;
   hasPendingPayment: boolean;
   months: string;
   onMonthsChange: (value: string) => void;
-  selectedOfferId: string;
-  onSelectedOfferChange: (value: string) => void;
-  buyerInput: string;
-  onBuyerInputChange: (value: string) => void;
-  quantity: string;
-  onQuantityChange: (value: string) => void;
   paymentMethod: string;
   onPaymentMethodChange: (value: string) => void;
   description: string;
@@ -88,12 +92,12 @@ function getOfferTypeLabel(offer: ServerOffer) {
   switch (offer.offer_type) {
     case "membership":
       return "Membership";
+    case "subscription":
+      return "Subscription";
     case "perk":
       return "Perk";
     case "product":
       return "Product";
-    case "subscription":
-      return "Subscription";
   }
 }
 
@@ -122,10 +126,7 @@ function getOfferIcon(offer: ServerOffer) {
 }
 
 function getOfferPriceLabel(offer: ServerOffer) {
-  if (offer.pricing_model !== "per_unit") {
-    return null;
-  }
-
+  if (offer.pricing_model !== "per_unit") return null;
   return `per ${offer.unit_label?.trim() || "unit"}`;
 }
 
@@ -134,15 +135,12 @@ export default function PaymentForm({
   server,
   paymentMethods,
   offers,
+  cartItems,
+  onRemoveOfferFromCart,
+  onUpdateCartItem,
   hasPendingPayment,
   months,
   onMonthsChange,
-  selectedOfferId,
-  onSelectedOfferChange,
-  buyerInput,
-  onBuyerInputChange,
-  quantity,
-  onQuantityChange,
   paymentMethod,
   onPaymentMethodChange,
   description,
@@ -189,16 +187,13 @@ export default function PaymentForm({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        if (!submittingRef.current) {
-          setIsOpen(false);
-        }
+        if (!submittingRef.current) setIsOpen(false);
         return;
       }
 
       if (event.key !== "Tab") return;
 
       const dialog = dialogRef.current;
-
       if (!dialog) return;
 
       const focusableElements = Array.from(
@@ -245,16 +240,17 @@ export default function PaymentForm({
       (offer.offer_type !== "membership" || !player.membership_is_lifetime),
   );
 
-  const selectedOffer = availableOffers.find(
-    (offer) => offer.id === selectedOfferId,
+  const cartOffers = useMemo(
+    () =>
+      cartItems.flatMap((item) => {
+        const offer = availableOffers.find(
+          (candidate) => candidate.id === item.offerId,
+        );
+
+        return offer ? [{ item, offer }] : [];
+      }),
+    [cartItems, availableOffers],
   );
-
-  const selectedMonths = Number(months);
-
-  const legacyPaymentAmount =
-    Number.isInteger(selectedMonths) && selectedMonths >= 1
-      ? Number(server.monthly_fee) * selectedMonths
-      : 0;
 
   const selectedMethod = paymentMethods.find(
     (method) => method.name === paymentMethod && method.is_enabled,
@@ -264,66 +260,107 @@ export default function PaymentForm({
     selectedMethod?.payment_link ?? null,
   );
 
-  const hasValidSelection = hasOffers
-    ? Boolean(selectedOffer)
-    : !player.membership_is_lifetime &&
-      Number(server.monthly_fee) > 0 &&
-      Number.isInteger(selectedMonths) &&
-      selectedMonths >= 1 &&
-      selectedMonths <= 120;
+  const selectedMonths = Number(months);
+
+  const legacyPaymentAmount =
+    Number.isInteger(selectedMonths) && selectedMonths >= 1
+      ? Number(server.monthly_fee) * selectedMonths
+      : 0;
+
+  const cartEstimate = cartOffers.reduce((total, { item, offer }) => {
+    const lineTotal = calculateOfferEstimate(
+      offer,
+      item.buyerInput,
+      item.quantity,
+    );
+
+    return lineTotal === null ? total : total + lineTotal;
+  }, 0);
+
+  const cartValidation = cartOffers.map(({ item, offer }) => {
+    if (Number(offer.price) <= 0) {
+      return {
+        offer,
+        valid: false,
+        message: "This offer has an invalid price.",
+      };
+    }
+
+    if (offer.pricing_model !== "per_unit") {
+      return { offer, valid: true, message: "" };
+    }
+
+    if (offer.pricing_input_type === "text") {
+      const letters = countLetters(item.buyerInput.trim());
+
+      return {
+        offer,
+        valid: letters >= 1 && letters <= 10000,
+        message:
+          letters === 0
+            ? "Enter the text you want to purchase."
+            : "Text must contain no more than 10,000 letters.",
+      };
+    }
+
+    if (offer.pricing_input_type === "quantity") {
+      const quantity = Number(item.quantity);
+      const valid =
+        Number.isInteger(quantity) && quantity >= 1 && quantity <= 10000;
+
+      return {
+        offer,
+        valid,
+        message: "Enter a quantity between 1 and 10,000.",
+      };
+    }
+
+    return {
+      offer,
+      valid: false,
+      message: "This offer has an invalid pricing configuration.",
+    };
+  });
+
+  const hasValidCart =
+    cartOffers.length > 0 &&
+    cartOffers.length === cartItems.length &&
+    cartValidation.every((item) => item.valid) &&
+    Number.isFinite(cartEstimate) &&
+    cartEstimate > 0;
+
+  const hasValidLegacySelection =
+    !player.membership_is_lifetime &&
+    Number(server.monthly_fee) > 0 &&
+    Number.isInteger(selectedMonths) &&
+    selectedMonths >= 1 &&
+    selectedMonths <= 120;
+
+  const hasValidSelection = hasOffers ? hasValidCart : hasValidLegacySelection;
+
+  const paymentAmount = hasOffers ? cartEstimate : legacyPaymentAmount;
 
   const canOpenPayment =
     server.payment_enabled &&
-    player.status === "active" &&
+    player.status !== "banned" &&
     !hasPendingPayment &&
     paymentMethods.length > 0 &&
     Boolean(selectedMethod) &&
-    hasValidSelection;
+    (hasOffers
+      ? cartItems.length > 0 && cartOffers.length === cartItems.length
+      : hasValidLegacySelection);
 
-  const letterCount =
-    selectedOffer?.pricing_model === "per_unit" &&
-    selectedOffer.pricing_input_type === "text"
-      ? countLetters(buyerInput.trim())
-      : 0;
-
-  const parsedQuantity = Number(quantity);
-
-  const hasValidPerUnitInput =
-    !selectedOffer ||
-    selectedOffer.pricing_model !== "per_unit" ||
-    (selectedOffer.pricing_input_type === "text"
-      ? letterCount >= 1 && letterCount <= 10000
-      : selectedOffer.pricing_input_type === "quantity"
-        ? Number.isInteger(parsedQuantity) &&
-          parsedQuantity >= 1 &&
-          parsedQuantity <= 10000
-        : false);
-
-  const estimatedOfferAmount = selectedOffer
-    ? calculateOfferEstimate(selectedOffer, buyerInput, quantity)
-    : null;
-
-  const paymentAmount = selectedOffer
-    ? estimatedOfferAmount
-    : legacyPaymentAmount;
-
-  const canSubmitPayment =
-    canOpenPayment &&
-    hasValidPerUnitInput &&
-    paymentAmount !== null &&
-    Number.isFinite(paymentAmount) &&
-    paymentAmount > 0;
+  const canSubmitPayment = canOpenPayment && hasValidSelection;
 
   const unavailableMessage = !server.payment_enabled
     ? "Payments are currently unavailable for this server."
-    : player.status !== "active"
-      ? "Your player account is not active. Contact the server owner for assistance."
+    : player.status === "banned"
+      ? "Banned players cannot submit payments."
       : paymentMethods.length === 0
         ? "The server owner hasn't configured any payment methods yet. Please contact the owner for payment instructions."
         : hasOffers && availableOffers.length === 0
           ? "There are no offers available for your account right now."
-          : !hasOffers &&
-              (player.membership_is_lifetime || Number(server.monthly_fee) <= 0)
+          : !hasOffers && !hasValidLegacySelection
             ? player.membership_is_lifetime
               ? "You already have lifetime membership."
               : "Membership payments are currently unavailable."
@@ -337,50 +374,28 @@ export default function PaymentForm({
       return;
     }
 
-    if (hasOffers && !selectedOffer) {
-      toast.error("Please select an available offer.");
+    if (hasOffers && cartItems.length === 0) {
+      toast.error("Add at least one offer to your checkout.");
       return;
     }
 
-    if (
-      !hasOffers &&
-      (!Number.isInteger(selectedMonths) ||
-        selectedMonths < 1 ||
-        selectedMonths > 120)
-    ) {
-      toast.error("Enter a membership duration between 1 and 120 months.");
-      return;
-    }
+    if (hasOffers && !hasValidCart) {
+      const invalidItem = cartValidation.find((item) => !item.valid);
 
-    if (
-      selectedOffer?.pricing_model === "per_unit" &&
-      selectedOffer.pricing_input_type === "text" &&
-      (letterCount < 1 || letterCount > 10000)
-    ) {
       toast.error(
-        letterCount === 0
-          ? "Please enter the text you want to purchase."
-          : "Your text cannot exceed 10,000 letters.",
+        invalidItem
+          ? `${invalidItem.offer.name}: ${invalidItem.message}`
+          : "Check your selected offers and try again.",
       );
       return;
     }
 
-    if (
-      selectedOffer?.pricing_model === "per_unit" &&
-      selectedOffer.pricing_input_type === "quantity" &&
-      (!Number.isInteger(parsedQuantity) ||
-        parsedQuantity < 1 ||
-        parsedQuantity > 10000)
-    ) {
-      toast.error("Enter a valid quantity between 1 and 10,000.");
+    if (!hasOffers && !hasValidLegacySelection) {
+      toast.error("Enter a membership duration between 1 and 120 months.");
       return;
     }
 
-    if (
-      paymentAmount === null ||
-      !Number.isFinite(paymentAmount) ||
-      paymentAmount <= 0
-    ) {
+    if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
       toast.error(
         "The payment amount is invalid. Please check your selection.",
       );
@@ -431,7 +446,7 @@ export default function PaymentForm({
               </h3>
               <p className="mt-1 text-sm leading-6 text-zinc-400">
                 {hasOffers
-                  ? "Choose an available membership, perk, product, or subscription offer and submit your payment for owner approval."
+                  ? "Review your selected offers and submit one payment with a single receipt for owner approval."
                   : "Pay your membership fee and upload your receipt for owner approval."}
               </p>
 
@@ -458,6 +473,67 @@ export default function PaymentForm({
             </button>
           )}
         </div>
+
+        {hasOffers && cartItems.length > 0 && (
+          <div className="mt-5 space-y-3 border-t border-zinc-800 pt-4">
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="text-sm font-semibold text-zinc-200">
+                Checkout summary
+              </h4>
+              <span className="text-xs text-zinc-500">
+                {cartItems.length} {cartItems.length === 1 ? "offer" : "offers"}
+              </span>
+            </div>
+
+            {cartOffers.map(({ item, offer }) => {
+              const lineTotal = calculateOfferEstimate(
+                offer,
+                item.buyerInput,
+                item.quantity,
+              );
+
+              return (
+                <div
+                  key={offer.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-zinc-200">
+                      {offer.name}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      {getOfferTypeLabel(offer)}
+                      {offer.pricing_model === "per_unit" &&
+                        ` · ${getOfferPriceLabel(offer)}`}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="text-sm font-semibold text-zinc-100">
+                      {formatMoney(lineTotal ?? 0, server.currency_code)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveOfferFromCart(offer.id)}
+                      aria-label={`Remove ${offer.name} from checkout`}
+                      className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-red-400/10 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            <div className="flex items-center justify-between border-t border-zinc-800 pt-3">
+              <span className="text-sm font-medium text-zinc-400">
+                Estimated total
+              </span>
+              <span className="text-lg font-semibold text-zinc-100">
+                {formatMoney(cartEstimate, server.currency_code)}
+              </span>
+            </div>
+          </div>
+        )}
 
         {hasPendingPayment && (
           <div
@@ -520,7 +596,7 @@ export default function PaymentForm({
                   id="payment-modal-description"
                   className="mt-1 text-sm text-zinc-500"
                 >
-                  Complete the details below to submit your payment.
+                  Complete the details below to submit your checkout.
                 </p>
               </div>
 
@@ -543,179 +619,184 @@ export default function PaymentForm({
             >
               <div className="space-y-5 p-5 sm:p-6">
                 {hasOffers ? (
-                  <div>
-                    <label
-                      htmlFor="payment-offer"
-                      className="mb-2 block text-sm font-medium text-zinc-300"
-                    >
-                      Choose an offer <span className="text-red-400">*</span>
-                    </label>
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="text-sm font-semibold text-zinc-200">
+                        Your selected offers
+                      </h3>
+                      <p className="mt-1 text-xs leading-5 text-zinc-500">
+                        Review each item and provide any required customization
+                        or quantity.
+                      </p>
+                    </div>
 
-                    <select
-                      id="payment-offer"
-                      value={selectedOfferId}
-                      onChange={(event) =>
-                        onSelectedOfferChange(event.target.value)
-                      }
-                      className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-100 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10"
-                    >
-                      <option value="">Select an available offer</option>
-
-                      {offers.map((offer) => {
-                        const unavailable =
-                          !offer.is_active ||
-                          (offer.offer_type === "membership" &&
-                            player.membership_is_lifetime);
+                    {cartOffers.length === 0 ? (
+                      <p className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4 text-sm text-zinc-400">
+                        Your checkout is empty. Add an offer before submitting
+                        payment.
+                      </p>
+                    ) : (
+                      cartOffers.map(({ item, offer }) => {
+                        const OfferIcon = getOfferIcon(offer);
+                        const letters =
+                          offer.pricing_model === "per_unit" &&
+                          offer.pricing_input_type === "text"
+                            ? countLetters(item.buyerInput.trim())
+                            : 0;
+                        const lineTotal = calculateOfferEstimate(
+                          offer,
+                          item.buyerInput,
+                          item.quantity,
+                        );
 
                         return (
-                          <option
+                          <article
                             key={offer.id}
-                            value={offer.id}
-                            disabled={unavailable}
+                            className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4"
                           >
-                            {offer.name} —{" "}
-                            {formatMoney(
-                              Number(offer.price),
-                              server.currency_code,
-                            )}
-                            {getOfferPriceLabel(offer)
-                              ? ` ${getOfferPriceLabel(offer)}`
-                              : ""}
-                            {unavailable ? " (Unavailable)" : ""}
-                          </option>
-                        );
-                      })}
-                    </select>
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex min-w-0 items-start gap-3">
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-400">
+                                  <OfferIcon size={19} aria-hidden="true" />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-zinc-100">
+                                    {offer.name}
+                                  </p>
+                                  <p className="mt-1 text-xs text-zinc-500">
+                                    {getOfferTypeLabel(offer)}
+                                    {getOfferDuration(offer) &&
+                                      ` · ${getOfferDuration(offer)}`}
+                                  </p>
+                                </div>
+                              </div>
 
-                    {selectedOffer && (
-                      <div className="mt-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex min-w-0 items-start gap-3">
-                            <div
-                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-400"
-                              aria-hidden="true"
-                            >
-                              {(() => {
-                                const OfferIcon = getOfferIcon(selectedOffer);
-                                return <OfferIcon size={19} />;
-                              })()}
+                              <div className="shrink-0 text-right">
+                                <p className="text-base font-bold text-white">
+                                  {formatMoney(
+                                    Number(offer.price),
+                                    server.currency_code,
+                                  )}
+                                </p>
+                                {getOfferPriceLabel(offer) && (
+                                  <p className="mt-0.5 text-xs text-zinc-500">
+                                    {getOfferPriceLabel(offer)}
+                                  </p>
+                                )}
+                              </div>
                             </div>
 
-                            <div className="min-w-0">
-                              <p className="font-semibold text-zinc-100">
-                                {selectedOffer.name}
+                            {offer.description && (
+                              <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-400">
+                                {offer.description}
                               </p>
-                              <p className="mt-1 text-xs text-zinc-500">
-                                {getOfferTypeLabel(selectedOffer)}
-                                {getOfferDuration(selectedOffer) && (
-                                  <> · {getOfferDuration(selectedOffer)}</>
+                            )}
+
+                            {offer.pricing_model === "per_unit" &&
+                              offer.pricing_input_type === "text" && (
+                                <div className="mt-4 border-t border-zinc-800 pt-4">
+                                  <label
+                                    htmlFor={`payment-buyer-input-${offer.id}`}
+                                    className="mb-2 block text-sm font-medium text-zinc-300"
+                                  >
+                                    Enter your text{" "}
+                                    <span className="text-red-400">*</span>
+                                  </label>
+                                  <input
+                                    id={`payment-buyer-input-${offer.id}`}
+                                    type="text"
+                                    maxLength={2000}
+                                    value={item.buyerInput}
+                                    onChange={(event) =>
+                                      onUpdateCartItem(offer.id, {
+                                        buyerInput: event.target.value,
+                                      })
+                                    }
+                                    placeholder="Enter the text you want to purchase..."
+                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10"
+                                  />
+                                  <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+                                    <p className="text-zinc-500">
+                                      Spaces, numbers, and punctuation are not
+                                      counted.
+                                    </p>
+                                    <p
+                                      className={
+                                        letters > 10000
+                                          ? "shrink-0 text-red-400"
+                                          : "shrink-0 text-zinc-400"
+                                      }
+                                      aria-live="polite"
+                                    >
+                                      {letters} / 10,000 letters
+                                    </p>
+                                  </div>
+                                </div>
+                              )}
+
+                            {offer.pricing_model === "per_unit" &&
+                              offer.pricing_input_type === "quantity" && (
+                                <div className="mt-4 border-t border-zinc-800 pt-4">
+                                  <label
+                                    htmlFor={`payment-quantity-${offer.id}`}
+                                    className="mb-2 block text-sm font-medium text-zinc-300"
+                                  >
+                                    Quantity{" "}
+                                    <span className="text-red-400">*</span>
+                                  </label>
+                                  <input
+                                    id={`payment-quantity-${offer.id}`}
+                                    type="number"
+                                    min={1}
+                                    max={10000}
+                                    step={1}
+                                    value={item.quantity}
+                                    onChange={(event) =>
+                                      onUpdateCartItem(offer.id, {
+                                        quantity: event.target.value,
+                                      })
+                                    }
+                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10"
+                                  />
+                                  <p className="mt-2 text-xs text-zinc-500">
+                                    Enter a quantity between 1 and 10,000{" "}
+                                    {offer.unit_label?.trim() || "units"}.
+                                  </p>
+                                </div>
+                              )}
+
+                            <div className="mt-4 flex items-center justify-between gap-3 border-t border-zinc-800 pt-3">
+                              <p className="text-xs leading-5 text-zinc-500">
+                                {getOfferPurchaseNote(offer)}
+                              </p>
+                              <p className="shrink-0 text-sm font-semibold text-zinc-100">
+                                {formatMoney(
+                                  lineTotal ?? 0,
+                                  server.currency_code,
                                 )}
                               </p>
                             </div>
-                          </div>
-
-                          <div className="shrink-0 text-right">
-                            <p className="text-lg font-bold text-white">
-                              {formatMoney(
-                                Number(selectedOffer.price),
-                                server.currency_code,
-                              )}
-                            </p>
-                            {getOfferPriceLabel(selectedOffer) && (
-                              <p className="mt-0.5 text-xs text-zinc-500">
-                                {getOfferPriceLabel(selectedOffer)}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        {selectedOffer.description && (
-                          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-400">
-                            {selectedOffer.description}
-                          </p>
-                        )}
-
-                        {selectedOffer.pricing_model === "per_unit" &&
-                          selectedOffer.pricing_input_type === "text" && (
-                            <div className="mt-4 border-t border-zinc-800 pt-4">
-                              <label
-                                htmlFor="payment-buyer-input"
-                                className="mb-2 block text-sm font-medium text-zinc-300"
-                              >
-                                Enter your text{" "}
-                                <span className="text-red-400">*</span>
-                              </label>
-                              <input
-                                id="payment-buyer-input"
-                                type="text"
-                                maxLength={2000}
-                                value={buyerInput}
-                                onChange={(event) =>
-                                  onBuyerInputChange(event.target.value)
-                                }
-                                placeholder="Enter the text you want to purchase..."
-                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10"
-                              />
-                              <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-                                <p className="text-zinc-500">
-                                  Spaces, numbers, and punctuation are not
-                                  counted.
-                                </p>
-                                <p
-                                  className={
-                                    letterCount > 10000
-                                      ? "shrink-0 text-red-400"
-                                      : "shrink-0 text-zinc-400"
-                                  }
-                                  aria-live="polite"
-                                >
-                                  {letterCount} / 10,000 letters
-                                </p>
-                              </div>
-                            </div>
-                          )}
-
-                        {selectedOffer.pricing_model === "per_unit" &&
-                          selectedOffer.pricing_input_type === "quantity" && (
-                            <div className="mt-4 border-t border-zinc-800 pt-4">
-                              <label
-                                htmlFor="payment-quantity"
-                                className="mb-2 block text-sm font-medium text-zinc-300"
-                              >
-                                Quantity <span className="text-red-400">*</span>
-                              </label>
-                              <input
-                                id="payment-quantity"
-                                type="number"
-                                min={1}
-                                max={10000}
-                                step={1}
-                                value={quantity}
-                                onChange={(event) =>
-                                  onQuantityChange(event.target.value)
-                                }
-                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10"
-                              />
-                              <p className="mt-2 text-xs text-zinc-500">
-                                Enter a quantity between 1 and 10,000{" "}
-                                {selectedOffer.unit_label?.trim() || "units"}.
-                              </p>
-                            </div>
-                          )}
-
-                        <p className="mt-3 border-t border-zinc-800 pt-3 text-xs leading-5 text-zinc-500">
-                          {getOfferPurchaseNote(selectedOffer)}
-                        </p>
-                      </div>
+                          </article>
+                        );
+                      })
                     )}
 
                     {player.membership_is_lifetime && (
-                      <p className="mt-2 text-xs leading-5 text-zinc-500">
+                      <p className="text-xs leading-5 text-zinc-500">
                         Membership offers are unavailable because you already
                         have lifetime membership. You can still purchase
                         available perks, products, and subscriptions.
                       </p>
                     )}
+
+                    <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
+                      <span className="text-sm font-medium text-zinc-300">
+                        Checkout total
+                      </span>
+                      <span className="text-lg font-semibold text-zinc-100">
+                        {formatMoney(cartEstimate, server.currency_code)}
+                      </span>
+                    </div>
                   </div>
                 ) : (
                   <div className="grid gap-5 sm:grid-cols-2">
@@ -756,42 +837,6 @@ export default function PaymentForm({
                         per month
                       </p>
                     </div>
-                  </div>
-                )}
-
-                {hasOffers && (
-                  <div>
-                    <p className="mb-2 block text-sm font-medium text-zinc-300">
-                      {selectedOffer?.pricing_model === "per_unit"
-                        ? "Estimated total"
-                        : "Total amount"}
-                    </p>
-                    <div className="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 text-lg font-semibold text-zinc-100">
-                      {formatMoney(
-                        paymentAmount !== null ? paymentAmount : 0,
-                        server.currency_code,
-                      )}
-                    </div>
-                    {selectedOffer?.pricing_model === "per_unit" && (
-                      <p className="mt-2 text-xs leading-5 text-zinc-500">
-                        {selectedOffer.pricing_input_type === "text"
-                          ? `${formatMoney(
-                              Number(selectedOffer.price),
-                              server.currency_code,
-                            )} per letter × ${letterCount} letters`
-                          : `${formatMoney(
-                              Number(selectedOffer.price),
-                              server.currency_code,
-                            )} per ${selectedOffer.unit_label?.trim() || "unit"} × ${
-                              Number.isInteger(parsedQuantity) &&
-                              parsedQuantity > 0
-                                ? parsedQuantity
-                                : 0
-                            }`}
-                        . The final amount is calculated and verified by the
-                        server.
-                      </p>
-                    )}
                   </div>
                 )}
 
@@ -982,7 +1027,12 @@ export default function PaymentForm({
 
                 <button
                   type="submit"
-                  disabled={submitting || !canOpenPayment}
+                  disabled={
+                    submitting ||
+                    !canSubmitPayment ||
+                    !receipt ||
+                    Boolean(receiptError)
+                  }
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? (

@@ -1,10 +1,12 @@
 import { Link, useParams } from "react-router-dom";
 import {
   BellRing,
+  Check,
   Clock3,
   CreditCard,
   Package,
   ShieldCheck,
+  ShoppingCart,
   Tag,
 } from "lucide-react";
 import PaymentForm from "./components/PaymentForm";
@@ -12,6 +14,8 @@ import { useMembership } from "./hooks/useMembership";
 import { formatMoney } from "./utils/membershipHelpers";
 import Skeleton from "../../components/ui/Skeleton";
 import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+
+const MAX_CART_ITEMS = 20;
 
 function OffersPageSkeleton() {
   return (
@@ -107,9 +111,7 @@ function getOfferDurationLabel(
   durationType: string | null,
   durationValue: number | null,
 ) {
-  if (durationType === "lifetime") {
-    return "Lifetime";
-  }
+  if (durationType === "lifetime") return "Lifetime";
 
   if (!durationType || !durationValue) {
     return "No membership duration";
@@ -123,7 +125,6 @@ function getOfferDurationLabel(
 
 function getOfferPriceLabel(pricingModel: string, unitLabel: string | null) {
   if (pricingModel !== "per_unit") return null;
-
   return unitLabel ? `/ ${unitLabel}` : "Per unit";
 }
 
@@ -140,12 +141,10 @@ export default function AvailableOffersPage() {
     error,
     months,
     setMonths,
-    selectedOfferId,
-    setSelectedOfferId,
-    buyerInput,
-    setBuyerInput,
-    quantity,
-    setQuantity,
+    cartItems,
+    addOfferToCart,
+    removeOfferFromCart,
+    updateCartItem,
     paymentMethod,
     setPaymentMethod,
     description,
@@ -193,9 +192,14 @@ export default function AvailableOffersPage() {
       !(player.membership_is_lifetime && offer.offer_type === "membership"),
   );
 
-  const selectedOffer = availableOffers.find(
-    (offer) => offer.id === selectedOfferId,
-  );
+  const selectedOfferIds = new Set(cartItems.map((item) => item.offerId));
+  const hasMembershipInCart = cartItems.some((item) => {
+    const offer = availableOffers.find(
+      (candidate) => candidate.id === item.offerId,
+    );
+
+    return offer?.offer_type === "membership";
+  });
 
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
@@ -220,21 +224,33 @@ export default function AvailableOffersPage() {
             Available Offers
           </h1>
           <p className="mt-2 text-sm leading-7 text-zinc-400">
-            Browse this server&apos;s available memberships, perks, products,
-            and subscriptions. Select an offer to continue with payment.
+            Browse this server&apos;s memberships, perks, products, and
+            subscriptions. Add multiple offers to one checkout and submit a
+            single payment for review.
           </p>
         </div>
       </div>
 
       <section className="space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-zinc-100">
-            Offers from {server.name}
-          </h2>
-          <p className="mt-1 text-sm text-zinc-500">
-            Choose an offer that suits you. Payment approval is required before
-            the offer is activated.
-          </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-zinc-100">
+              Offers from {server.name}
+            </h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              Payment approval is required before your selected offers are
+              activated or fulfilled.
+            </p>
+          </div>
+
+          {offers.length > 0 && (
+            <div className="inline-flex w-fit items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-400">
+              <ShoppingCart size={14} aria-hidden="true" />
+              <span>
+                {cartItems.length} / {MAX_CART_ITEMS} selected
+              </span>
+            </div>
+          )}
         </div>
 
         {availableOffers.length === 0 ? (
@@ -246,8 +262,8 @@ export default function AvailableOffersPage() {
               No offers available
             </h3>
             <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-zinc-500">
-              There are currently no active offers from this server. Check again
-              later.
+              There are currently no active offers available for your account.
+              Check again later.
             </p>
           </div>
         ) : (
@@ -255,11 +271,20 @@ export default function AvailableOffersPage() {
             {availableOffers.map((offer) => {
               const details = getOfferTypeDetails(offer.offer_type);
               const Icon = details.icon;
-              const isSelected = selectedOfferId === offer.id;
+              const isSelected = selectedOfferIds.has(offer.id);
+              const isMembershipBlocked =
+                offer.offer_type === "membership" && hasMembershipInCart;
+              const isAtCartLimit = cartItems.length >= MAX_CART_ITEMS;
               const priceLabel = getOfferPriceLabel(
                 offer.pricing_model,
                 offer.unit_label,
               );
+
+              const isDisabled =
+                hasPendingPayment ||
+                !server.payment_enabled ||
+                paymentMethods.length === 0 ||
+                (!isSelected && (isAtCartLimit || isMembershipBlocked));
 
               return (
                 <article
@@ -316,38 +341,70 @@ export default function AvailableOffersPage() {
 
                     <button
                       type="button"
-                      onClick={() => setSelectedOfferId(offer.id)}
-                      disabled={
-                        hasPendingPayment ||
-                        !server.payment_enabled ||
-                        paymentMethods.length === 0
-                      }
-                      aria-pressed={isSelected}
-                      className={`inline-flex h-9 shrink-0 items-center justify-center rounded-lg border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50 ${
+                      onClick={() =>
                         isSelected
-                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                          ? removeOfferFromCart(offer.id)
+                          : addOfferToCart(offer.id)
+                      }
+                      disabled={isDisabled}
+                      aria-pressed={isSelected}
+                      className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50 ${
+                        isSelected
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15"
                           : "border-zinc-700 bg-zinc-800/70 text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800"
                       }`}
                     >
-                      {isSelected ? "Selected" : "Select offer"}
+                      {isSelected ? (
+                        <>
+                          <Check size={13} aria-hidden="true" />
+                          Added
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingCart size={13} aria-hidden="true" />
+                          Add to cart
+                        </>
+                      )}
                     </button>
                   </div>
+
+                  {isMembershipBlocked && !isSelected && (
+                    <p className="mt-2 text-xs text-amber-300/80">
+                      Only one membership offer can be included per checkout.
+                    </p>
+                  )}
+
+                  {isAtCartLimit && !isSelected && !isMembershipBlocked && (
+                    <p className="mt-2 text-xs text-amber-300/80">
+                      Checkout limit reached. Remove an offer to add another.
+                    </p>
+                  )}
                 </article>
               );
             })}
           </div>
+        )}
+
+        {player.membership_is_lifetime && availableOffers.length > 0 && (
+          <p className="text-xs leading-5 text-zinc-500">
+            Membership offers are unavailable because you already have lifetime
+            membership. You can still purchase available perks, products, and
+            subscriptions.
+          </p>
         )}
       </section>
 
       <section className="space-y-4 border-t border-zinc-800 pt-6">
         <div>
           <h2 className="text-base font-semibold text-zinc-100">
-            {selectedOffer ? "Continue with payment" : "Payment"}
+            {cartItems.length > 0 ? "Review your checkout" : "Payment"}
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
-            {selectedOffer
-              ? `You've selected ${selectedOffer.name}. Submit your payment details and receipt for review.`
-              : "Select an offer above to start your payment submission."}
+            {cartItems.length > 0
+              ? "Your selected offers will be submitted together with one receipt and one payment method."
+              : offers.length > 0
+                ? "Add one or more offers above to start your checkout."
+                : "Complete your membership payment details below."}
           </p>
         </div>
 
@@ -356,15 +413,12 @@ export default function AvailableOffersPage() {
           server={server}
           paymentMethods={paymentMethods}
           offers={availableOffers}
+          cartItems={cartItems}
+          onRemoveOfferFromCart={removeOfferFromCart}
+          onUpdateCartItem={updateCartItem}
           hasPendingPayment={hasPendingPayment}
           months={months}
           onMonthsChange={setMonths}
-          selectedOfferId={selectedOfferId}
-          onSelectedOfferChange={setSelectedOfferId}
-          buyerInput={buyerInput}
-          onBuyerInputChange={setBuyerInput}
-          quantity={quantity}
-          onQuantityChange={setQuantity}
           paymentMethod={paymentMethod}
           onPaymentMethodChange={setPaymentMethod}
           description={description}

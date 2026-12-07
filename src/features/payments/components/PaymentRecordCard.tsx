@@ -3,6 +3,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   Loader2,
+  UserRoundX,
   XCircle,
 } from "lucide-react";
 
@@ -97,6 +98,16 @@ export default function PaymentRecordCard({
         payment.unit_label_snapshot)),
   );
 
+  const playerMinecraftUsername =
+    player?.minecraft_username ||
+    payment.player_minecraft_username_snapshot ||
+    "Unknown player";
+
+  const playerDiscordUsername =
+    player?.discord_username ?? payment.player_discord_username_snapshot;
+
+  const playerWasDeleted = !payment.player_id;
+
   const actionButtonClassName =
     "inline-flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -105,12 +116,19 @@ export default function PaymentRecordCard({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h3 className="break-words text-base font-semibold text-zinc-100">
-            {player?.minecraft_username || "Unknown player"}
+            {playerMinecraftUsername}
           </h3>
 
-          {player?.discord_username && (
+          {playerDiscordUsername && (
             <p className="mt-1 break-words text-sm text-zinc-400">
-              Discord: {player.discord_username}
+              Discord: {playerDiscordUsername}
+            </p>
+          )}
+
+          {playerWasDeleted && (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-zinc-500">
+              <UserRoundX size={13} aria-hidden="true" />
+              Historical player record
             </p>
           )}
 
@@ -210,7 +228,7 @@ export default function PaymentRecordCard({
           {buyerInput && (
             <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/60 p-3">
               <p className="text-xs font-medium text-zinc-500">
-                Player's input
+                Player&apos;s input
               </p>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-200">
                 {buyerInput}

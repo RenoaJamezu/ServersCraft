@@ -16,10 +16,22 @@ type PlayerPayload = {
   notes: string | null;
 };
 
+type ServerPermission = {
+  permission_key: string;
+};
+
+type PlayersQueryData = {
+  server: ServerRecord;
+  players: PlayerRecord[];
+  permissions: string[];
+  isOwner: boolean;
+};
+
 type UsePlayersResult = {
   server: ServerRecord | null;
   players: PlayerRecord[];
   filteredPlayers: PlayerRecord[];
+  canDelete: boolean;
   loading: boolean;
   error: string;
   loadData: () => Promise<void>;
@@ -28,6 +40,7 @@ type UsePlayersResult = {
     playerId: string | null,
     payload: PlayerPayload,
   ) => Promise<void>;
+  deletePlayer: (serverId: string, playerId: string) => Promise<void>;
 };
 
 export function usePlayers(
@@ -51,15 +64,15 @@ export function usePlayers(
     queryKey,
     enabled: Boolean(user?.id && serverId),
     refetchOnWindowFocus: false,
-    queryFn: async () => {
-      if (!serverId) {
+    queryFn: async (): Promise<PlayersQueryData> => {
+      if (!serverId || !user?.id) {
         throw new Error("Invalid server address.");
       }
 
       const [serverResult, playersResult] = await Promise.all([
         supabase
           .from("servers")
-          .select("id, name")
+          .select("id, name, owner_user_id")
           .eq("id", serverId)
           .maybeSingle(),
         supabase
@@ -80,15 +93,40 @@ export function usePlayers(
         );
       }
 
+      const isOwner = serverResult.data.owner_user_id === user.id;
+      let permissions: string[] = [];
+
+      if (!isOwner) {
+        const { data: permissionData, error: permissionError } =
+          await supabase.rpc("get_server_permissions", {
+            p_server_id: serverId,
+          });
+
+        if (permissionError) throw permissionError;
+
+        permissions = ((permissionData ?? []) as ServerPermission[]).map(
+          (permission) => permission.permission_key,
+        );
+      }
+
       return {
-        server: serverResult.data as ServerRecord,
+        server: {
+          id: serverResult.data.id,
+          name: serverResult.data.name,
+        } as ServerRecord,
         players: (playersResult.data ?? []) as PlayerRecord[],
+        permissions,
+        isOwner,
       };
     },
   });
 
   const server = data?.server ?? null;
   const players = data?.players ?? [];
+
+  const canDelete = Boolean(
+    data?.isOwner || data?.permissions.includes("players.delete"),
+  );
 
   const loadData = useCallback(async () => {
     if (!user?.id || !serverId) return;
@@ -210,10 +248,57 @@ export function usePlayers(
     [loadData, serverId, user?.id],
   );
 
+  const deletePlayer = useCallback(
+    async (targetServerId: string, playerId: string) => {
+      if (!serverId || targetServerId !== serverId) {
+        throw new Error("Cannot delete a player from a different server.");
+      }
+
+      if (!user?.id) {
+        throw new Error("You must be signed in to manage players.");
+      }
+
+      if (!canDelete) {
+        throw new Error("You don't have permission to delete players.");
+      }
+
+      if (!playerId) {
+        throw new Error("A valid player is required.");
+      }
+
+      const { data: deleted, error: deleteError } = await supabase.rpc(
+        "delete_server_player",
+        {
+          p_server_id: targetServerId,
+          p_player_id: playerId,
+        },
+      );
+
+      if (deleteError) throw deleteError;
+
+      if (deleted !== true) {
+        throw new Error("The player could not be deleted.");
+      }
+
+      queryClient.setQueryData<PlayersQueryData>(queryKey, (current) => {
+        if (!current) return current;
+
+        return {
+          ...current,
+          players: current.players.filter((player) => player.id !== playerId),
+        };
+      });
+
+      await queryClient.invalidateQueries({ queryKey });
+    },
+    [canDelete, queryClient, queryKey, serverId, user?.id],
+  );
+
   return {
     server,
     players,
     filteredPlayers,
+    canDelete,
     loading: Boolean(serverId && user?.id) && isPending,
     error: queryError
       ? getErrorMessage(queryError)
@@ -222,5 +307,6 @@ export function usePlayers(
         : "",
     loadData,
     savePlayer,
+    deletePlayer,
   };
 }

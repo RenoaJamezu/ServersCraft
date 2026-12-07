@@ -365,7 +365,9 @@ export default function PaymentsPage() {
               <PaymentRecordCard
                 key={payment.id}
                 payment={payment}
-                player={players[payment.player_id]}
+                player={
+                  payment.player_id ? players[payment.player_id] : undefined
+                }
                 currency={server.currency_code}
                 busy={busyPaymentId === payment.id}
                 receiptLoading={receiptLoadingId === payment.id}
@@ -395,7 +397,8 @@ export default function PaymentsPage() {
           title="Approve payment"
           description={getApprovalDescription(
             paymentToApprove,
-            players[paymentToApprove.player_id]?.minecraft_username ||
+            players[paymentToApprove.player_id || ""]?.minecraft_username ||
+              paymentToApprove.player_minecraft_username_snapshot ||
               "this player",
             server.currency_code || "PHP",
           )}
@@ -412,7 +415,8 @@ export default function PaymentsPage() {
         <ConfirmDialog
           title="Reject payment"
           description={`You're rejecting ${
-            players[paymentToReject.player_id]?.minecraft_username ||
+            players[paymentToReject.player_id || ""]?.minecraft_username ||
+            paymentToReject.player_minecraft_username_snapshot ||
             "this player"
           }'s payment of ${formatPaymentMoney(
             Number(paymentToReject.amount),

@@ -122,7 +122,7 @@ export function usePayments() {
       const { data: paymentData, error: paymentError } = await supabase
         .from("server_payments")
         .select(
-          "id, server_id, player_id, amount, monthly_fee_snapshot, months_purchased, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, pricing_model_snapshot, pricing_input_type_snapshot, unit_price_snapshot, quantity_snapshot, unit_label_snapshot, buyer_input_snapshot, total_price_snapshot, payment_method, payment_reference, status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
+          "id, server_id, player_id, player_id_snapshot, player_user_id_snapshot, player_minecraft_username_snapshot, player_discord_username_snapshot, amount, monthly_fee_snapshot, months_purchased, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, pricing_model_snapshot, pricing_input_type_snapshot, unit_price_snapshot, quantity_snapshot, unit_label_snapshot, buyer_input_snapshot, total_price_snapshot, payment_method, payment_reference, status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at, receipt_path, description",
         )
         .eq("server_id", serverId)
         .order("created_at", { ascending: false });
@@ -166,7 +166,11 @@ export function usePayments() {
       );
 
       const playerIds = [
-        ...new Set(records.map((payment) => payment.player_id)),
+        ...new Set(
+          records
+            .map((payment) => payment.player_id)
+            .filter((playerId): playerId is string => Boolean(playerId)),
+        ),
       ];
 
       const playerMap: Record<string, PlayerRecord> = {};
@@ -183,6 +187,25 @@ export function usePayments() {
         for (const player of (playerData ?? []) as PlayerRecord[]) {
           playerMap[player.id] = player;
         }
+      }
+
+      for (const payment of records) {
+        const livePlayer = payment.player_id
+          ? playerMap[payment.player_id]
+          : null;
+
+        if (livePlayer) continue;
+
+        const minecraftUsername =
+          payment.player_minecraft_username_snapshot?.trim();
+
+        if (!minecraftUsername) continue;
+
+        playerMap[payment.id] = {
+          id: payment.player_id_snapshot ?? payment.id,
+          minecraft_username: minecraftUsername,
+          discord_username: payment.player_discord_username_snapshot ?? null,
+        };
       }
 
       return {
@@ -328,11 +351,15 @@ export function usePayments() {
 
       if (!query) return true;
 
-      const player = players[payment.player_id];
+      const player = payment.player_id
+        ? players[payment.player_id]
+        : players[payment.id];
 
       return [
         player?.minecraft_username,
         player?.discord_username,
+        payment.player_minecraft_username_snapshot,
+        payment.player_discord_username_snapshot,
         payment.payment_method,
         payment.payment_reference,
         payment.description,
@@ -435,7 +462,7 @@ export function usePayments() {
               ? "The player's subscription period is now active."
               : payment.offer_type_snapshot === "perk" ||
                   payment.offer_type_snapshot === "product"
-                ? "The purchase is now awaiting fulfillment."
+                ? "The purchase has been approved."
                 : "The player's membership payment status has been updated.";
 
           showSuccess("Payment approved", successMessage);

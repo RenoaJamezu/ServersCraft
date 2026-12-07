@@ -1,10 +1,12 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CircleAlert, Plus, Search } from "lucide-react";
+import { ArrowLeft, CircleAlert, Plus, Search, Trash2 } from "lucide-react";
 
 import { Button, Input } from "../../components/ui";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Skeleton from "../../components/ui/Skeleton";
 import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+import { toast } from "sonner";
 import PlayerDialog from "./components/PlayerDialog";
 import PlayerTable from "./components/PlayerTable";
 import { usePlayers } from "./hooks/usePlayers";
@@ -61,19 +63,15 @@ function PlayersPageSkeleton() {
                   <td className="px-5 py-4">
                     <Skeleton className="h-4 w-28" />
                   </td>
-
                   <td className="px-5 py-4">
                     <Skeleton className="h-3 w-24" />
                   </td>
-
                   <td className="px-5 py-4">
                     <Skeleton className="h-3 w-20" />
                   </td>
-
                   <td className="px-5 py-4">
                     <Skeleton className="h-3 w-36" />
                   </td>
-
                   <td className="px-5 py-4 text-right">
                     <Skeleton className="ml-auto h-8 w-14 rounded-lg" />
                   </td>
@@ -87,7 +85,6 @@ function PlayersPageSkeleton() {
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index} className="flex items-start gap-3 p-4">
               <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
-
               <div className="min-w-0 flex-1">
                 <Skeleton className="h-4 w-28" />
                 <Skeleton className="mt-2 h-3 w-32 max-w-full" />
@@ -118,14 +115,21 @@ export default function PlayersPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
+  const [deletingPlayer, setDeletingPlayer] = useState<PlayerRecord | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
+
   const {
     server,
     players,
     filteredPlayers,
+    canDelete,
     loading,
     error,
     loadData,
     savePlayer,
+    deletePlayer,
   } = usePlayers(serverId, search);
 
   function openCreateModal() {
@@ -217,6 +221,11 @@ export default function PlayersPage() {
 
       setModalOpen(false);
       setEditingPlayer(null);
+      toast.success(
+        editingPlayer
+          ? "Player updated successfully."
+          : "Player added successfully.",
+      );
     } catch (err) {
       console.error("Unable to save player:", err);
 
@@ -227,6 +236,25 @@ export default function PlayersPage() {
       }
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDeletePlayer() {
+    if (!serverId || !deletingPlayer || deleting || !canDelete) return;
+
+    setDeleting(true);
+
+    try {
+      await deletePlayer(serverId, deletingPlayer.id);
+      toast.success(
+        `${deletingPlayer.minecraft_username} was removed from this server.`,
+      );
+      setDeletingPlayer(null);
+    } catch (err) {
+      console.error("Unable to delete player:", err);
+      toast.error(getErrorMessage(err));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -324,8 +352,10 @@ export default function PlayersPage() {
         <PlayerTable
           players={filteredPlayers}
           totalPlayers={players.length}
+          canDelete={canDelete}
           onAdd={openCreateModal}
           onEdit={openEditModal}
+          onDelete={setDeletingPlayer}
         />
       </section>
 
@@ -338,6 +368,22 @@ export default function PlayersPage() {
           onClose={closeModal}
           onSubmit={handleSubmit}
           onUpdateForm={updateForm}
+        />
+      )}
+
+      {deletingPlayer && canDelete && (
+        <ConfirmDialog
+          title="Delete player?"
+          description={`This removes ${deletingPlayer.minecraft_username} from this server. Their approved and rejected payments, purchases, subscription history, and receipts will be preserved. This action cannot be undone.`}
+          confirmLabel="Delete player"
+          cancelLabel="Cancel"
+          busy={deleting}
+          variant="danger"
+          icon={Trash2}
+          onCancel={() => {
+            if (!deleting) setDeletingPlayer(null);
+          }}
+          onConfirm={handleDeletePlayer}
         />
       )}
     </div>

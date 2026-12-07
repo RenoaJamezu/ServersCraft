@@ -22,7 +22,14 @@ export type SubscriptionPaymentPeriod = {
 export type PaymentRecord = {
   id: string;
   server_id: string;
-  player_id: string;
+  player_id: string | null;
+
+  // Preserved player identity after the player record is deleted.
+  player_id_snapshot?: string | null;
+  player_user_id_snapshot?: string | null;
+  player_minecraft_username_snapshot?: string | null;
+  player_discord_username_snapshot?: string | null;
+
   amount: number;
 
   // Legacy membership payment fields; null for offer payments.
@@ -47,7 +54,7 @@ export type PaymentRecord = {
   buyer_input_snapshot?: string | null;
   total_price_snapshot?: number | null;
 
-  // Present for approved Subscription payments with a created period.
+  // Present for approved subscription payments with a created period.
   subscription_period?: SubscriptionPaymentPeriod | null;
 
   payment_method: string;

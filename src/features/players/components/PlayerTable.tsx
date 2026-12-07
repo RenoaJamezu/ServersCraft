@@ -1,4 +1,4 @@
-import { Plus, Users } from "lucide-react";
+import { Plus, Trash2, Users } from "lucide-react";
 
 import { Button } from "../../../components/ui";
 import { formatDate, type PlayerRecord } from "../utils/playerHelpers";
@@ -6,15 +6,19 @@ import { formatDate, type PlayerRecord } from "../utils/playerHelpers";
 type PlayerTableProps = {
   players: PlayerRecord[];
   totalPlayers: number;
+  canDelete: boolean;
   onAdd: () => void;
   onEdit: (player: PlayerRecord) => void;
+  onDelete: (player: PlayerRecord) => void;
 };
 
 export default function PlayerTable({
   players,
   totalPlayers,
+  canDelete,
   onAdd,
   onEdit,
+  onDelete,
 }: PlayerTableProps) {
   if (players.length === 0) {
     return (
@@ -88,15 +92,30 @@ export default function PlayerTable({
                   <p className="truncate">{player.notes || "—"}</p>
                 </td>
 
-                <td className="px-5 py-4 text-right">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onEdit(player)}
-                  >
-                    Edit
-                  </Button>
+                <td className="px-5 py-4">
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onEdit(player)}
+                    >
+                      Edit
+                    </Button>
+
+                    {canDelete && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDelete(player)}
+                        className="hover:bg-red-400/10 hover:text-red-300"
+                        aria-label={`Delete ${player.minecraft_username}`}
+                      >
+                        <Trash2 className="text-red-400" size={15} />
+                      </Button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -130,15 +149,29 @@ export default function PlayerTable({
                 </p>
               )}
 
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => onEdit(player)}
-                className="mt-2"
-              >
-                Edit player
-              </Button>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onEdit(player)}
+                >
+                  Edit player
+                </Button>
+
+                {canDelete && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onDelete(player)}
+                    className="text-red-400 hover:bg-red-400/10 hover:text-red-300"
+                  >
+                    <Trash2 size={14} />
+                    Delete
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         ))}

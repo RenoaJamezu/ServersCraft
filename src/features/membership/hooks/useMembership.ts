@@ -421,8 +421,8 @@ export function useMembership(serverId: string | undefined) {
         return;
       }
 
-      if (player.status !== "active") {
-        toast.error("Your player account is not active.");
+      if (player.status === "banned") {
+        toast.error("Banned players cannot submit payments.");
         return;
       }
 

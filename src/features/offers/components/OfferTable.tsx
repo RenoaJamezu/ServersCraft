@@ -23,8 +23,8 @@ type OfferTableProps = {
   loading: boolean;
   saving: boolean;
   currencyCode: string;
-  onEdit: (offer: ServerOffer) => void;
-  onToggleActive: (offer: ServerOffer) => Promise<boolean>;
+  onEdit?: (offer: ServerOffer) => void;
+  onToggleActive?: (offer: ServerOffer) => Promise<boolean>;
 };
 
 function getOfferIcon(offerType: ServerOffer["offer_type"]) {
@@ -50,8 +50,10 @@ export default function OfferTable({
 }: OfferTableProps) {
   const [togglingOfferId, setTogglingOfferId] = useState<string | null>(null);
 
+  const canManageOffers = Boolean(onEdit && onToggleActive);
+
   async function handleToggle(offer: ServerOffer) {
-    if (saving || togglingOfferId) return;
+    if (!onToggleActive || saving || togglingOfferId) return;
 
     setTogglingOfferId(offer.id);
 
@@ -82,8 +84,12 @@ export default function OfferTable({
               </div>
 
               <div className="flex gap-2">
-                <Skeleton className="h-9 w-24 rounded-lg" />
-                <Skeleton className="h-9 w-9 rounded-lg" />
+                {canManageOffers && (
+                  <>
+                    <Skeleton className="h-9 w-24 rounded-lg" />
+                    <Skeleton className="h-9 w-9 rounded-lg" />
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -105,8 +111,9 @@ export default function OfferTable({
         </h3>
 
         <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-zinc-500">
-          Create a membership plan, perk, product, or subscription to give your
-          players something they can purchase.
+          {canManageOffers
+            ? "Create a membership plan, perk, product, or subscription to give your players something they can purchase."
+            : "There are currently no offers matching your filters."}
         </p>
       </section>
     );
@@ -176,33 +183,35 @@ export default function OfferTable({
                   {formatOfferPrice(offer.price, currencyCode)}
                 </p>
 
-                <div className="flex items-center gap-2">
-                  <IconButton
-                    icon={<Pencil size={16} />}
-                    label={`Edit ${offer.name}`}
-                    variant="secondary"
-                    size="md"
-                    onClick={() => onEdit(offer)}
-                    disabled={saving || Boolean(togglingOfferId)}
-                  />
+                {canManageOffers && (
+                  <div className="flex items-center gap-2">
+                    <IconButton
+                      icon={<Pencil size={16} />}
+                      label={`Edit ${offer.name}`}
+                      variant="secondary"
+                      size="md"
+                      onClick={() => onEdit?.(offer)}
+                      disabled={saving || Boolean(togglingOfferId)}
+                    />
 
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="min-w-24"
-                    onClick={() => void handleToggle(offer)}
-                    disabled={saving || Boolean(togglingOfferId)}
-                    loading={isToggling}
-                    leftIcon={
-                      !isToggling ? (
-                        <Power size={14} aria-hidden="true" />
-                      ) : undefined
-                    }
-                  >
-                    {offer.is_active ? "Disable" : "Enable"}
-                  </Button>
-                </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="min-w-24"
+                      onClick={() => void handleToggle(offer)}
+                      disabled={saving || Boolean(togglingOfferId)}
+                      loading={isToggling}
+                      leftIcon={
+                        !isToggling ? (
+                          <Power size={14} aria-hidden="true" />
+                        ) : undefined
+                      }
+                    >
+                      {offer.is_active ? "Disable" : "Enable"}
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
           </article>

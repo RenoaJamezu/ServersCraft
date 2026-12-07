@@ -316,7 +316,7 @@ export default function AppSidebar({
                       </NavLink>
                     )}
 
-                    {isServerOwner && (
+                    {(can("offers.view") || can("offers.manage")) && (
                       <NavLink
                         to={`/servers/${serverId}/offers`}
                         onClick={onClose}

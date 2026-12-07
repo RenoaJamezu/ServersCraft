@@ -67,6 +67,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   reports: ["reports.view"],
   staff: ["staff.view"],
   memberships: ["membership_administration.view"],
+  offers: ["offers.view", "offers.manage"],
 };
 
 const PLAYER_ONLY_PAGES = ["available-offers", "purchases", "payment-history"];
@@ -441,6 +442,7 @@ export default function AppLayout() {
   const isReportsPage = location.pathname.endsWith("/reports");
   const isJoinRequestsPage = location.pathname.endsWith("/join-requests");
   const isStaffPage = location.pathname.endsWith("/staff");
+  const isOffersPage = location.pathname.endsWith("/offers");
   const isMembershipPage = location.pathname.endsWith("/membership");
   const isMembershipAdministrationPage =
     location.pathname.endsWith("/memberships");
@@ -643,17 +645,19 @@ export default function AppLayout() {
                   ? "Join Requests"
                   : isStaffPage
                     ? "Staff"
-                    : isMembershipAdministrationPage
-                      ? "Membership Administration"
-                      : isMembershipPage
-                        ? "Membership"
-                        : activePlayerPage === "available-offers"
-                          ? "Available Offers"
-                          : activePlayerPage === "purchases"
-                            ? "My Purchases"
-                            : activePlayerPage === "payment-history"
-                              ? "Payment History"
-                              : server?.name || "Server workspace";
+                    : isOffersPage
+                      ? "Offers"
+                      : isMembershipAdministrationPage
+                        ? "Membership Administration"
+                        : isMembershipPage
+                          ? "Membership"
+                          : activePlayerPage === "available-offers"
+                            ? "Available Offers"
+                            : activePlayerPage === "purchases"
+                              ? "My Purchases"
+                              : activePlayerPage === "payment-history"
+                                ? "Payment History"
+                                : server?.name || "Server workspace";
 
   const subtitle = isDashboard
     ? "Manage your Minecraft communities"
@@ -666,6 +670,7 @@ export default function AppLayout() {
           isReportsPage ||
           isJoinRequestsPage ||
           isStaffPage ||
+          isOffersPage ||
           isMembershipAdministrationPage
         ? server?.name || "Server management"
         : isMembershipPage || isPlayerOnlyPage

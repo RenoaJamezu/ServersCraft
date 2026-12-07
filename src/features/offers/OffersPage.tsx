@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useOutletContext, useParams } from "react-router-dom";
 import { Package, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -29,6 +29,10 @@ type ServerInfo = {
   name: string;
   owner_user_id: string;
   currency_code: string | null;
+};
+
+type AppLayoutContext = {
+  can: (permission: string) => boolean;
 };
 
 function OffersPageSkeleton() {
@@ -105,6 +109,10 @@ function OffersPageSkeleton() {
 export default function OffersPage() {
   const { serverId } = useParams<{ serverId: string }>();
   const { user } = useAuth();
+  const { can } = useOutletContext<AppLayoutContext>();
+
+  const canViewOffers = can("offers.view") || can("offers.manage");
+  const canManageOffers = can("offers.manage");
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingOffer, setEditingOffer] = useState<ServerOffer | null>(null);
@@ -148,10 +156,6 @@ export default function OffersPage() {
     },
   });
 
-  const isOwner = Boolean(
-    server && user?.id && server.owner_user_id === user.id,
-  );
-
   const {
     offers,
     loading: offersLoading,
@@ -160,7 +164,7 @@ export default function OffersPage() {
     createOffer,
     updateOffer,
     setOfferActive,
-  } = useOffers(isOwner ? serverId : undefined);
+  } = useOffers(canViewOffers ? serverId : undefined);
 
   const currencyCode = server?.currency_code || "PHP";
 
@@ -189,6 +193,8 @@ export default function OffersPage() {
   }, [offers, search, typeFilter, statusFilter]);
 
   function openCreateDialog() {
+    if (!canManageOffers) return;
+
     setEditingOffer(null);
     setForm(createOfferFormValues());
     setFormError("");
@@ -196,6 +202,8 @@ export default function OffersPage() {
   }
 
   function openEditDialog(offer: ServerOffer) {
+    if (!canManageOffers) return;
+
     setEditingOffer(offer);
     setForm(createOfferFormValues(offer));
     setFormError("");
@@ -225,6 +233,9 @@ export default function OffersPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (!canManageOffers) return;
+
     setFormError("");
 
     const validationErrors = validateOffer(form);
@@ -266,12 +277,12 @@ export default function OffersPage() {
     );
   }
 
-  if (!isOwner) {
+  if (!canViewOffers) {
     return (
       <PageError
         variant="access-denied"
-        title="Owner access required"
-        description="Only this server's owner can manage its offers."
+        title="Permission required"
+        description="Your assigned staff role does not have permission to view offers."
         backTo={`/servers/${server.id}`}
         backLabel="Back to server"
       />
@@ -326,20 +337,23 @@ export default function OffersPage() {
                 Offers
               </h1>
               <p className="mt-1 text-sm text-zinc-400">
-                Manage membership plans, perks, products, and subscriptions for{" "}
-                {server.name}.
+                {canManageOffers
+                  ? `Manage membership plans, perks, products, and subscriptions for ${server.name}.`
+                  : `View the membership plans, perks, products, and subscriptions for ${server.name}.`}
               </p>
             </div>
           </div>
 
-          <Button
-            type="button"
-            onClick={openCreateDialog}
-            disabled={saving}
-            leftIcon={<Plus size={16} />}
-          >
-            Create offer
-          </Button>
+          {canManageOffers && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              disabled={saving}
+              leftIcon={<Plus size={16} />}
+            >
+              Create offer
+            </Button>
+          )}
         </div>
       </div>
 
@@ -348,10 +362,12 @@ export default function OffersPage() {
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-5 py-4">
           <h2 className="text-sm font-semibold text-zinc-100">
-            Offer management
+            {canManageOffers ? "Offer management" : "Available offers"}
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
-            Create and manage the offers available to your players.
+            {canManageOffers
+              ? "Create and manage the offers available to your players."
+              : "Review the offers configured for this server."}
           </p>
         </div>
 
@@ -380,9 +396,11 @@ export default function OffersPage() {
             loading={offersLoading}
             saving={saving}
             currencyCode={currencyCode}
-            onEdit={openEditDialog}
-            onToggleActive={(offer) =>
-              setOfferActive(offer.id, !offer.is_active)
+            onEdit={canManageOffers ? openEditDialog : undefined}
+            onToggleActive={
+              canManageOffers
+                ? (offer) => setOfferActive(offer.id, !offer.is_active)
+                : undefined
             }
           />
         </div>
@@ -430,7 +448,7 @@ export default function OffersPage() {
         </div>
       </section>
 
-      {dialogOpen && (
+      {dialogOpen && canManageOffers && (
         <OfferDialog
           editingOffer={editingOffer}
           form={form}

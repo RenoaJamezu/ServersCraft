@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { Crown } from "lucide-react";
@@ -16,17 +17,70 @@ import {
 import MembershipAdministrationStats from "./components/administration/MembershipAdministrationStats";
 import MembershipAdministrationFilters, {
   type AccountFilter,
+  type MembershipExpiryFilter,
   type MembershipFilter,
+  type SubscriptionExpiryFilter,
 } from "./components/administration/MembershipAdministrationFilters";
 import MembershipPlayerList from "./components/administration/MembershipPlayerList";
 import GrantMembershipDialog from "./components/administration/GrantMembershipDialog";
 import MembershipActionDialog, {
   type MembershipAction,
 } from "./components/administration/MembershipActionDialog";
+import IssuePlayerWarningDialog from "./components/administration/IssuePlayerWarningDialog";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
 type MembershipAdministrationOutletContext = {
   can: (permission: string) => boolean;
 };
+
+const EXPIRY_WINDOW_DAYS = 7;
+const MILLISECONDS_PER_DAY = 86_400_000;
+
+function parseDateOnly(date: string | null): number | null {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+
+  const [year, month, day] = date.split("-").map(Number);
+  const timestamp = Date.UTC(year, month - 1, day);
+  const parsed = new Date(timestamp);
+
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return timestamp;
+}
+
+function isExpiringWithinSevenDays(
+  expiryDate: string | null,
+  today: string,
+  includeToday = false,
+): boolean {
+  const expiry = parseDateOnly(expiryDate);
+  const current = parseDateOnly(today);
+
+  if (expiry === null || current === null) return false;
+
+  const earliestExpiry = includeToday ? current : current + 1;
+
+  return (
+    expiry >= earliestExpiry &&
+    expiry <= current + EXPIRY_WINDOW_DAYS * MILLISECONDS_PER_DAY
+  );
+}
+
+function isMembershipExpired(
+  expiryDate: string | null,
+  today: string,
+): boolean {
+  const expiry = parseDateOnly(expiryDate);
+  const current = parseDateOnly(today);
+
+  return expiry !== null && current !== null && expiry <= current;
+}
 
 function matchesMembershipFilter(
   filter: MembershipFilter,
@@ -54,11 +108,14 @@ export default function MembershipAdministrationPage() {
   const { can } = useOutletContext<MembershipAdministrationOutletContext>();
 
   const canManage = can("membership.manage");
+  const canManageWarnings = can("warnings.manage");
+  const canViewWarnings = can("warnings.view") || canManageWarnings;
 
   const {
     server,
     players,
     subscriptions,
+    warnings,
     loading,
     error,
     grantMembership,
@@ -67,21 +124,34 @@ export default function MembershipAdministrationPage() {
     revokeGameAccess,
     banPlayer,
     unbanPlayer,
+    createWarning,
+    dismissWarning,
     grantingMembership,
     expiringMembership,
     grantingGameAccess,
     revokingGameAccess,
     banningPlayer,
     unbanningPlayer,
-  } = useMembershipAdministration(serverId);
+    creatingWarning,
+    dismissingWarning,
+  } = useMembershipAdministration(serverId, canViewWarnings);
 
   const [search, setSearch] = useState("");
   const [accountFilter, setAccountFilter] = useState<AccountFilter>("all");
   const [membershipFilter, setMembershipFilter] =
     useState<MembershipFilter>("all");
+  const [membershipExpiryFilter, setMembershipExpiryFilter] =
+    useState<MembershipExpiryFilter>("all");
+  const [subscriptionExpiryFilter, setSubscriptionExpiryFilter] =
+    useState<SubscriptionExpiryFilter>("all");
 
   const [membershipPlayer, setMembershipPlayer] =
     useState<MembershipAdministrationPlayer | null>(null);
+
+  const [warningPlayer, setWarningPlayer] =
+    useState<MembershipAdministrationPlayer | null>(null);
+
+  const [warningToDismiss, setWarningToDismiss] = useState<string | null>(null);
 
   const [confirmation, setConfirmation] = useState<{
     action: MembershipAction;
@@ -97,6 +167,8 @@ export default function MembershipAdministrationPage() {
     revokingGameAccess ||
     banningPlayer ||
     unbanningPlayer;
+
+  const warningBusy = creatingWarning || dismissingWarning;
 
   const filteredPlayers = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -119,9 +191,69 @@ export default function MembershipAdministrationPage() {
         membership.label,
       );
 
-      return matchesSearch && matchesAccount && matchesMembership;
+      const matchesMembershipExpiry = (() => {
+        switch (membershipExpiryFilter) {
+          case "all":
+            return true;
+
+          case "expiring":
+            return (
+              !player.membership_is_lifetime &&
+              isExpiringWithinSevenDays(player.paid_through, today)
+            );
+
+          case "expired":
+            return (
+              !player.membership_is_lifetime &&
+              isMembershipExpired(player.paid_through, today)
+            );
+
+          case "lifetime":
+            return player.membership_is_lifetime;
+        }
+      })();
+
+      const playerSubscriptions = subscriptions.filter(
+        (subscription) => subscription.player_id === player.id,
+      );
+
+      const matchesSubscriptionExpiry = (() => {
+        switch (subscriptionExpiryFilter) {
+          case "all":
+            return true;
+
+          case "expiring":
+            return playerSubscriptions.some((subscription) =>
+              isExpiringWithinSevenDays(
+                subscription.expires_at,
+                today,
+                true,
+              ),
+            );
+
+          case "none":
+            return playerSubscriptions.length === 0;
+        }
+      })();
+
+      return (
+        matchesSearch &&
+        matchesAccount &&
+        matchesMembership &&
+        matchesMembershipExpiry &&
+        matchesSubscriptionExpiry
+      );
     });
-  }, [players, search, accountFilter, membershipFilter, today]);
+  }, [
+    players,
+    subscriptions,
+    search,
+    accountFilter,
+    membershipFilter,
+    membershipExpiryFilter,
+    subscriptionExpiryFilter,
+    today,
+  ]);
 
   const stats = useMemo(
     () => ({
@@ -172,6 +304,31 @@ export default function MembershipAdministrationPage() {
       }
 
       setConfirmation(null);
+    } catch {
+      // The mutation hook already displays the error toast.
+    }
+  }
+
+  async function handleWarningCreate(
+    reason: string,
+    description: string,
+  ) {
+    if (!canManageWarnings || !warningPlayer) return;
+
+    try {
+      await createWarning(warningPlayer.id, reason, description);
+      setWarningPlayer(null);
+    } catch {
+      // The mutation hook already displays the error toast.
+    }
+  }
+
+  async function handleWarningDismiss() {
+    if (!canManageWarnings || !warningToDismiss) return;
+
+    try {
+      await dismissWarning(warningToDismiss);
+      setWarningToDismiss(null);
     } catch {
       // The mutation hook already displays the error toast.
     }
@@ -263,8 +420,8 @@ export default function MembershipAdministrationPage() {
           </div>
 
           <p className="mt-2 text-sm leading-7 text-zinc-400">
-            Manage player memberships, Minecraft game access, and account status
-            for {server.name}.
+            Manage player memberships, Minecraft game access, account status,
+            and warnings for {server.name}.
           </p>
         </div>
       </div>
@@ -278,20 +435,36 @@ export default function MembershipAdministrationPage() {
         onAccountFilterChange={setAccountFilter}
         membershipFilter={membershipFilter}
         onMembershipFilterChange={setMembershipFilter}
+        membershipExpiryFilter={membershipExpiryFilter}
+        onMembershipExpiryFilterChange={setMembershipExpiryFilter}
+        subscriptionExpiryFilter={subscriptionExpiryFilter}
+        onSubscriptionExpiryFilterChange={setSubscriptionExpiryFilter}
       />
 
       <MembershipPlayerList
         players={filteredPlayers}
         subscriptions={subscriptions}
+        warnings={canViewWarnings ? warnings : []}
         totalPlayers={players.length}
         today={today}
         timezone={server.timezone}
         busy={busy}
+        warningBusy={warningBusy}
         canManage={canManage}
+        canViewWarnings={canViewWarnings}
+        canManageWarnings={canManageWarnings}
         onGrantMembership={setMembershipPlayer}
         onPlayerAction={(action, player) => {
           if (!canManage) return;
           setConfirmation({ action, player });
+        }}
+        onIssueWarning={(player) => {
+          if (!canManageWarnings) return;
+          setWarningPlayer(player);
+        }}
+        onDismissWarning={(warningId) => {
+          if (!canManageWarnings) return;
+          setWarningToDismiss(warningId);
         }}
       />
 
@@ -315,6 +488,31 @@ export default function MembershipAdministrationPage() {
             if (!busy) setConfirmation(null);
           }}
           onConfirm={handleActionConfirm}
+        />
+      )}
+
+      {canManageWarnings && warningPlayer && (
+        <IssuePlayerWarningDialog
+          player={warningPlayer}
+          busy={creatingWarning}
+          onCancel={() => {
+            if (!creatingWarning) setWarningPlayer(null);
+          }}
+          onConfirm={handleWarningCreate}
+        />
+      )}
+
+      {canManageWarnings && warningToDismiss && (
+        <ConfirmDialog
+          title="Dismiss warning"
+          description="This warning will remain in the player's warning history, but it will be marked as dismissed. This action does not delete the warning."
+          confirmLabel="Dismiss warning"
+          cancelLabel="Cancel"
+          busy={dismissingWarning}
+          onCancel={() => {
+            if (!dismissingWarning) setWarningToDismiss(null);
+          }}
+          onConfirm={handleWarningDismiss}
         />
       )}
     </div>

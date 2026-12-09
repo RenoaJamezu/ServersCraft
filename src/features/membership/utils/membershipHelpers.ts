@@ -167,6 +167,30 @@ export function formatDate(date: string | null, _timezone: string): string {
   }).format(new Date(timestamp));
 }
 
+export function formatDateTime(
+  date: string | null,
+  timezone: string,
+): string {
+  if (!date) return "Unknown date";
+
+  const timestamp = new Date(date);
+
+  if (Number.isNaN(timestamp.getTime())) return "Unknown date";
+
+  try {
+    return new Intl.DateTimeFormat("en-PH", {
+      timeZone: getValidTimezone(timezone),
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(timestamp);
+  } catch {
+    return "Unknown date";
+  }
+}
+
 export function formatMoney(amount: number, currency: string): string {
   const safeAmount = Number.isFinite(amount) ? amount : 0;
 

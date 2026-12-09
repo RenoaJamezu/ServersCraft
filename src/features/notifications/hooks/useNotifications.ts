@@ -1,4 +1,6 @@
+
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "../../../utils/supabase";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -15,7 +17,10 @@ export type NotificationType =
   | "staff_invitation_rejected"
   | "staff_invitation_cancelled"
   | "staff_role_changed"
-  | "staff_access_removed";
+  | "staff_access_removed"
+  | "player_warning_issued"
+  | "player_warning_acknowledged"
+  | "player_warning_dismissed";
 
 export type UserNotification = {
   id: string;
@@ -41,8 +46,17 @@ function sortNotifications(items: UserNotification[]) {
   );
 }
 
+function isPlayerWarningNotification(type: NotificationType) {
+  return (
+    type === "player_warning_issued" ||
+    type === "player_warning_acknowledged" ||
+    type === "player_warning_dismissed"
+  );
+}
+
 export function useNotifications() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -202,6 +216,29 @@ export function useNotifications() {
           if (notification.read_at === null) {
             setUnreadCount((current) => current + 1);
           }
+
+          if (isPlayerWarningNotification(notification.notification_type)) {
+            void queryClient.invalidateQueries({
+              queryKey: [
+                "membership-administration",
+                notification.server_id,
+                user.id,
+              ],
+            });
+
+            if (
+              notification.notification_type === "player_warning_issued" ||
+              notification.notification_type === "player_warning_dismissed"
+            ) {
+              void queryClient.invalidateQueries({
+                queryKey: [
+                  "membership-warnings",
+                  user.id,
+                  notification.server_id,
+                ],
+              });
+            }
+          }
         },
       )
       .on(
@@ -257,7 +294,7 @@ export function useNotifications() {
           if (
             !notificationsRef.current.some((item) => item.id === updated.id) &&
             updated.created_at >=
-              (notificationsRef.current.at(-1)?.created_at ?? "")
+            (notificationsRef.current.at(-1)?.created_at ?? "")
           ) {
             updateNotifications((current) =>
               sortNotifications([updated, ...current]).slice(
@@ -311,7 +348,7 @@ export function useNotifications() {
       requestVersionRef.current += 1;
       void supabase.removeChannel(channel);
     };
-  }, [user?.id, loadNotifications, updateNotifications]);
+  }, [user?.id, loadNotifications, updateNotifications, queryClient]);
 
   const markAsRead = useCallback(
     async (notificationId: string) => {

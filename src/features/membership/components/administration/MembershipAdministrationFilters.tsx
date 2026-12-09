@@ -1,3 +1,4 @@
+
 import { Search } from "lucide-react";
 
 export type AccountFilter = "all" | "active" | "inactive" | "banned";
@@ -10,6 +11,14 @@ export type MembershipFilter =
   | "unpaid"
   | "rejected";
 
+export type MembershipExpiryFilter =
+  | "all"
+  | "expiring"
+  | "expired"
+  | "lifetime";
+
+export type SubscriptionExpiryFilter = "all" | "expiring" | "none";
+
 type MembershipAdministrationFiltersProps = {
   search: string;
   onSearchChange: (value: string) => void;
@@ -17,6 +26,12 @@ type MembershipAdministrationFiltersProps = {
   onAccountFilterChange: (value: AccountFilter) => void;
   membershipFilter: MembershipFilter;
   onMembershipFilterChange: (value: MembershipFilter) => void;
+  membershipExpiryFilter: MembershipExpiryFilter;
+  onMembershipExpiryFilterChange: (value: MembershipExpiryFilter) => void;
+  subscriptionExpiryFilter: SubscriptionExpiryFilter;
+  onSubscriptionExpiryFilterChange: (
+    value: SubscriptionExpiryFilter,
+  ) => void;
 };
 
 const selectClassName =
@@ -29,6 +44,10 @@ export default function MembershipAdministrationFilters({
   onAccountFilterChange,
   membershipFilter,
   onMembershipFilterChange,
+  membershipExpiryFilter,
+  onMembershipExpiryFilterChange,
+  subscriptionExpiryFilter,
+  onSubscriptionExpiryFilterChange,
 }: MembershipAdministrationFiltersProps) {
   return (
     <section aria-label="Filter player memberships" className="space-y-4">
@@ -87,6 +106,47 @@ export default function MembershipAdministrationFilters({
             <option value="pending">Payment pending</option>
             <option value="unpaid">Unpaid</option>
             <option value="rejected">Rejected</option>
+          </select>
+        </label>
+
+        <label className="min-w-0">
+          <span className="mb-1.5 block text-xs font-medium text-zinc-500">
+            Membership expiry
+          </span>
+
+          <select
+            value={membershipExpiryFilter}
+            onChange={(event) =>
+              onMembershipExpiryFilterChange(
+                event.target.value as MembershipExpiryFilter,
+              )
+            }
+            className={selectClassName}
+          >
+            <option value="all">All expiry dates</option>
+            <option value="expiring">Expiring within 7 days</option>
+            <option value="expired">Already expired</option>
+            <option value="lifetime">Lifetime membership</option>
+          </select>
+        </label>
+
+        <label className="min-w-0">
+          <span className="mb-1.5 block text-xs font-medium text-zinc-500">
+            Subscription expiry
+          </span>
+
+          <select
+            value={subscriptionExpiryFilter}
+            onChange={(event) =>
+              onSubscriptionExpiryFilterChange(
+                event.target.value as SubscriptionExpiryFilter,
+              )
+            }
+            className={selectClassName}
+          >
+            <option value="all">All subscriptions</option>
+            <option value="expiring">Expiring within 7 days</option>
+            <option value="none">No active subscriptions</option>
           </select>
         </label>
       </div>

@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  UserRound,
   X,
 } from "lucide-react";
 import type {
@@ -18,6 +19,7 @@ import type {
   ServerOffer,
 } from "../utils/membershipHelpers";
 import type {
+  CheckoutBeneficiary,
   OfferCartItem,
   ServerPaymentMethod,
 } from "../hooks/useMembership";
@@ -33,11 +35,16 @@ type PaymentFormProps = {
   server: ServerMembershipInfo;
   paymentMethods: ServerPaymentMethod[];
   offers: ServerOffer[];
+  beneficiaries: CheckoutBeneficiary[];
   cartItems: OfferCartItem[];
   onRemoveOfferFromCart: (offerId: string) => void;
   onUpdateCartItem: (
     offerId: string,
-    updates: { buyerInput?: string; quantity?: string },
+    updates: {
+      buyerInput?: string;
+      quantity?: string;
+      beneficiaryPlayerId?: string;
+    },
   ) => void;
   hasPendingPayment: boolean;
   months: string;
@@ -104,9 +111,9 @@ function getOfferTypeLabel(offer: ServerOffer) {
 function getOfferPurchaseNote(offer: ServerOffer) {
   switch (offer.offer_type) {
     case "membership":
-      return "One-time payment. Your membership payment becomes active after the server owner approves it.";
+      return "One-time payment. The recipient's membership becomes active after the server owner approves it.";
     case "subscription":
-      return "One-time payment. Your subscription benefit becomes active after owner approval and expires after this fixed duration. It does not grant Minecraft access.";
+      return "One-time payment. The recipient's subscription benefit becomes active after owner approval and expires after this fixed duration. It does not grant Minecraft access.";
     case "perk":
     case "product":
       return "One-time payment. The owner will review your payment and handle the purchase after approval.";
@@ -130,11 +137,27 @@ function getOfferPriceLabel(offer: ServerOffer) {
   return `per ${offer.unit_label?.trim() || "unit"}`;
 }
 
+function getBeneficiaryName(
+  beneficiaryId: string,
+  beneficiaries: CheckoutBeneficiary[],
+  payer: PlayerMembership,
+) {
+  if (beneficiaryId === payer.id) {
+    return `${payer.minecraft_username} (You)`;
+  }
+
+  return (
+    beneficiaries.find((item) => item.player_id === beneficiaryId)
+      ?.minecraft_username ?? "Unknown player"
+  );
+}
+
 export default function PaymentForm({
   player,
   server,
   paymentMethods,
   offers,
+  beneficiaries,
   cartItems,
   onRemoveOfferFromCart,
   onUpdateCartItem,
@@ -234,11 +257,7 @@ export default function PaymentForm({
 
   const hasOffers = offers.length > 0;
 
-  const availableOffers = offers.filter(
-    (offer) =>
-      offer.is_active &&
-      (offer.offer_type !== "membership" || !player.membership_is_lifetime),
-  );
+  const availableOffers = offers.filter((offer) => offer.is_active);
 
   const cartOffers = useMemo(
     () =>
@@ -277,7 +296,23 @@ export default function PaymentForm({
     return lineTotal === null ? total : total + lineTotal;
   }, 0);
 
+  const validBeneficiaryIds = useMemo(
+    () => new Set(beneficiaries.map((item) => item.player_id)),
+    [beneficiaries],
+  );
+
   const cartValidation = cartOffers.map(({ item, offer }) => {
+    if (
+      !item.beneficiaryPlayerId ||
+      !validBeneficiaryIds.has(item.beneficiaryPlayerId)
+    ) {
+      return {
+        offer,
+        valid: false,
+        message: "Choose a valid recipient for this offer.",
+      };
+    }
+
     if (Number(offer.price) <= 0) {
       return {
         offer,
@@ -446,7 +481,7 @@ export default function PaymentForm({
               </h3>
               <p className="mt-1 text-sm leading-6 text-zinc-400">
                 {hasOffers
-                  ? "Review your selected offers and submit one payment with a single receipt for owner approval."
+                  ? "Review your selected offers and submit one payment with a single receipt. Each offer can have a different recipient."
                   : "Pay your membership fee and upload your receipt for owner approval."}
               </p>
 
@@ -486,10 +521,10 @@ export default function PaymentForm({
             </div>
 
             {cartOffers.map(({ item, offer }) => {
-              const lineTotal = calculateOfferEstimate(
-                offer,
-                item.buyerInput,
-                item.quantity,
+              const recipientName = getBeneficiaryName(
+                item.beneficiaryPlayerId,
+                beneficiaries,
+                player,
               );
 
               return (
@@ -506,10 +541,21 @@ export default function PaymentForm({
                       {offer.pricing_model === "per_unit" &&
                         ` · ${getOfferPriceLabel(offer)}`}
                     </p>
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-emerald-400">
+                      <UserRound size={12} aria-hidden="true" />
+                      For: {recipientName}
+                    </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="text-sm font-semibold text-zinc-100">
-                      {formatMoney(lineTotal ?? 0, server.currency_code)}
+                      {formatMoney(
+                        calculateOfferEstimate(
+                          offer,
+                          item.buyerInput,
+                          item.quantity,
+                        ) ?? 0,
+                        server.currency_code,
+                      )}
                     </span>
                     <button
                       type="button"
@@ -625,8 +671,8 @@ export default function PaymentForm({
                         Your selected offers
                       </h3>
                       <p className="mt-1 text-xs leading-5 text-zinc-500">
-                        Review each item and provide any required customization
-                        or quantity.
+                        Choose who receives each offer, then provide any
+                        required customization or quantity.
                       </p>
                     </div>
 
@@ -637,7 +683,7 @@ export default function PaymentForm({
                       </p>
                     ) : (
                       cartOffers.map(({ item, offer }) => {
-                        const OfferIcon = getOfferIcon(offer);
+                        const OfferIcon = getOfferIcon(offer) ?? Package;
                         const letters =
                           offer.pricing_model === "per_unit" &&
                           offer.pricing_input_type === "text"
@@ -648,6 +694,12 @@ export default function PaymentForm({
                           item.buyerInput,
                           item.quantity,
                         );
+                        const recipientId = beneficiaries.some(
+                          (beneficiary) =>
+                            beneficiary.player_id === item.beneficiaryPlayerId,
+                        )
+                          ? item.beneficiaryPlayerId
+                          : player.id;
 
                         return (
                           <article
@@ -686,6 +738,47 @@ export default function PaymentForm({
                               </div>
                             </div>
 
+                            <div className="mt-4 border-t border-zinc-800 pt-4">
+                              <label
+                                htmlFor={`payment-beneficiary-${offer.id}`}
+                                className="mb-2 flex items-center gap-2 text-sm font-medium text-zinc-300"
+                              >
+                                <UserRound
+                                  size={15}
+                                  className="text-emerald-400"
+                                  aria-hidden="true"
+                                />
+                                Recipient
+                                <span className="text-red-400">*</span>
+                              </label>
+                              <select
+                                id={`payment-beneficiary-${offer.id}`}
+                                value={recipientId}
+                                onChange={(event) =>
+                                  onUpdateCartItem(offer.id, {
+                                    beneficiaryPlayerId: event.target.value,
+                                  })
+                                }
+                                disabled={submitting}
+                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {beneficiaries.map((beneficiary) => (
+                                  <option
+                                    key={beneficiary.player_id}
+                                    value={beneficiary.player_id}
+                                  >
+                                    {beneficiary.player_id === player.id
+                                      ? `${beneficiary.minecraft_username} (You)`
+                                      : beneficiary.minecraft_username}
+                                  </option>
+                                ))}
+                              </select>
+                              <p className="mt-2 text-xs leading-5 text-zinc-500">
+                                You are paying for this offer. The selected
+                                player will receive it after approval.
+                              </p>
+                            </div>
+
                             {offer.description && (
                               <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-400">
                                 {offer.description}
@@ -707,13 +800,14 @@ export default function PaymentForm({
                                     type="text"
                                     maxLength={2000}
                                     value={item.buyerInput}
+                                    disabled={submitting}
                                     onChange={(event) =>
                                       onUpdateCartItem(offer.id, {
                                         buyerInput: event.target.value,
                                       })
                                     }
                                     placeholder="Enter the text you want to purchase..."
-                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10"
+                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                                   />
                                   <div className="mt-2 flex items-center justify-between gap-3 text-xs">
                                     <p className="text-zinc-500">
@@ -751,12 +845,13 @@ export default function PaymentForm({
                                     max={10000}
                                     step={1}
                                     value={item.quantity}
+                                    disabled={submitting}
                                     onChange={(event) =>
                                       onUpdateCartItem(offer.id, {
                                         quantity: event.target.value,
                                       })
                                     }
-                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10"
+                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                                   />
                                   <p className="mt-2 text-xs text-zinc-500">
                                     Enter a quantity between 1 and 10,000{" "}
@@ -783,9 +878,8 @@ export default function PaymentForm({
 
                     {player.membership_is_lifetime && (
                       <p className="text-xs leading-5 text-zinc-500">
-                        Membership offers are unavailable because you already
-                        have lifetime membership. You can still purchase
-                        available perks, products, and subscriptions.
+                        You already have lifetime membership. You can still
+                        purchase a membership offer for another eligible player.
                       </p>
                     )}
 

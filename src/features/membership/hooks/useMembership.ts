@@ -16,6 +16,7 @@ import {
   MAX_RECEIPT_SIZE,
   RECEIPT_TYPES,
   type MembershipPayment,
+  type MembershipPaymentItem,
   type PlayerMembership,
   type ServerMembershipInfo,
   type ServerOffer,
@@ -43,24 +44,37 @@ export type SubscriptionPeriod = {
   created_at: string;
 };
 
+export type CheckoutBeneficiary = {
+  player_id: string;
+  minecraft_username: string;
+};
+
 export type OfferCartItem = {
   offerId: string;
   buyerInput: string;
   quantity: string;
+  beneficiaryPlayerId: string;
+};
+
+type MembershipPaymentWithItems = MembershipPayment & {
+  player_minecraft_username_snapshot: string | null;
+  items: MembershipPaymentItem[];
 };
 
 type MembershipData = {
   player: PlayerMembership | null;
   server: ServerMembershipInfo | null;
-  payments: MembershipPayment[];
+  payments: MembershipPaymentWithItems[];
   paymentMethods: ServerPaymentMethod[];
   offers: ServerOffer[];
   subscriptionPeriods: SubscriptionPeriod[];
+  beneficiaries: CheckoutBeneficiary[];
 };
 
 type OfferCartItemUpdate = {
   buyerInput?: string;
   quantity?: string;
+  beneficiaryPlayerId?: string;
 };
 
 const MAX_CART_ITEMS = 20;
@@ -127,6 +141,7 @@ export function useMembership(serverId: string | undefined) {
           paymentMethods: [],
           offers: [],
           subscriptionPeriods: [],
+          beneficiaries: [],
         };
       }
 
@@ -145,13 +160,55 @@ export function useMembership(serverId: string | undefined) {
       const { data: paymentData, error: paymentError } = await supabase
         .from("server_payments")
         .select(
-          "id, amount, payment_method, payment_reference, description, receipt_path, status, created_at, reviewed_at, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, pricing_model_snapshot, pricing_input_type_snapshot, unit_price_snapshot, quantity_snapshot, unit_label_snapshot, buyer_input_snapshot, total_price_snapshot, monthly_fee_snapshot, months_purchased",
+          "id, amount, payment_method, payment_reference, description, receipt_path, status, created_at, reviewed_at, offer_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, pricing_model_snapshot, pricing_input_type_snapshot, unit_price_snapshot, quantity_snapshot, unit_label_snapshot, buyer_input_snapshot, total_price_snapshot, monthly_fee_snapshot, months_purchased, player_minecraft_username_snapshot",
         )
         .eq("server_id", serverId)
         .eq("player_id", playerData.id)
         .order("created_at", { ascending: false });
 
       if (paymentError) throw paymentError;
+
+      const paymentIds = (paymentData ?? []).map((payment) => payment.id);
+
+      let paymentItems: MembershipPaymentItem[] = [];
+
+      if (paymentIds.length > 0) {
+        const { data: paymentItemData, error: paymentItemError } =
+          await supabase
+            .from("server_payment_items")
+            .select(
+              "id, payment_id, offer_id, beneficiary_player_id, offer_name_snapshot, offer_type_snapshot, offer_price_snapshot, offer_description_snapshot, duration_type_snapshot, duration_value_snapshot, pricing_model_snapshot, pricing_input_type_snapshot, unit_price_snapshot, quantity_snapshot, unit_label_snapshot, buyer_input_snapshot, total_price_snapshot, player_minecraft_username_snapshot, player_discord_username_snapshot, created_at",
+            )
+            .eq("server_id", serverId)
+            .in("payment_id", paymentIds)
+            .order("created_at", { ascending: true });
+
+        if (paymentItemError) throw paymentItemError;
+
+        paymentItems = (paymentItemData ?? []) as MembershipPaymentItem[];
+      }
+
+      const paymentItemsByPaymentId = new Map<
+        string,
+        MembershipPaymentItem[]
+      >();
+
+      for (const item of paymentItems) {
+        const existingItems =
+          paymentItemsByPaymentId.get(item.payment_id) ?? [];
+
+        existingItems.push(item);
+        paymentItemsByPaymentId.set(item.payment_id, existingItems);
+      }
+
+      const payments: MembershipPaymentWithItems[] = (paymentData ?? []).map(
+        (payment) => ({
+          ...(payment as MembershipPayment),
+          player_minecraft_username_snapshot:
+            payment.player_minecraft_username_snapshot,
+          items: paymentItemsByPaymentId.get(payment.id) ?? [],
+        }),
+      );
 
       const { data: subscriptionPeriodData, error: subscriptionPeriodError } =
         await supabase
@@ -189,14 +246,22 @@ export function useMembership(serverId: string | undefined) {
 
       if (offerError) throw offerError;
 
+      const { data: beneficiaryData, error: beneficiaryError } =
+        await supabase.rpc("get_checkout_beneficiaries", {
+          p_server_id: serverId,
+        } as never);
+
+      if (beneficiaryError) throw beneficiaryError;
+
       return {
         player: playerData as PlayerMembership,
         server: serverData as ServerMembershipInfo,
-        payments: (paymentData ?? []) as MembershipPayment[],
+        payments,
         paymentMethods: (methodData ?? []) as ServerPaymentMethod[],
         offers: (offerData ?? []) as ServerOffer[],
         subscriptionPeriods: (subscriptionPeriodData ??
           []) as SubscriptionPeriod[],
+        beneficiaries: (beneficiaryData ?? []) as CheckoutBeneficiary[],
       };
     },
   });
@@ -207,6 +272,7 @@ export function useMembership(serverId: string | undefined) {
   const paymentMethods = data?.paymentMethods ?? [];
   const offers = data?.offers ?? [];
   const subscriptionPeriods = data?.subscriptionPeriods ?? [];
+  const beneficiaries = data?.beneficiaries ?? [];
 
   useEffect(() => {
     mutationRequestIdRef.current += 1;
@@ -235,11 +301,20 @@ export function useMembership(serverId: string | undefined) {
     );
 
     setCartItems((current) =>
-      current.filter((item) =>
-        offers.some((offer) => offer.id === item.offerId && offer.is_active),
-      ),
+      current
+        .filter((item) =>
+          offers.some((offer) => offer.id === item.offerId && offer.is_active),
+        )
+        .map((item) => ({
+          ...item,
+          beneficiaryPlayerId: beneficiaries.some(
+            (beneficiary) => beneficiary.player_id === item.beneficiaryPlayerId,
+          )
+            ? item.beneficiaryPlayerId
+            : (player?.id ?? ""),
+        })),
     );
-  }, [data, paymentMethods, offers]);
+  }, [data, paymentMethods, offers, beneficiaries, player?.id]);
 
   const loadMembership = useCallback(async () => {
     await refetch();
@@ -295,6 +370,16 @@ export function useMembership(serverId: string | undefined) {
           schema: "public",
           table: "servers",
           filter: `id=eq.${serverId}`,
+        },
+        invalidateMembership,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "server_payment_items",
+          filter: `server_id=eq.${serverId}`,
         },
         invalidateMembership,
       );
@@ -362,10 +447,7 @@ export function useMembership(serverId: string | undefined) {
         return;
       }
 
-      if (offer.offer_type === "membership" && player?.membership_is_lifetime) {
-        toast.error("You already have lifetime membership.");
-        return;
-      }
+      if (!player) return;
 
       setCartItems((current) => {
         if (current.some((item) => item.offerId === offerId)) {
@@ -398,11 +480,12 @@ export function useMembership(serverId: string | undefined) {
             offerId,
             buyerInput: "",
             quantity: "1",
+            beneficiaryPlayerId: player.id,
           },
         ];
       });
     },
-    [offers, player?.membership_is_lifetime],
+    [offers, player],
   );
 
   const removeOfferFromCart = useCallback((offerId: string) => {
@@ -529,6 +612,7 @@ export function useMembership(serverId: string | undefined) {
 
       const checkoutItems: Array<{
         offer_id: string;
+        beneficiary_player_id: string;
         quantity?: number;
         buyer_input?: string;
       }> = [];
@@ -538,6 +622,9 @@ export function useMembership(serverId: string | undefined) {
 
       if (hasOffers) {
         const seenOfferIds = new Set<string>();
+        const validBeneficiaryIds = new Set(
+          beneficiaries.map((beneficiary) => beneficiary.player_id),
+        );
 
         for (const cartItem of cartItems) {
           if (seenOfferIds.has(cartItem.offerId)) {
@@ -556,13 +643,16 @@ export function useMembership(serverId: string | undefined) {
             return;
           }
 
+          if (
+            !cartItem.beneficiaryPlayerId ||
+            !validBeneficiaryIds.has(cartItem.beneficiaryPlayerId)
+          ) {
+            toast.error(`Choose a valid recipient for "${offer.name}".`);
+            return;
+          }
+
           if (offer.offer_type === "membership") {
             membershipCount += 1;
-
-            if (player.membership_is_lifetime) {
-              toast.error("You already have lifetime membership.");
-              return;
-            }
           }
 
           if (membershipCount > 1) {
@@ -628,6 +718,7 @@ export function useMembership(serverId: string | undefined) {
 
           checkoutItems.push({
             offer_id: offer.id,
+            beneficiary_player_id: cartItem.beneficiaryPlayerId,
             ...(itemQuantity !== undefined ? { quantity: itemQuantity } : {}),
             ...(itemBuyerInput !== undefined
               ? { buyer_input: itemBuyerInput }
@@ -776,6 +867,7 @@ export function useMembership(serverId: string | undefined) {
       queryKey,
       offers,
       cartItems,
+      beneficiaries,
       months,
       paymentMethods,
       paymentMethod,
@@ -836,6 +928,7 @@ export function useMembership(serverId: string | undefined) {
     paymentMethods,
     offers,
     subscriptionPeriods,
+    beneficiaries,
     loading: Boolean(serverId && userId && isPending),
     error: queryError
       ? queryError instanceof Error

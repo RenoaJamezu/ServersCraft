@@ -29,13 +29,36 @@ export type ServerOffer = {
   description: string | null;
   offer_type: OfferType;
   price: number;
+  pricing_model: OfferPricingModel;
+  pricing_input_type: OfferPricingInputType;
+  unit_label: string | null;
   duration_type: OfferDurationType | null;
   duration_value: number | null;
   is_active: boolean;
   sort_order: number;
-  pricing_model: OfferPricingModel;
-  pricing_input_type: OfferPricingInputType;
-  unit_label: string | null;
+};
+
+export type MembershipPaymentItem = {
+  id: string;
+  payment_id: string;
+  offer_id: string | null;
+  beneficiary_player_id: string | null;
+  offer_name_snapshot: string;
+  offer_type_snapshot: OfferType;
+  offer_price_snapshot: number;
+  offer_description_snapshot: string | null;
+  duration_type_snapshot: OfferDurationType | null;
+  duration_value_snapshot: number | null;
+  pricing_model_snapshot: OfferPricingModel;
+  pricing_input_type_snapshot: OfferPricingInputType;
+  unit_price_snapshot: number | null;
+  quantity_snapshot: number | null;
+  unit_label_snapshot: string | null;
+  buyer_input_snapshot: string | null;
+  total_price_snapshot: number;
+  player_minecraft_username_snapshot: string | null;
+  player_discord_username_snapshot: string | null;
+  created_at: string;
 };
 
 export type MembershipPayment = {
@@ -64,6 +87,8 @@ export type MembershipPayment = {
   total_price_snapshot: number | null;
   monthly_fee_snapshot: number | null;
   months_purchased: number | null;
+  player_minecraft_username_snapshot?: string | null;
+  items?: MembershipPaymentItem[];
 };
 
 export type SubscriptionPeriod = {

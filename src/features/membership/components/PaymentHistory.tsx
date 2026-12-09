@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, FileImage, LoaderCircle, X } from "lucide-react";
-import type { MembershipPayment } from "../utils/membershipHelpers";
+import type {
+  MembershipPayment,
+  MembershipPaymentItem,
+} from "../utils/membershipHelpers";
 import { formatMoney } from "../utils/membershipHelpers";
 import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
 
@@ -62,28 +65,25 @@ function getOfferTypeLabel(type: MembershipPayment["offer_type_snapshot"]) {
   }
 }
 
-function getOfferDurationLabel(payment: MembershipPayment) {
-  if (
-    payment.offer_type_snapshot !== "membership" &&
-    payment.offer_type_snapshot !== "subscription"
-  ) {
+function getDurationLabel(
+  type: MembershipPayment["offer_type_snapshot"],
+  durationType: MembershipPayment["duration_type_snapshot"],
+  durationValue: number | null,
+) {
+  if (type !== "membership" && type !== "subscription") {
     return null;
   }
 
-  switch (payment.duration_type_snapshot) {
+  switch (durationType) {
     case "lifetime":
-      return payment.offer_type_snapshot === "membership" ? "Lifetime" : null;
+      return type === "membership" ? "Lifetime" : null;
     case "days":
-      return payment.duration_value_snapshot
-        ? `${payment.duration_value_snapshot} ${
-            payment.duration_value_snapshot === 1 ? "day" : "days"
-          }`
+      return durationValue
+        ? `${durationValue} ${durationValue === 1 ? "day" : "days"}`
         : null;
     case "months":
-      return payment.duration_value_snapshot
-        ? `${payment.duration_value_snapshot} ${
-            payment.duration_value_snapshot === 1 ? "month" : "months"
-          }`
+      return durationValue
+        ? `${durationValue} ${durationValue === 1 ? "month" : "months"}`
         : null;
     default:
       return null;
@@ -102,6 +102,12 @@ function getPaymentOfferLabel(payment: MembershipPayment) {
   }
 
   return "Monthly membership payment";
+}
+
+function getItemBeneficiary(item: MembershipPaymentItem) {
+  return (
+    item.player_minecraft_username_snapshot?.trim() || "Player unavailable"
+  );
 }
 
 function PaymentStatus({ status }: { status: MembershipPayment["status"] }) {
@@ -147,6 +153,88 @@ function ReceiptButton({
   );
 }
 
+function PaymentOfferList({
+  payment,
+  currency,
+}: {
+  payment: MembershipPayment;
+  currency: string;
+}) {
+  const items = payment.items ?? [];
+
+  if (items.length === 0) {
+    const offerType = getOfferTypeLabel(payment.offer_type_snapshot);
+    const duration = getDurationLabel(
+      payment.offer_type_snapshot,
+      payment.duration_type_snapshot,
+      payment.duration_value_snapshot,
+    );
+
+    return (
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium text-zinc-100">
+          {getPaymentOfferLabel(payment)}
+        </p>
+
+        {(offerType || duration) && (
+          <p className="mt-1 text-xs text-zinc-500">
+            {[offerType, duration].filter(Boolean).join(" · ")}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-w-0 space-y-3">
+      {items.map((item) => {
+        const offerType = getOfferTypeLabel(item.offer_type_snapshot);
+        const duration = getDurationLabel(
+          item.offer_type_snapshot,
+          item.duration_type_snapshot,
+          item.duration_value_snapshot,
+        );
+
+        return (
+          <div key={item.id} className="min-w-0">
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+              <p className="min-w-0 break-words text-sm font-medium text-zinc-100">
+                {item.offer_name_snapshot}
+              </p>
+              <p className="shrink-0 text-sm font-medium text-zinc-200">
+                {formatMoney(Number(item.total_price_snapshot), currency)}
+              </p>
+            </div>
+
+            {(offerType || duration) && (
+              <p className="mt-1 text-xs text-zinc-500">
+                {[offerType, duration].filter(Boolean).join(" · ")}
+              </p>
+            )}
+
+            <p className="mt-1 text-xs text-zinc-400">
+              For: {getItemBeneficiary(item)}
+            </p>
+
+            {item.buyer_input_snapshot && (
+              <p className="mt-1 break-words text-xs text-zinc-500">
+                Customization: {item.buyer_input_snapshot}
+              </p>
+            )}
+
+            {item.quantity_snapshot && item.quantity_snapshot > 1 && (
+              <p className="mt-1 text-xs text-zinc-500">
+                Quantity: {item.quantity_snapshot}
+                {item.unit_label_snapshot ? ` ${item.unit_label_snapshot}` : ""}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function PaymentDetails({
   payment,
   currency,
@@ -160,21 +248,13 @@ function PaymentDetails({
   openingReceipt: string | null;
   onReceiptClick: (payment: MembershipPayment) => void;
 }) {
-  const offerType = getOfferTypeLabel(payment.offer_type_snapshot);
-  const duration = getOfferDurationLabel(payment);
-
   return (
-    <>
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-zinc-100">
-          {getPaymentOfferLabel(payment)}
-        </p>
-
-        {(offerType || duration) && (
-          <p className="mt-1 text-xs text-zinc-500">
-            {[offerType, duration].filter(Boolean).join(" · ")}
-          </p>
-        )}
+    <div className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3">
+      <div className="col-span-2 min-w-0">
+        <p className="text-xs text-zinc-500">Offers and recipients</p>
+        <div className="mt-2">
+          <PaymentOfferList payment={payment} currency={currency} />
+        </div>
       </div>
 
       <div>
@@ -185,7 +265,7 @@ function PaymentDetails({
       </div>
 
       <div>
-        <p className="text-xs text-zinc-500">Amount</p>
+        <p className="text-xs text-zinc-500">Checkout total</p>
         <p className="mt-1 text-sm font-semibold text-zinc-100">
           {formatMoney(Number(payment.amount), currency)}
         </p>
@@ -203,7 +283,7 @@ function PaymentDetails({
         </div>
       </div>
 
-      <div>
+      <div className="col-span-2">
         <p className="text-xs text-zinc-500">Receipt</p>
         <div className="mt-1">
           <ReceiptButton
@@ -213,7 +293,7 @@ function PaymentDetails({
           />
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -330,31 +410,22 @@ export default function PaymentHistory({
           <div className="divide-y divide-zinc-800 md:hidden">
             {payments.map((payment) => (
               <article key={payment.id} className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs text-zinc-500">
-                      {formatPaymentDate(payment.created_at, timezone)}
-                    </p>
-                    <div className="mt-1">
-                      <PaymentDetails
-                        payment={payment}
-                        currency={currency}
-                        timezone={timezone}
-                        openingReceipt={openingReceipt}
-                        onReceiptClick={handleReceiptClick}
-                      />
-                    </div>
-                  </div>
-                </div>
+                <PaymentDetails
+                  payment={payment}
+                  currency={currency}
+                  timezone={timezone}
+                  openingReceipt={openingReceipt}
+                  onReceiptClick={handleReceiptClick}
+                />
               </article>
             ))}
           </div>
 
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[850px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <caption className="sr-only">
-                Your submitted payments, including dates, offers, amounts,
-                payment methods, review statuses, and receipts.
+                Your submitted checkouts, including offers, recipients, dates,
+                amounts, payment methods, review statuses, and receipts.
               </caption>
 
               <thead className="border-b border-zinc-800 bg-zinc-950/50 text-xs uppercase tracking-wide text-zinc-500">
@@ -363,10 +434,10 @@ export default function PaymentHistory({
                     Date
                   </th>
                   <th scope="col" className="px-5 py-3.5 font-medium">
-                    Offer
+                    Offers and recipients
                   </th>
                   <th scope="col" className="px-5 py-3.5 font-medium">
-                    Amount
+                    Checkout total
                   </th>
                   <th scope="col" className="px-5 py-3.5 font-medium">
                     Method
@@ -381,53 +452,49 @@ export default function PaymentHistory({
               </thead>
 
               <tbody className="divide-y divide-zinc-800">
-                {payments.map((payment) => {
-                  const offerType = getOfferTypeLabel(
-                    payment.offer_type_snapshot,
-                  );
-                  const duration = getOfferDurationLabel(payment);
+                {payments.map((payment) => (
+                  <tr key={payment.id} className="text-zinc-300">
+                    <td className="whitespace-nowrap px-5 py-4 text-zinc-400">
+                      {formatPaymentDate(payment.created_at, timezone)}
+                    </td>
 
-                  return (
-                    <tr key={payment.id} className="text-zinc-300">
-                      <td className="whitespace-nowrap px-5 py-4 text-zinc-400">
-                        {formatPaymentDate(payment.created_at, timezone)}
-                      </td>
+                    <td className="max-w-[360px] px-5 py-4">
+                      <PaymentOfferList payment={payment} currency={currency} />
+                    </td>
 
-                      <td className="max-w-[240px] px-5 py-4">
-                        <div className="truncate font-medium text-zinc-100">
-                          {getPaymentOfferLabel(payment)}
-                        </div>
+                    <td className="whitespace-nowrap px-5 py-4 font-semibold text-zinc-100">
+                      {formatMoney(Number(payment.amount), currency)}
+                    </td>
 
-                        {(offerType || duration) && (
-                          <div className="mt-1 text-xs text-zinc-500">
-                            {[offerType, duration].filter(Boolean).join(" · ")}
-                          </div>
-                        )}
-                      </td>
+                    <td className="px-5 py-4">{payment.payment_method}</td>
 
-                      <td className="whitespace-nowrap px-5 py-4 font-medium text-zinc-100">
-                        {formatMoney(Number(payment.amount), currency)}
-                      </td>
+                    <td className="px-5 py-4">
+                      <PaymentStatus status={payment.status} />
+                    </td>
 
-                      <td className="px-5 py-4">{payment.payment_method}</td>
-
-                      <td className="px-5 py-4">
-                        <PaymentStatus status={payment.status} />
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <ReceiptButton
-                          payment={payment}
-                          openingReceipt={openingReceipt}
-                          onClick={handleReceiptClick}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
+                    <td className="px-5 py-4">
+                      <ReceiptButton
+                        payment={payment}
+                        openingReceipt={openingReceipt}
+                        onClick={handleReceiptClick}
+                      />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
+
+          {payments.length === 0 && (
+            <div className="px-4 py-10 text-center">
+              <p className="text-sm font-medium text-zinc-300">
+                No payment records yet
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                Your submitted payments will appear here.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 

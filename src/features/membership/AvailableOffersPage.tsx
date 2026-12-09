@@ -137,6 +137,7 @@ export default function AvailableOffersPage() {
     payments,
     paymentMethods,
     offers,
+    beneficiaries,
     loading,
     error,
     months,
@@ -186,11 +187,7 @@ export default function AvailableOffersPage() {
     (payment) => payment.status === "pending",
   );
 
-  const availableOffers = offers.filter(
-    (offer) =>
-      offer.is_active &&
-      !(player.membership_is_lifetime && offer.offer_type === "membership"),
-  );
+  const availableOffers = offers.filter((offer) => offer.is_active);
 
   const selectedOfferIds = new Set(cartItems.map((item) => item.offerId));
   const hasMembershipInCart = cartItems.some((item) => {
@@ -225,8 +222,8 @@ export default function AvailableOffersPage() {
           </h1>
           <p className="mt-2 text-sm leading-7 text-zinc-400">
             Browse this server&apos;s memberships, perks, products, and
-            subscriptions. Add multiple offers to one checkout and submit a
-            single payment for review.
+            subscriptions. Add multiple offers for yourself or other players to
+            one checkout and submit a single payment for review.
           </p>
         </div>
       </div>
@@ -239,7 +236,7 @@ export default function AvailableOffersPage() {
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
               Payment approval is required before your selected offers are
-              activated or fulfilled.
+              activated or fulfilled. Each offer can have a different recipient.
             </p>
           </div>
 
@@ -387,9 +384,9 @@ export default function AvailableOffersPage() {
 
         {player.membership_is_lifetime && availableOffers.length > 0 && (
           <p className="text-xs leading-5 text-zinc-500">
-            Membership offers are unavailable because you already have lifetime
-            membership. You can still purchase available perks, products, and
-            subscriptions.
+            Your account has lifetime membership. You can still purchase a
+            membership offer for another eligible player. Recipient eligibility
+            is checked during checkout.
           </p>
         )}
       </section>
@@ -413,6 +410,7 @@ export default function AvailableOffersPage() {
           server={server}
           paymentMethods={paymentMethods}
           offers={availableOffers}
+          beneficiaries={beneficiaries}
           cartItems={cartItems}
           onRemoveOfferFromCart={removeOfferFromCart}
           onUpdateCartItem={updateCartItem}

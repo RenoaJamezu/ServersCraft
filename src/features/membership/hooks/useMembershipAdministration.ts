@@ -20,11 +20,21 @@ export type MembershipAdministrationServer = {
   monthly_fee: number;
 };
 
+export type MembershipAdministrationSubscription = {
+  subscription_period_id: string;
+  player_id: string;
+  minecraft_username: string;
+  offer_name: string;
+  starts_at: string;
+  expires_at: string;
+};
+
 export type MembershipDurationType = "days" | "months" | "lifetime";
 
 type MembershipAdministrationData = {
   server: MembershipAdministrationServer;
   players: MembershipAdministrationPlayer[];
+  subscriptions: MembershipAdministrationSubscription[];
 };
 
 const getQueryKey = (serverId?: string, userId?: string) => [
@@ -48,40 +58,48 @@ export function useMembershipAdministration(serverId?: string) {
         throw new Error("A server ID and authenticated user are required.");
       }
 
-      const [serverResult, playersResult] = await Promise.all([
-        supabase
-          .from("servers")
-          .select("id, name, currency_code, timezone, monthly_fee")
-          .eq("id", serverId)
-          .single(),
+      const [serverResult, playersResult, subscriptionsResult] =
+        await Promise.all([
+          supabase
+            .from("servers")
+            .select("id, name, currency_code, timezone, monthly_fee")
+            .eq("id", serverId)
+            .single(),
 
-        supabase
-          .from("players")
-          .select(
-            `
-              id,
-              server_id,
-              user_id,
-              minecraft_username,
-              discord_username,
-              status,
-              payment_status,
-              game_access_status,
-              membership_started_at,
-              paid_through,
-              membership_is_lifetime
-            `,
-          )
-          .eq("server_id", serverId)
-          .order("minecraft_username", { ascending: true }),
-      ]);
+          supabase
+            .from("players")
+            .select(
+              `
+                id,
+                server_id,
+                user_id,
+                minecraft_username,
+                discord_username,
+                status,
+                payment_status,
+                game_access_status,
+                membership_started_at,
+                paid_through,
+                membership_is_lifetime
+              `,
+            )
+            .eq("server_id", serverId)
+            .order("minecraft_username", { ascending: true }),
+
+          supabase.rpc("get_server_member_active_subscriptions", {
+            p_server_id: serverId,
+          }),
+        ]);
 
       if (serverResult.error) throw serverResult.error;
       if (playersResult.error) throw playersResult.error;
+      if (subscriptionsResult.error) throw subscriptionsResult.error;
 
       return {
         server: serverResult.data as MembershipAdministrationServer,
         players: playersResult.data as MembershipAdministrationPlayer[],
+        subscriptions:
+          subscriptionsResult.data as MembershipAdministrationSubscription[],
       };
     },
   });
@@ -277,6 +295,18 @@ export function useMembershipAdministration(serverId?: string) {
         {
           event: "*",
           schema: "public",
+          table: "server_subscription_periods",
+          filter: `server_id=eq.${serverId}`,
+        },
+        () => {
+          void invalidateMembershipData();
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
           table: "servers",
           filter: `id=eq.${serverId}`,
         },
@@ -317,6 +347,7 @@ export function useMembershipAdministration(serverId?: string) {
   return {
     server: query.data?.server ?? null,
     players: query.data?.players ?? [],
+    subscriptions: query.data?.subscriptions ?? [],
     loading: query.isLoading,
     error: query.error?.message ?? null,
     loadData: query.refetch,

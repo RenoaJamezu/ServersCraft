@@ -1,11 +1,15 @@
 import { UserRound } from "lucide-react";
 
-import type { MembershipAdministrationPlayer } from "../../hooks/useMembershipAdministration";
+import type {
+  MembershipAdministrationPlayer,
+  MembershipAdministrationSubscription,
+} from "../../hooks/useMembershipAdministration";
 import type { MembershipAction } from "./MembershipActionDialog";
 import MembershipPlayerCard from "./MembershipPlayerCard";
 
 type MembershipPlayerListProps = {
   players: MembershipAdministrationPlayer[];
+  subscriptions: MembershipAdministrationSubscription[];
   totalPlayers: number;
   today: string;
   timezone: string;
@@ -20,6 +24,7 @@ type MembershipPlayerListProps = {
 
 export default function MembershipPlayerList({
   players,
+  subscriptions,
   totalPlayers,
   today,
   timezone,
@@ -66,6 +71,9 @@ export default function MembershipPlayerList({
             <MembershipPlayerCard
               key={player.id}
               player={player}
+              subscriptions={subscriptions.filter(
+                (subscription) => subscription.player_id === player.id,
+              )}
               today={today}
               timezone={timezone}
               busy={busy}

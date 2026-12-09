@@ -58,6 +58,7 @@ export default function MembershipAdministrationPage() {
   const {
     server,
     players,
+    subscriptions,
     loading,
     error,
     grantMembership,
@@ -281,6 +282,7 @@ export default function MembershipAdministrationPage() {
 
       <MembershipPlayerList
         players={filteredPlayers}
+        subscriptions={subscriptions}
         totalPlayers={players.length}
         today={today}
         timezone={server.timezone}

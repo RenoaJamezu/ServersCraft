@@ -6,6 +6,7 @@ import {
   ShieldCheck,
   ShieldOff,
   UserRound,
+  Repeat,
 } from "lucide-react";
 
 import Button from "../../../../components/ui/Button";
@@ -14,11 +15,15 @@ import {
   getMembershipStatus,
   hasValidMembership,
 } from "../../utils/membershipHelpers";
-import type { MembershipAdministrationPlayer } from "../../hooks/useMembershipAdministration";
+import type {
+  MembershipAdministrationPlayer,
+  MembershipAdministrationSubscription,
+} from "../../hooks/useMembershipAdministration";
 import type { MembershipAction } from "./MembershipActionDialog";
 
 type MembershipPlayerCardProps = {
   player: MembershipAdministrationPlayer;
+  subscriptions: MembershipAdministrationSubscription[];
   today: string;
   timezone: string;
   busy: boolean;
@@ -87,6 +92,7 @@ function Detail({
 
 export default function MembershipPlayerCard({
   player,
+  subscriptions,
   today,
   timezone,
   busy,
@@ -160,6 +166,56 @@ export default function MembershipPlayerCard({
               : formatDate(player.paid_through, timezone)}
           </p>
         </Detail>
+      </div>
+
+      <div className="mt-3 border-t border-zinc-800 pt-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Repeat size={13} className="text-zinc-400" aria-hidden="true" />
+            <h4 className="text-xs font-semibold text-zinc-300">
+              Current subscriptions
+            </h4>
+          </div>
+
+          <span className="text-[10px] tabular-nums text-zinc-500">
+            {subscriptions.length}
+          </span>
+        </div>
+
+        {subscriptions.length === 0 ? (
+          <p className="rounded-md bg-zinc-800/30 px-2.5 py-2 text-xs text-zinc-500">
+            No active subscriptions.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {subscriptions.map((subscription) => (
+              <div
+                key={subscription.subscription_period_id}
+                className="min-w-0 rounded-lg border border-zinc-800 bg-zinc-800/30 p-2.5"
+              >
+                <p className="break-words text-xs font-medium text-zinc-200">
+                  {subscription.offer_name}
+                </p>
+
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-zinc-500">Started</p>
+                    <p className="mt-0.5 truncate text-[11px] text-zinc-300">
+                      {formatDate(subscription.starts_at, timezone)}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-zinc-500">Expires</p>
+                    <p className="mt-0.5 truncate text-[11px] text-zinc-300">
+                      {formatDate(subscription.expires_at, timezone)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {canManage && (

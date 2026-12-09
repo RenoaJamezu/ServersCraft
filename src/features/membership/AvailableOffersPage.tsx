@@ -1,10 +1,11 @@
 import { Link, useParams } from "react-router-dom";
 import {
   BellRing,
-  Check,
   Clock3,
   CreditCard,
+  Minus,
   Package,
+  Plus,
   ShieldCheck,
   ShoppingCart,
   Tag,
@@ -188,15 +189,86 @@ export default function AvailableOffersPage() {
   );
 
   const availableOffers = offers.filter((offer) => offer.is_active);
+  const isAtCartLimit = cartItems.length >= MAX_CART_ITEMS;
 
-  const selectedOfferIds = new Set(cartItems.map((item) => item.offerId));
-  const hasMembershipInCart = cartItems.some((item) => {
-    const offer = availableOffers.find(
-      (candidate) => candidate.id === item.offerId,
-    );
+  const handleIncrease = (offer: (typeof availableOffers)[number]) => {
+    const matchingItems = cartItems.filter((item) => item.offerId === offer.id);
 
-    return offer?.offer_type === "membership";
-  });
+    if (cartItems.length >= MAX_CART_ITEMS) return;
+
+    if (offer.offer_type === "membership") {
+      addOfferToCart(offer.id);
+      return;
+    }
+
+    if (offer.pricing_model === "per_unit") {
+      const existingItem = matchingItems[matchingItems.length - 1];
+
+      if (!existingItem) {
+        addOfferToCart(offer.id);
+        return;
+      }
+
+      const currentQuantity = Math.max(
+        1,
+        Number.parseInt(existingItem.quantity, 10) || 1,
+      );
+
+      updateCartItem(existingItem.cartItemId, {
+        quantity: String(currentQuantity + 1),
+      });
+
+      return;
+    }
+
+    if (matchingItems.length === 0) {
+      addOfferToCart(offer.id);
+    }
+  };
+
+  const handleDecrease = (offer: (typeof availableOffers)[number]) => {
+    const matchingItems = cartItems.filter((item) => item.offerId === offer.id);
+
+    const existingItem = matchingItems[matchingItems.length - 1];
+
+    if (!existingItem) return;
+
+    if (
+      offer.offer_type !== "membership" &&
+      offer.pricing_model === "per_unit"
+    ) {
+      const currentQuantity = Math.max(
+        1,
+        Number.parseInt(existingItem.quantity, 10) || 1,
+      );
+
+      if (currentQuantity > 1) {
+        updateCartItem(existingItem.cartItemId, {
+          quantity: String(currentQuantity - 1),
+        });
+        return;
+      }
+    }
+
+    removeOfferFromCart(existingItem.cartItemId);
+  };
+
+  const getOfferCartCount = (offer: (typeof availableOffers)[number]) => {
+    const matchingItems = cartItems.filter((item) => item.offerId === offer.id);
+
+    if (
+      offer.offer_type !== "membership" &&
+      offer.pricing_model === "per_unit"
+    ) {
+      return matchingItems.reduce(
+        (total, item) =>
+          total + Math.max(1, Number.parseInt(item.quantity, 10) || 1),
+        0,
+      );
+    }
+
+    return matchingItems.length;
+  };
 
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
@@ -268,29 +340,33 @@ export default function AvailableOffersPage() {
             {availableOffers.map((offer) => {
               const details = getOfferTypeDetails(offer.offer_type);
               const Icon = details.icon;
-              const isSelected = selectedOfferIds.has(offer.id);
-              const isMembershipBlocked =
-                offer.offer_type === "membership" && hasMembershipInCart;
-              const isAtCartLimit = cartItems.length >= MAX_CART_ITEMS;
               const priceLabel = getOfferPriceLabel(
                 offer.pricing_model,
                 offer.unit_label,
               );
 
+              const cartCount = getOfferCartCount(offer);
+              const isInCart = cartCount > 0;
+              const isMembership = offer.offer_type === "membership";
+              const supportsQuantity =
+                !isMembership && offer.pricing_model === "per_unit";
+
               const isDisabled =
                 hasPendingPayment ||
                 !server.payment_enabled ||
-                paymentMethods.length === 0 ||
-                (!isSelected && (isAtCartLimit || isMembershipBlocked));
+                paymentMethods.length === 0;
+
+              const canIncrease =
+                !isDisabled &&
+                !isAtCartLimit &&
+                (isMembership ||
+                  supportsQuantity ||
+                  (!isInCart && cartCount === 0));
 
               return (
                 <article
                   key={offer.id}
-                  className={`flex min-w-0 flex-col rounded-xl border p-4 transition-colors ${
-                    isSelected
-                      ? "border-emerald-500/60 bg-emerald-500/[0.04] ring-1 ring-emerald-500/20"
-                      : "border-zinc-800 bg-zinc-900/40 hover:border-zinc-700"
-                  }`}
+                  className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-700"
                 >
                   <div className="flex min-w-0 items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -336,42 +412,52 @@ export default function AvailableOffersPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        isSelected
-                          ? removeOfferFromCart(offer.id)
-                          : addOfferToCart(offer.id)
-                      }
-                      disabled={isDisabled}
-                      aria-pressed={isSelected}
-                      className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50 ${
-                        isSelected
-                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15"
-                          : "border-zinc-700 bg-zinc-800/70 text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800"
-                      }`}
-                    >
-                      {isSelected ? (
-                        <>
-                          <Check size={13} aria-hidden="true" />
-                          Added
-                        </>
-                      ) : (
-                        <>
-                          <ShoppingCart size={13} aria-hidden="true" />
-                          Add to cart
-                        </>
-                      )}
-                    </button>
+                    {isInCart ? (
+                      <div
+                        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-1"
+                        aria-label={`${cartCount} ${offer.name} selected`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleDecrease(offer)}
+                          disabled={isDisabled}
+                          aria-label={`Remove one ${offer.name}`}
+                          className="flex size-7 items-center justify-center rounded-md text-zinc-300 transition hover:bg-zinc-700/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Minus size={14} aria-hidden="true" />
+                        </button>
+
+                        <span
+                          className="min-w-6 text-center text-sm font-semibold tabular-nums text-emerald-300"
+                          aria-live="polite"
+                        >
+                          {cartCount}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => handleIncrease(offer)}
+                          disabled={!canIncrease}
+                          aria-label={`Add one ${offer.name}`}
+                          className="flex size-7 items-center justify-center rounded-md text-zinc-300 transition hover:bg-zinc-700/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Plus size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleIncrease(offer)}
+                        disabled={isDisabled || isAtCartLimit}
+                        className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 text-xs font-medium text-zinc-200 transition hover:border-zinc-600 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <ShoppingCart size={13} aria-hidden="true" />
+                        Add to cart
+                      </button>
+                    )}
                   </div>
 
-                  {isMembershipBlocked && !isSelected && (
-                    <p className="mt-2 text-xs text-amber-300/80">
-                      Only one membership offer can be included per checkout.
-                    </p>
-                  )}
-
-                  {isAtCartLimit && !isSelected && !isMembershipBlocked && (
+                  {isAtCartLimit && !isInCart && (
                     <p className="mt-2 text-xs text-amber-300/80">
                       Checkout limit reached. Remove an offer to add another.
                     </p>

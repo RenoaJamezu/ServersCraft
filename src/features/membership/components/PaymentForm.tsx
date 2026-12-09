@@ -37,9 +37,9 @@ type PaymentFormProps = {
   offers: ServerOffer[];
   beneficiaries: CheckoutBeneficiary[];
   cartItems: OfferCartItem[];
-  onRemoveOfferFromCart: (offerId: string) => void;
+  onRemoveOfferFromCart: (cartItemId: string) => void;
   onUpdateCartItem: (
-    offerId: string,
+    cartItemId: string,
     updates: {
       buyerInput?: string;
       quantity?: string;
@@ -256,7 +256,6 @@ export default function PaymentForm({
   }, [isOpen]);
 
   const hasOffers = offers.length > 0;
-
   const availableOffers = offers.filter((offer) => offer.is_active);
 
   const cartOffers = useMemo(
@@ -301,6 +300,8 @@ export default function PaymentForm({
     [beneficiaries],
   );
 
+  const membershipBeneficiaries = new Set<string>();
+
   const cartValidation = cartOffers.map(({ item, offer }) => {
     if (
       !item.beneficiaryPlayerId ||
@@ -319,6 +320,18 @@ export default function PaymentForm({
         valid: false,
         message: "This offer has an invalid price.",
       };
+    }
+
+    if (offer.offer_type === "membership") {
+      if (membershipBeneficiaries.has(item.beneficiaryPlayerId)) {
+        return {
+          offer,
+          valid: false,
+          message: "Each player can receive only one membership per checkout.",
+        };
+      }
+
+      membershipBeneficiaries.add(item.beneficiaryPlayerId);
     }
 
     if (offer.pricing_model !== "per_unit") {
@@ -372,7 +385,6 @@ export default function PaymentForm({
     selectedMonths <= 120;
 
   const hasValidSelection = hasOffers ? hasValidCart : hasValidLegacySelection;
-
   const paymentAmount = hasOffers ? cartEstimate : legacyPaymentAmount;
 
   const canOpenPayment =
@@ -529,10 +541,10 @@ export default function PaymentForm({
 
               return (
                 <div
-                  key={offer.id}
+                  key={item.cartItemId}
                   className="flex items-start justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-3"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-zinc-200">
                       {offer.name}
                     </p>
@@ -541,11 +553,23 @@ export default function PaymentForm({
                       {offer.pricing_model === "per_unit" &&
                         ` · ${getOfferPriceLabel(offer)}`}
                     </p>
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-emerald-400">
-                      <UserRound size={12} aria-hidden="true" />
-                      For: {recipientName}
-                    </p>
+                    <div className="mt-2 flex items-center gap-2 rounded-lg border border-emerald-400/15 bg-emerald-400/5 px-2.5 py-2">
+                      <UserRound
+                        size={14}
+                        className="shrink-0 text-emerald-400"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">
+                          Added to account
+                        </p>
+                        <p className="truncate text-xs font-semibold text-emerald-300">
+                          {recipientName}
+                        </p>
+                      </div>
+                    </div>
                   </div>
+
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="text-sm font-semibold text-zinc-100">
                       {formatMoney(
@@ -559,7 +583,7 @@ export default function PaymentForm({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onRemoveOfferFromCart(offer.id)}
+                      onClick={() => onRemoveOfferFromCart(item.cartItemId)}
                       aria-label={`Remove ${offer.name} from checkout`}
                       className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-red-400/10 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
                     >
@@ -703,7 +727,7 @@ export default function PaymentForm({
 
                         return (
                           <article
-                            key={offer.id}
+                            key={item.cartItemId}
                             className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4"
                           >
                             <div className="flex items-start justify-between gap-3">
@@ -740,7 +764,7 @@ export default function PaymentForm({
 
                             <div className="mt-4 border-t border-zinc-800 pt-4">
                               <label
-                                htmlFor={`payment-beneficiary-${offer.id}`}
+                                htmlFor={`payment-beneficiary-${item.cartItemId}`}
                                 className="mb-2 flex items-center gap-2 text-sm font-medium text-zinc-300"
                               >
                                 <UserRound
@@ -752,10 +776,10 @@ export default function PaymentForm({
                                 <span className="text-red-400">*</span>
                               </label>
                               <select
-                                id={`payment-beneficiary-${offer.id}`}
+                                id={`payment-beneficiary-${item.cartItemId}`}
                                 value={recipientId}
                                 onChange={(event) =>
-                                  onUpdateCartItem(offer.id, {
+                                  onUpdateCartItem(item.cartItemId, {
                                     beneficiaryPlayerId: event.target.value,
                                   })
                                 }
@@ -789,20 +813,20 @@ export default function PaymentForm({
                               offer.pricing_input_type === "text" && (
                                 <div className="mt-4 border-t border-zinc-800 pt-4">
                                   <label
-                                    htmlFor={`payment-buyer-input-${offer.id}`}
+                                    htmlFor={`payment-buyer-input-${item.cartItemId}`}
                                     className="mb-2 block text-sm font-medium text-zinc-300"
                                   >
                                     Enter your text{" "}
                                     <span className="text-red-400">*</span>
                                   </label>
                                   <input
-                                    id={`payment-buyer-input-${offer.id}`}
+                                    id={`payment-buyer-input-${item.cartItemId}`}
                                     type="text"
                                     maxLength={2000}
                                     value={item.buyerInput}
                                     disabled={submitting}
                                     onChange={(event) =>
-                                      onUpdateCartItem(offer.id, {
+                                      onUpdateCartItem(item.cartItemId, {
                                         buyerInput: event.target.value,
                                       })
                                     }
@@ -832,14 +856,14 @@ export default function PaymentForm({
                               offer.pricing_input_type === "quantity" && (
                                 <div className="mt-4 border-t border-zinc-800 pt-4">
                                   <label
-                                    htmlFor={`payment-quantity-${offer.id}`}
+                                    htmlFor={`payment-quantity-${item.cartItemId}`}
                                     className="mb-2 block text-sm font-medium text-zinc-300"
                                   >
                                     Quantity{" "}
                                     <span className="text-red-400">*</span>
                                   </label>
                                   <input
-                                    id={`payment-quantity-${offer.id}`}
+                                    id={`payment-quantity-${item.cartItemId}`}
                                     type="number"
                                     min={1}
                                     max={10000}
@@ -847,7 +871,7 @@ export default function PaymentForm({
                                     value={item.quantity}
                                     disabled={submitting}
                                     onChange={(event) =>
-                                      onUpdateCartItem(offer.id, {
+                                      onUpdateCartItem(item.cartItemId, {
                                         quantity: event.target.value,
                                       })
                                     }

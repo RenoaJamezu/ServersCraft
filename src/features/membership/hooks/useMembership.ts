@@ -50,6 +50,7 @@ export type CheckoutBeneficiary = {
 };
 
 export type OfferCartItem = {
+  cartItemId: string;
   offerId: string;
   buyerInput: string;
   quantity: string;
@@ -450,33 +451,15 @@ export function useMembership(serverId: string | undefined) {
       if (!player) return;
 
       setCartItems((current) => {
-        if (current.some((item) => item.offerId === offerId)) {
-          return current;
-        }
-
         if (current.length >= MAX_CART_ITEMS) {
-          toast.error(`You can select up to ${MAX_CART_ITEMS} offers.`);
-          return current;
-        }
-
-        if (
-          offer.offer_type === "membership" &&
-          current.some((item) => {
-            const existingOffer = offers.find(
-              (candidate) => candidate.id === item.offerId,
-            );
-            return existingOffer?.offer_type === "membership";
-          })
-        ) {
-          toast.error(
-            "You can only include one membership offer per checkout.",
-          );
+          toast.error(`You can add up to ${MAX_CART_ITEMS} items.`);
           return current;
         }
 
         return [
           ...current,
           {
+            cartItemId: crypto.randomUUID(),
             offerId,
             buyerInput: "",
             quantity: "1",
@@ -488,17 +471,17 @@ export function useMembership(serverId: string | undefined) {
     [offers, player],
   );
 
-  const removeOfferFromCart = useCallback((offerId: string) => {
+  const removeOfferFromCart = useCallback((cartItemId: string) => {
     setCartItems((current) =>
-      current.filter((item) => item.offerId !== offerId),
+      current.filter((item) => item.cartItemId !== cartItemId),
     );
   }, []);
 
   const updateCartItem = useCallback(
-    (offerId: string, updates: OfferCartItemUpdate) => {
+    (cartItemId: string, updates: OfferCartItemUpdate) => {
       setCartItems((current) =>
         current.map((item) =>
-          item.offerId === offerId ? { ...item, ...updates } : item,
+          item.cartItemId === cartItemId ? { ...item, ...updates } : item,
         ),
       );
     },
@@ -584,7 +567,7 @@ export function useMembership(serverId: string | undefined) {
       }
 
       if (hasOffers && cartItems.length > MAX_CART_ITEMS) {
-        toast.error(`You can select up to ${MAX_CART_ITEMS} offers.`);
+        toast.error(`You can add up to ${MAX_CART_ITEMS} items.`);
         return;
       }
 
@@ -618,22 +601,14 @@ export function useMembership(serverId: string | undefined) {
       }> = [];
 
       let checkoutAmount = 0;
-      let membershipCount = 0;
+      const membershipBeneficiaries = new Set<string>();
 
       if (hasOffers) {
-        const seenOfferIds = new Set<string>();
         const validBeneficiaryIds = new Set(
           beneficiaries.map((beneficiary) => beneficiary.player_id),
         );
 
         for (const cartItem of cartItems) {
-          if (seenOfferIds.has(cartItem.offerId)) {
-            toast.error("An offer can only appear once in your checkout.");
-            return;
-          }
-
-          seenOfferIds.add(cartItem.offerId);
-
           const offer = offers.find(
             (item) => item.id === cartItem.offerId && item.is_active,
           );
@@ -652,12 +627,18 @@ export function useMembership(serverId: string | undefined) {
           }
 
           if (offer.offer_type === "membership") {
-            membershipCount += 1;
-          }
+            if (membershipBeneficiaries.has(cartItem.beneficiaryPlayerId)) {
+              const beneficiary = beneficiaries.find(
+                (item) => item.player_id === cartItem.beneficiaryPlayerId,
+              );
 
-          if (membershipCount > 1) {
-            toast.error("Only one membership offer is allowed per checkout.");
-            return;
+              toast.error(
+                `${beneficiary?.minecraft_username ?? "This player"} can only receive one membership per checkout.`,
+              );
+              return;
+            }
+
+            membershipBeneficiaries.add(cartItem.beneficiaryPlayerId);
           }
 
           let itemQuantity: number | undefined;

@@ -252,6 +252,21 @@ export default function PaymentDetailsModal({
                         </span>
                       </div>
 
+                      <div className="mt-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+                        <p className="text-xs font-medium text-emerald-300">
+                          Offer will be added to
+                        </p>
+                        <p className="mt-1 break-words text-sm font-semibold text-zinc-100">
+                          {item.player_minecraft_username_snapshot ||
+                            "Unknown player"}
+                        </p>
+                        {item.player_discord_username_snapshot && (
+                          <p className="mt-1 break-words text-xs text-zinc-400">
+                            Discord: {item.player_discord_username_snapshot}
+                          </p>
+                        )}
+                      </div>
+
                       {item.offer_description_snapshot && (
                         <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-400">
                           {item.offer_description_snapshot}

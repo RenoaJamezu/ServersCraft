@@ -6,6 +6,7 @@ import { supabase } from "../../../utils/supabase";
 import { showError, showSuccess } from "../../../utils/toast";
 import {
   getErrorMessage,
+  type ApplicationAnswer,
   type JoinRequest,
   type ServerRecord,
   type StatusFilter,
@@ -20,6 +21,29 @@ type PendingAction = {
   request: JoinRequest;
   action: "approve" | "reject";
 };
+
+function normalizeApplicationAnswers(value: unknown): ApplicationAnswer[] {
+  if (!Array.isArray(value)) return [];
+
+  return value as ApplicationAnswer[];
+}
+
+function normalizeJoinRequests(value: unknown): JoinRequest[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.map((request) => {
+    const record = request as JoinRequest & {
+      application_answers?: unknown;
+    };
+
+    return {
+      ...record,
+      application_answers: normalizeApplicationAnswers(
+        record.application_answers,
+      ),
+    };
+  });
+}
 
 export function useJoinRequests() {
   const { serverId } = useParams<{ serverId: string }>();
@@ -65,7 +89,7 @@ export function useJoinRequests() {
           .select("id, name")
           .eq("id", serverId)
           .maybeSingle(),
-        supabase.rpc("list_server_join_requests", {
+        supabase.rpc("list_server_join_requests_v2", {
           p_server_id: serverId,
         }),
       ]);
@@ -81,7 +105,7 @@ export function useJoinRequests() {
 
       return {
         server: serverResult.data as ServerRecord,
-        requests: (requestsResult.data ?? []) as JoinRequest[],
+        requests: normalizeJoinRequests(requestsResult.data),
       };
     },
   });
@@ -181,7 +205,10 @@ export function useJoinRequests() {
           .includes(normalizedSearch) ||
         (request.rejection_reason ?? "")
           .toLowerCase()
-          .includes(normalizedSearch);
+          .includes(normalizedSearch) ||
+        request.application_answers.some((answer) =>
+          answer.prompt.toLowerCase().includes(normalizedSearch),
+        );
 
       return matchesStatus && matchesSearch;
     });

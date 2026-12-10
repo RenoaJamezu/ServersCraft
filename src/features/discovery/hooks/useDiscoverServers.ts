@@ -12,7 +12,9 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import {
   getErrorMessage,
+  type ApplicationAnswers,
   type ApplicationForm,
+  type ApplicationQuestion,
   type ApplicationRecord,
   type MembershipRecord,
   type ServerRecord,
@@ -36,6 +38,7 @@ const INITIAL_FORM: ApplicationForm = {
   minecraftUsername: "",
   discordUsername: "",
   message: "",
+  answers: {},
 };
 
 async function fetchDiscoverServers(
@@ -70,6 +73,29 @@ async function fetchApplicantData(userId: string): Promise<ApplicantData> {
     applications: (applicationResult.data ?? []) as ApplicationRecord[],
     memberships: (membershipResult.data ?? []) as MembershipRecord[],
   };
+}
+
+async function fetchApplicationQuestions(
+  serverId: string,
+): Promise<ApplicationQuestion[]> {
+  const { data, error } = await supabase.rpc(
+    "get_server_application_questions",
+    {
+      p_server_id: serverId,
+    },
+  );
+
+  if (error) throw error;
+
+  return (data ?? []) as ApplicationQuestion[];
+}
+
+function hasAnswer(value: ApplicationAnswers[string] | undefined) {
+  if (value === undefined || value === null) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+
+  return true;
 }
 
 export function useDiscoverServers() {
@@ -117,6 +143,22 @@ export function useDiscoverServers() {
       }
 
       return fetchApplicantData(userId);
+    },
+  });
+
+  const {
+    data: applicationQuestions = [],
+    isPending: applicationQuestionsLoading,
+    error: applicationQuestionsError,
+  } = useQuery({
+    queryKey: ["server-application-questions", selectedServer?.server_id],
+    enabled: Boolean(selectedServer),
+    queryFn: () => {
+      if (!selectedServer) {
+        throw new Error("No server selected.");
+      }
+
+      return fetchApplicationQuestions(selectedServer.server_id);
     },
   });
 
@@ -251,6 +293,12 @@ export function useDiscoverServers() {
           queryKey: ["discover-applicant-data", userId],
         });
       }
+
+      if (selectedServer) {
+        void queryClient.invalidateQueries({
+          queryKey: ["server-application-questions", selectedServer.server_id],
+        });
+      }
     }
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -258,7 +306,7 @@ export function useDiscoverServers() {
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [userId, queryClient]);
+  }, [userId, queryClient, selectedServer]);
 
   const latestApplications = useMemo(() => {
     const result = new Map<string, ApplicationRecord>();
@@ -330,6 +378,23 @@ export function useDiscoverServers() {
     setActionError("");
   }
 
+  function updateApplicationAnswer(
+    questionId: string,
+    answer: ApplicationAnswers[string] | undefined,
+  ) {
+    setForm((current) => {
+      const answers = { ...current.answers };
+
+      if (answer === undefined) {
+        delete answers[questionId];
+      } else {
+        answers[questionId] = answer;
+      }
+
+      return { ...current, answers };
+    });
+  }
+
   async function handleSubmitApplication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -354,6 +419,35 @@ export function useDiscoverServers() {
       return;
     }
 
+    if (applicationQuestionsLoading) {
+      setActionError("Please wait for the application questions to load.");
+      return;
+    }
+
+    if (applicationQuestionsError) {
+      setActionError(
+        "Unable to load this server's application questions. Please close the form and try again.",
+      );
+      return;
+    }
+
+    for (const question of applicationQuestions) {
+      if (
+        question.is_required &&
+        !hasAnswer(form.answers[question.question_id])
+      ) {
+        setActionError(`Please answer: ${question.prompt}`);
+        return;
+      }
+    }
+
+    const applicationAnswers = applicationQuestions
+      .filter((question) => hasAnswer(form.answers[question.question_id]))
+      .map((question) => ({
+        question_id: question.question_id,
+        answer: form.answers[question.question_id],
+      }));
+
     setSubmitting(true);
     setActionError("");
 
@@ -363,11 +457,13 @@ export function useDiscoverServers() {
         p_minecraft_username: minecraftUsername,
         p_discord_username: discordUsername || null,
         p_message: message || null,
+        p_application_answers: applicationAnswers,
       });
 
       if (error) throw error;
 
       setSelectedServer(null);
+      setForm(INITIAL_FORM);
 
       await queryClient.invalidateQueries({
         queryKey: ["discover-applicant-data", userId],
@@ -460,6 +556,10 @@ export function useDiscoverServers() {
     form,
     setForm,
     submitting,
+    applicationQuestions,
+    applicationQuestionsLoading,
+    applicationQuestionsError,
+    updateApplicationAnswer,
     loadData,
     loadServers,
     isActiveMember,

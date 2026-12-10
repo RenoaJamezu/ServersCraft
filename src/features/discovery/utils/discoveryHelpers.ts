@@ -20,10 +20,32 @@ export type MembershipRecord = {
   membership_kind: "player" | "staff" | "owner";
 };
 
+export type ApplicationQuestionType =
+  | "short_answer"
+  | "long_answer"
+  | "single_choice"
+  | "multiple_choice"
+  | "yes_no";
+
+export type ApplicationQuestion = {
+  question_id: string;
+  prompt: string;
+  description: string | null;
+  question_type: ApplicationQuestionType;
+  is_required: boolean;
+  options: string[];
+  sort_order: number;
+};
+
+export type ApplicationAnswerValue = string | string[] | boolean;
+
+export type ApplicationAnswers = Record<string, ApplicationAnswerValue>;
+
 export type ApplicationForm = {
   minecraftUsername: string;
   discordUsername: string;
   message: string;
+  answers: ApplicationAnswers;
 };
 
 export const APPLICATION_INPUT_CLASS_NAME =

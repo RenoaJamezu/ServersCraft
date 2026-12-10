@@ -2,6 +2,7 @@ import { Check, Clock, X } from "lucide-react";
 import {
   formatDate,
   statusClasses,
+  type ApplicationAnswer,
   type JoinRequest,
 } from "../utils/joinRequestHelpers";
 
@@ -10,6 +11,62 @@ type JoinRequestCardProps = {
   processingId: string | null;
   onAction: (request: JoinRequest, action: "approve" | "reject") => void;
 };
+
+function formatAnswer(answer: ApplicationAnswer): string {
+  if (answer.answer === null || answer.answer === "") {
+    return "Not answered";
+  }
+
+  if (typeof answer.answer === "boolean") {
+    return answer.answer ? "Yes" : "No";
+  }
+
+  if (Array.isArray(answer.answer)) {
+    return answer.answer.length > 0 ? answer.answer.join(", ") : "Not answered";
+  }
+
+  return answer.answer;
+}
+
+function ApplicationAnswers({ answers }: { answers: ApplicationAnswer[] }) {
+  if (answers.length === 0) return null;
+
+  return (
+    <section className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/70 p-4">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+        Custom application answers
+      </h3>
+
+      <div className="mt-4 space-y-4">
+        {answers.map((answer) => (
+          <div
+            key={answer.question_id}
+            className="border-b border-zinc-800/80 pb-4 last:border-0 last:pb-0"
+          >
+            <p className="text-sm font-medium text-zinc-200">
+              {answer.prompt}
+              {answer.is_required && (
+                <span className="ml-1 text-red-400" aria-label="Required">
+                  *
+                </span>
+              )}
+            </p>
+
+            {answer.description && (
+              <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-zinc-500">
+                {answer.description}
+              </p>
+            )}
+
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-300">
+              {formatAnswer(answer)}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export default function JoinRequestCard({
   request,
@@ -66,6 +123,8 @@ export default function JoinRequestCard({
           </p>
         </div>
       )}
+
+      <ApplicationAnswers answers={request.application_answers ?? []} />
 
       {request.status === "rejected" && request.rejection_reason && (
         <div className="mt-4 rounded-lg border border-red-500/20 bg-red-500/5 p-3">

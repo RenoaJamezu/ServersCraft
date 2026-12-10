@@ -13,6 +13,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { Button, Input, Switch, Textarea } from "../../components/ui";
 import Skeleton from "../../components/ui/Skeleton";
 import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+import ApplicationQuestionsEditor from "./components/ApplicationQuestionsEditor";
 import MembershipFeeForm from "./components/MembershipFeeForm";
 import PaymentMethodsManager from "./components/PaymentMethodsManager";
 import { useServerSettings } from "./hooks/useServerSettings";
@@ -354,6 +355,8 @@ export default function ServerSettingsPage() {
           </div>
         </div>
       </section>
+
+      <ApplicationQuestionsEditor serverId={server.id} />
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-5 py-4">

@@ -33,6 +33,9 @@ export default function DiscoverServersPage() {
     form,
     setForm,
     submitting,
+    applicationQuestions,
+    applicationQuestionsLoading,
+    applicationQuestionsError,
     loadData,
     loadServers,
     isActiveMember,
@@ -262,6 +265,9 @@ export default function DiscoverServersPage() {
           setForm={setForm}
           submitting={submitting}
           actionError={actionError}
+          questions={applicationQuestions}
+          questionsLoading={applicationQuestionsLoading}
+          questionsError={applicationQuestionsError}
           onClose={closeApplication}
           onSubmit={handleSubmitApplication}
         />

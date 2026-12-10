@@ -2,6 +2,25 @@ export type RequestStatus = "pending" | "approved" | "rejected";
 
 export type StatusFilter = RequestStatus | "all";
 
+export type ApplicationQuestionType =
+  | "short_answer"
+  | "long_answer"
+  | "single_choice"
+  | "multiple_choice"
+  | "yes_no";
+
+export type ApplicationAnswerValue = string | string[] | boolean | null;
+
+export type ApplicationAnswer = {
+  question_id: string;
+  prompt: string;
+  description: string | null;
+  question_type: ApplicationQuestionType;
+  is_required: boolean;
+  options: string[];
+  answer: ApplicationAnswerValue;
+};
+
 export type JoinRequest = {
   request_id: string;
   applicant_username: string;
@@ -13,6 +32,7 @@ export type JoinRequest = {
   rejection_reason: string | null;
   reviewed_at: string | null;
   created_at: string;
+  application_answers: ApplicationAnswer[];
 };
 
 export type ServerRecord = {

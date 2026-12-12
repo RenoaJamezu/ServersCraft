@@ -718,7 +718,7 @@ export default function AppLayout() {
   const title = isDashboard
     ? "Personal workspace"
     : isAccountSettings
-      ? "Account settings"
+      ? "Account Settings"
       : isPlayersPage
         ? "Players"
         : isPaymentsPage
@@ -747,7 +747,7 @@ export default function AppLayout() {
                                 ? "My Purchases"
                                 : activePlayerPage === "payment-history"
                                   ? "Payment History"
-                                  : server?.name || "Server workspace";
+                                  : server?.name || "Server Workspace";
 
   const subtitle = isDashboard
     ? "Manage your Minecraft communities"

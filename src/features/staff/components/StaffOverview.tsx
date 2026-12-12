@@ -248,7 +248,7 @@ export default function StaffOverview({
                               {invitation.username}
                             </p>
 
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/15 bg-amber-400/5 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/15 bg-amber-400/5 px-2 py-0.5 text-xs font-medium text-amber-300">
                               <span
                                 aria-hidden="true"
                                 className="h-1.5 w-1.5 rounded-full bg-amber-400"

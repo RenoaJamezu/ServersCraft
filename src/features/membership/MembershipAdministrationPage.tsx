@@ -434,7 +434,7 @@ export default function MembershipAdministrationPage() {
               aria-hidden="true"
             />
 
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
               Membership administration
             </h1>
           </div>

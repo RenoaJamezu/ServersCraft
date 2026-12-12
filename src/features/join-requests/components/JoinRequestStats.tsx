@@ -28,7 +28,7 @@ export default function JoinRequestStats({ stats }: JoinRequestStatsProps) {
         >
           <p className="text-xs font-medium text-zinc-500">{item.label}</p>
           <p
-            className={`mt-2 text-2xl font-semibold tabular-nums ${item.color}`}
+            className={`mt-2 text-2xl font-bold tabular-nums ${item.color}`}
           >
             {stats[item.key]}
           </p>

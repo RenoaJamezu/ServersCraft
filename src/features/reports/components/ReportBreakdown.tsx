@@ -107,7 +107,7 @@ export default function ReportBreakdown({
               <p className="min-w-0 text-sm font-semibold text-zinc-100">
                 Total income
               </p>
-              <p className="shrink-0 whitespace-nowrap text-right text-sm font-bold tabular-nums text-emerald-400">
+              <p className="shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums text-emerald-400">
                 {formatReportCurrency(summary.totalIncome, currencyCode)}
               </p>
             </div>
@@ -153,7 +153,7 @@ export default function ReportBreakdown({
               <p className="min-w-0 text-sm font-semibold text-zinc-100">
                 Total expenses
               </p>
-              <p className="shrink-0 whitespace-nowrap text-right text-sm font-bold tabular-nums text-red-400">
+              <p className="shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums text-red-400">
                 {formatReportCurrency(summary.totalExpenses, currencyCode)}
               </p>
             </div>

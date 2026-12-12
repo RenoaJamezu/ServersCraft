@@ -171,7 +171,7 @@ export default function JoinRequestsPage() {
                 className="shrink-0 text-emerald-400"
               />
 
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                 Join Requests
               </h1>
             </div>

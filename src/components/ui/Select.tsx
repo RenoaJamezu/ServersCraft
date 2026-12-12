@@ -20,7 +20,7 @@ type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> & {
 const sizeClassNames = {
   sm: "h-9 pl-3 pr-9 text-xs",
   md: "h-10 pl-3.5 pr-10 text-sm",
-  lg: "h-12 pl-4 pr-10 text-sm",
+  lg: "h-11 pl-4 pr-10 text-sm",
 } as const;
 
 export default function Select({

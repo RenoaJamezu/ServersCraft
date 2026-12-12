@@ -151,12 +151,12 @@ export default function AccountSettingsPage() {
         <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
           <span>Personal workspace</span>
           <ChevronRight size={13} />
-          <span className="text-emerald-400">Account settings</span>
+          <span className="text-emerald-400">Account Settings</span>
         </div>
 
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Account settings
+            Account Settings
           </h1>
           <p className="mt-2 text-sm text-zinc-400">
             Manage your profile and personal account information.
@@ -258,7 +258,7 @@ export default function AccountSettingsPage() {
                         autoFocus
                         disabled={saving}
                         placeholder="Enter a username"
-                        className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 hover:border-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="h-10 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 text-sm text-white outline-none transition placeholder:text-zinc-500 hover:border-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-50"
                       />
 
                       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs tabular-nums text-zinc-600">
@@ -285,7 +285,7 @@ export default function AccountSettingsPage() {
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {saving ? (
                         <LoaderCircle size={16} className="animate-spin" />
@@ -299,7 +299,7 @@ export default function AccountSettingsPage() {
                       type="button"
                       onClick={cancelEditing}
                       disabled={saving}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-700 px-4 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <X size={16} />
                       Cancel
@@ -321,7 +321,7 @@ export default function AccountSettingsPage() {
                     type="button"
                     onClick={startEditing}
                     disabled={loading || !currentUsername}
-                    className="inline-flex w-fit shrink-0 items-center justify-center gap-2 rounded-xl border border-zinc-700 px-3.5 py-2 text-sm font-medium text-zinc-300 transition hover:border-emerald-400/40 hover:bg-emerald-400/[0.06] hover:text-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-lg border border-zinc-700 px-3.5 text-sm font-medium text-zinc-300 transition hover:border-emerald-400/40 hover:bg-emerald-400/[0.06] hover:text-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Pencil size={14} />
                     Edit username

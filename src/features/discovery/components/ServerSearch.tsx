@@ -27,14 +27,14 @@ export default function ServerSearch({
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search by server name or URL..."
             aria-label="Search public servers"
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+            className="h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
           />
         </div>
 
         <button
           type="submit"
           disabled={refreshing}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {refreshing ? (
             <LoaderCircle size={17} className="animate-spin" />

@@ -380,7 +380,7 @@ export default function PlayersPage() {
                   aria-hidden="true"
                   className="shrink-0 text-emerald-400"
                 />
-                <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+                <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                   Players
                 </h1>
               </div>
@@ -405,7 +405,7 @@ export default function PlayersPage() {
 
         <section>
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-zinc-200">
+            <h2 className="text-base font-semibold text-zinc-200">
               Player overview
             </h2>
           </div>
@@ -421,7 +421,7 @@ export default function PlayersPage() {
                 </div>
               </div>
 
-              <p className="mt-4 text-2xl font-semibold tabular-nums text-zinc-100">
+              <p className="mt-4 text-2xl font-bold tabular-nums text-zinc-100">
                 {players.length}
               </p>
 

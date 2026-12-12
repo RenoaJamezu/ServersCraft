@@ -110,7 +110,7 @@ export default function PublicServerPage() {
               Public Minecraft Server
             </p>
 
-            <h1 className="break-words text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">
               {server.name}
             </h1>
 
@@ -149,7 +149,7 @@ export default function PublicServerPage() {
               <button
                 type="button"
                 onClick={handleApply}
-                className="w-full rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+                className="flex h-11 w-full items-center justify-center rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
               >
                 Apply to Join
               </button>

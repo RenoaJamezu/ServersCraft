@@ -429,7 +429,7 @@ export default function PaymentHistory({
           <FileImage size={21} />
         </div>
 
-        <h3 className="mt-4 text-sm font-semibold text-zinc-100">
+        <h3 className="mt-4 text-base font-semibold text-zinc-100">
           No payment records yet
         </h3>
 
@@ -449,7 +449,7 @@ export default function PaymentHistory({
         <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
           <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3 sm:px-5">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-100">
+              <h2 className="text-base font-semibold text-zinc-100">
                 Payment records
               </h2>
               <p className="mt-0.5 text-xs text-zinc-500">

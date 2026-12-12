@@ -109,7 +109,7 @@ export default function AppSidebar({
               <Blocks size={20} />
             </div>
 
-            <span className="text-lg font-bold tracking-tight text-white">
+            <span className="text-lg font-semibold tracking-tight text-white">
               Servers<span className="text-emerald-400">Craft</span>
             </span>
           </NavLink>
@@ -152,7 +152,7 @@ export default function AppSidebar({
                 <>
                   <div className="my-6 border-t border-zinc-800" />
 
-                  <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+                  <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                     Player
                   </p>
 
@@ -200,7 +200,7 @@ export default function AppSidebar({
                 <>
                   <div className="my-6 border-t border-zinc-800" />
 
-                  <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+                  <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                     Server Management
                   </p>
 
@@ -323,7 +323,7 @@ export default function AppSidebar({
                       }`}
                   />
 
-                  <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+                  <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                     Configuration
                   </p>
 
@@ -355,7 +355,7 @@ export default function AppSidebar({
             </>
           ) : (
             <>
-              <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+              <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                 Personal workspace
               </p>
 
@@ -378,7 +378,7 @@ export default function AppSidebar({
 
               <div className="my-6 border-t border-zinc-800" />
 
-              <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+              <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                 Account
               </p>
 

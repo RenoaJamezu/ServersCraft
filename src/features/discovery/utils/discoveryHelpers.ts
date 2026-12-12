@@ -53,7 +53,7 @@ export type ApplicationForm = {
 };
 
 export const APPLICATION_INPUT_CLASS_NAME =
-  "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15";
+  "h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15";
 
 export function formatFee(amount: number, currency: string) {
   try {

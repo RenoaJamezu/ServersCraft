@@ -49,7 +49,7 @@ export default function MembershipFeeForm({
   return (
     <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
       <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-        <h2 className="text-sm font-semibold text-zinc-100">
+        <h2 className="text-base font-semibold text-zinc-100">
           Membership fee
         </h2>
         <p className="mt-1 text-sm leading-6 text-zinc-400">
@@ -64,7 +64,7 @@ export default function MembershipFeeForm({
               Current monthly fee
             </p>
 
-            <p className="mt-2 break-words text-2xl font-semibold tracking-tight tabular-nums text-zinc-100">
+            <p className="mt-2 break-words text-2xl font-bold tracking-tight tabular-nums text-zinc-100">
               {formatCurrency(currentFee, currencyCode)}
             </p>
 
@@ -78,7 +78,7 @@ export default function MembershipFeeForm({
               New monthly fee
             </p>
 
-            <p className="mt-2 break-words text-2xl font-semibold tracking-tight tabular-nums text-emerald-400">
+            <p className="mt-2 break-words text-2xl font-bold tracking-tight tabular-nums text-emerald-400">
               {monthlyFee.trim() !== "" && Number.isFinite(Number(monthlyFee))
                 ? formatCurrency(Number(monthlyFee), currencyCode)
                 : "—"}

@@ -20,7 +20,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { ThemeToggle } from "../../components/ui";
 
 const inputClass =
-  "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15";
+  "h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15";
 
 type AuthLocationState = {
   from?: RouterLocation;
@@ -154,7 +154,7 @@ export default function AuthPage() {
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl shadow-black/40 sm:p-8">
           <div className="mb-6">
             <h2 className="text-xl font-semibold">
-              {isRegister ? "Create your account" : "Welcome back"}
+              {isRegister ? "Create your account" : "Welcome Back"}
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
               {isRegister
@@ -337,7 +337,7 @@ export default function AuthPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 <LoaderCircle className="h-4 w-4 animate-spin" />

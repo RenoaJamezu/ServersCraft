@@ -81,7 +81,7 @@ export default function TransactionStats({
               </div>
             </div>
 
-            <p className="mt-4 break-words text-2xl font-semibold tabular-nums tracking-tight text-zinc-100">
+            <p className="mt-4 break-words text-2xl font-bold tabular-nums tracking-tight text-zinc-100">
               {item.getValue(stats, currencyCode)}
             </p>
 

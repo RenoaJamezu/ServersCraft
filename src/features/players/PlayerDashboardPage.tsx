@@ -161,7 +161,7 @@ function DashboardSectionHeading({
 }) {
   return (
     <div>
-      <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
+      <h2 className="text-base font-semibold text-zinc-100">{title}</h2>
       <p className="mt-1 text-sm leading-6 text-zinc-400">{description}</p>
     </div>
   );
@@ -293,7 +293,7 @@ export default function PlayerDashboardPage() {
         <div>
           <div className="flex items-center gap-2">
             <Gamepad2 size={18} className="shrink-0 text-emerald-400" />
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
               Welcome, {player.minecraft_username}
             </h1>
           </div>
@@ -316,7 +316,7 @@ export default function PlayerDashboardPage() {
               aria-hidden="true"
             />
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-zinc-100">
+              <h2 className="text-base font-semibold text-zinc-100">
                 {notice.title}
               </h2>
               <p className="mt-1 text-sm leading-6 text-zinc-400">

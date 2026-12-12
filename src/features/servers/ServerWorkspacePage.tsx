@@ -292,13 +292,13 @@ export default function ServerWorkspacePage() {
                 className="shrink-0 text-emerald-400"
                 aria-hidden="true"
               />
-              <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                 {server.name}
               </h1>
             </div>
 
             <span
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium capitalize ${statusClass}`}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium capitalize ${statusClass}`}
             >
               <span className="size-1.5 rounded-full bg-current" />
               {server.status}
@@ -362,7 +362,7 @@ export default function ServerWorkspacePage() {
       {action ? (
         <section className="flex flex-col gap-3 border-t border-zinc-800 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               {action.title}
             </h2>
             <p className="mt-1 text-sm leading-6 text-zinc-500">
@@ -381,7 +381,7 @@ export default function ServerWorkspacePage() {
         </section>
       ) : isStaffMember ? (
         <section className="border-t border-zinc-800 pt-5">
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-base font-semibold text-zinc-100">
             Staff workspace
           </h2>
           <p className="mt-1 text-sm leading-6 text-zinc-500">

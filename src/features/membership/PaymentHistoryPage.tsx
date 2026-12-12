@@ -127,7 +127,7 @@ export default function PaymentHistoryPage() {
                 className="shrink-0 text-emerald-400"
                 aria-hidden="true"
               />
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                 Payment History
               </h1>
             </div>

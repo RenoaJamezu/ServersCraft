@@ -46,7 +46,7 @@ function StatusBadge({
 }) {
   return (
     <span
-      className={`inline-flex w-fit items-center rounded-md border px-2 py-1 text-[10px] font-medium ${className}`}
+      className={`inline-flex w-fit items-center rounded-md border px-2 py-1 text-xs font-medium ${className}`}
     >
       {label}
     </span>
@@ -88,7 +88,7 @@ export default function MembershipPlayerCard({
             {player.minecraft_username}
           </h3>
 
-          <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+          <p className="mt-0.5 truncate text-xs text-zinc-500">
             {player.discord_username || "No Discord username"}
           </p>
 
@@ -103,7 +103,7 @@ export default function MembershipPlayerCard({
             />
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-zinc-500">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-zinc-500">
             <span className="inline-flex items-center gap-1">
               <Repeat size={12} aria-hidden="true" />
               {subscriptions.length} subscription

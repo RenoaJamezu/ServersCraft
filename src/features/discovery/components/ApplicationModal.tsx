@@ -1,4 +1,11 @@
-import { AlertCircle, LoaderCircle, Send, Server, X } from "lucide-react";
+
+import {
+  AlertCircle,
+  LoaderCircle,
+  Send,
+  Server,
+  X,
+} from "lucide-react";
 import type { FormEvent } from "react";
 import {
   APPLICATION_INPUT_CLASS_NAME,
@@ -98,12 +105,17 @@ export default function ApplicationModal({
         <div className="px-6 pt-5">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
             <div>
-              <p className="text-xs text-zinc-500">Monthly membership fee</p>
+              <p className="text-xs text-zinc-500">
+                Monthly membership fee
+              </p>
 
               <p className="mt-1 text-lg font-semibold text-white">
                 {Number(server.monthly_fee) === 0
                   ? "Free"
-                  : formatFee(Number(server.monthly_fee), server.currency_code)}
+                  : formatFee(
+                    Number(server.monthly_fee),
+                    server.currency_code,
+                  )}
               </p>
             </div>
 
@@ -140,6 +152,42 @@ export default function ApplicationModal({
 
             <p className="mt-1.5 text-xs text-zinc-600">
               Enter the username you use in Minecraft.
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="minecraft-edition"
+              className="mb-2 block text-sm font-medium text-zinc-300"
+            >
+              Minecraft edition
+              <span className="ml-1 text-red-400">*</span>
+            </label>
+
+            <select
+              id="minecraft-edition"
+              required
+              value={form.minecraftEdition}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  minecraftEdition: event.target.value as
+                    | "java"
+                    | "bedrock"
+                    | "",
+                }))
+              }
+              className={APPLICATION_INPUT_CLASS_NAME}
+            >
+              <option value="" disabled>
+                Select your Minecraft edition
+              </option>
+              <option value="java">Java Edition</option>
+              <option value="bedrock">Bedrock Edition</option>
+            </select>
+
+            <p className="mt-1.5 text-xs text-zinc-600">
+              Select the edition you use to join this server.
             </p>
           </div>
 
@@ -311,7 +359,9 @@ export default function ApplicationModal({
                             type="radio"
                             name={fieldId}
                             value={option}
-                            required={question.is_required && optionIndex === 0}
+                            required={
+                              question.is_required && optionIndex === 0
+                            }
                             checked={answer === option}
                             onChange={() =>
                               setForm((current) =>
@@ -351,8 +401,8 @@ export default function ApplicationModal({
                               onChange={() => {
                                 const nextAnswer = checked
                                   ? selectedOptions.filter(
-                                      (value) => value !== option,
-                                    )
+                                    (value) => value !== option,
+                                  )
                                   : [...selectedOptions, option];
 
                                 setForm((current) =>
@@ -389,7 +439,9 @@ export default function ApplicationModal({
                             type="radio"
                             name={fieldId}
                             value={String(option.value)}
-                            required={question.is_required && option.value}
+                            required={
+                              question.is_required && option.value
+                            }
                             checked={answer === option.value}
                             onChange={() =>
                               setForm((current) =>

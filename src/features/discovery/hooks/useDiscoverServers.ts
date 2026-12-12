@@ -1,3 +1,4 @@
+
 import {
   useCallback,
   useEffect,
@@ -36,6 +37,7 @@ type ApplicantData = {
 
 const INITIAL_FORM: ApplicationForm = {
   minecraftUsername: "",
+  minecraftEdition: "",
   discordUsername: "",
   message: "",
   answers: {},
@@ -204,10 +206,10 @@ export function useDiscoverServers() {
           loadServers(normalizedSearch),
           userId
             ? queryClient.fetchQuery({
-                queryKey: ["discover-applicant-data", userId],
-                queryFn: () => fetchApplicantData(userId),
-                staleTime: 0,
-              })
+              queryKey: ["discover-applicant-data", userId],
+              queryFn: () => fetchApplicantData(userId),
+              staleTime: 0,
+            })
             : Promise.resolve(),
         ]);
 
@@ -317,7 +319,7 @@ export function useDiscoverServers() {
       if (
         !existing ||
         new Date(application.created_at).getTime() >
-          new Date(existing.created_at).getTime()
+        new Date(existing.created_at).getTime()
       ) {
         result.set(application.server_id, application);
       }
@@ -401,11 +403,17 @@ export function useDiscoverServers() {
     if (!selectedServer || submitting) return;
 
     const minecraftUsername = form.minecraftUsername.trim();
+    const minecraftEdition = form.minecraftEdition;
     const discordUsername = form.discordUsername.trim();
     const message = form.message.trim();
 
     if (!minecraftUsername || minecraftUsername.length > 32) {
       setActionError("Minecraft username must be between 1 and 32 characters.");
+      return;
+    }
+
+    if (minecraftEdition !== "java" && minecraftEdition !== "bedrock") {
+      setActionError("Please select your Minecraft edition.");
       return;
     }
 
@@ -455,6 +463,7 @@ export function useDiscoverServers() {
       const { error } = await supabase.rpc("submit_server_join_request", {
         p_server_id: selectedServer.server_id,
         p_minecraft_username: minecraftUsername,
+        p_minecraft_edition: minecraftEdition,
         p_discord_username: discordUsername || null,
         p_message: message || null,
         p_application_answers: applicationAnswers,

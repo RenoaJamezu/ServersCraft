@@ -1,3 +1,6 @@
+
+export type MinecraftEdition = "java" | "bedrock";
+
 export type ServerRecord = {
   server_id: string;
   name: string;
@@ -43,6 +46,7 @@ export type ApplicationAnswers = Record<string, ApplicationAnswerValue>;
 
 export type ApplicationForm = {
   minecraftUsername: string;
+  minecraftEdition: MinecraftEdition | "";
   discordUsername: string;
   message: string;
   answers: ApplicationAnswers;

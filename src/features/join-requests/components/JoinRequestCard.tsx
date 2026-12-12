@@ -16,6 +16,17 @@ type JoinRequestCardProps = {
   onViewDetails: (request: JoinRequest) => void;
 };
 
+function getEditionLabel(edition: JoinRequest["minecraft_edition"]) {
+  switch (edition) {
+    case "java":
+      return "Java Edition";
+    case "bedrock":
+      return "Bedrock Edition";
+    default:
+      return "Edition not recorded";
+  }
+}
+
 export default function JoinRequestCard({
   request,
   onViewDetails,
@@ -49,6 +60,13 @@ export default function JoinRequestCard({
             </p>
 
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-400">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="text-zinc-600">Edition:</span>
+                <span className="font-medium text-zinc-300">
+                  {getEditionLabel(request.minecraft_edition)}
+                </span>
+              </span>
+
               <span className="min-w-0 break-all">
                 <span className="text-zinc-600">Discord:</span>{" "}
                 {request.discord_username || "Not provided"}

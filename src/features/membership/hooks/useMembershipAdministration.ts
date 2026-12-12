@@ -7,10 +7,13 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import type { PlayerMembership } from "../utils/membershipHelpers";
 
+export type MinecraftEdition = "java" | "bedrock";
+
 export type MembershipAdministrationPlayer = PlayerMembership & {
   server_id: string;
   user_id: string | null;
   discord_username: string | null;
+  minecraft_edition: MinecraftEdition | null;
 };
 
 export type MembershipAdministrationServer = {
@@ -101,6 +104,7 @@ export function useMembershipAdministration(
               server_id,
               user_id,
               minecraft_username,
+              minecraft_edition,
               discord_username,
               status,
               payment_status,

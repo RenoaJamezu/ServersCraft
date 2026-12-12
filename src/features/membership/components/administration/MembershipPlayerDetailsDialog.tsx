@@ -59,6 +59,19 @@ const TAB_IDS: Record<Tab, string> = {
   warnings: "membership-player-warnings",
 };
 
+function getEditionLabel(
+  edition: MembershipAdministrationPlayer["minecraft_edition"],
+) {
+  switch (edition) {
+    case "java":
+      return "Java Edition";
+    case "bedrock":
+      return "Bedrock Edition";
+    default:
+      return "Not recorded";
+  }
+}
+
 function getAccountTone(status: MembershipAdministrationPlayer["status"]) {
   switch (status) {
     case "active":
@@ -293,6 +306,12 @@ export default function MembershipPlayerDetailsDialog({
                 </h3>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Detail label="Minecraft edition">
+                    <p className="text-sm font-medium text-zinc-200">
+                      {getEditionLabel(player.minecraft_edition)}
+                    </p>
+                  </Detail>
+
                   <Detail label="Account status">
                     <StatusBadge
                       label={accountLabel}

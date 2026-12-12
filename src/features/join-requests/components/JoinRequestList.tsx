@@ -72,6 +72,17 @@ function formatAnswer(answer: ApplicationAnswer): string {
   return answer.answer;
 }
 
+function getEditionLabel(edition: JoinRequest["minecraft_edition"]): string {
+  switch (edition) {
+    case "java":
+      return "Java Edition";
+    case "bedrock":
+      return "Bedrock Edition";
+    default:
+      return "Not recorded";
+  }
+}
+
 function DetailSection({
   title,
   icon: Icon,
@@ -188,6 +199,13 @@ function ApplicationDetailsModal({
                 <p className="text-xs text-zinc-500">Minecraft username</p>
                 <p className="mt-1 break-all text-sm font-medium text-zinc-100">
                   {request.minecraft_username}
+                </p>
+              </div>
+
+              <div className="min-w-0">
+                <p className="text-xs text-zinc-500">Minecraft edition</p>
+                <p className="mt-1 text-sm font-medium text-zinc-200">
+                  {getEditionLabel(request.minecraft_edition)}
                 </p>
               </div>
 
@@ -365,8 +383,7 @@ export default function JoinRequestList({
     startIndex + PAGE_SIZE,
   );
 
-  const showingFrom =
-    filteredRequests.length === 0 ? 0 : startIndex + 1;
+  const showingFrom = filteredRequests.length === 0 ? 0 : startIndex + 1;
   const showingTo = Math.min(
     startIndex + PAGE_SIZE,
     filteredRequests.length,
@@ -528,6 +545,11 @@ export default function JoinRequestList({
             <p className="text-xs text-zinc-500">Minecraft username</p>
             <p className="mt-1 break-all text-sm font-semibold text-zinc-100">
               {pendingAction.request.minecraft_username}
+            </p>
+
+            <p className="mt-3 text-xs text-zinc-500">Minecraft edition</p>
+            <p className="mt-1 text-sm font-medium text-zinc-200">
+              {getEditionLabel(pendingAction.request.minecraft_edition)}
             </p>
           </div>
 

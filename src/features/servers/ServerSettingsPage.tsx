@@ -9,9 +9,9 @@ import {
   Save,
   Settings,
   Share2,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "../../contexts/AuthContext";
 import { Button, Input, Switch, Textarea } from "../../components/ui";
 import Skeleton from "../../components/ui/Skeleton";
 import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
@@ -96,9 +96,25 @@ function SettingsAccessError({
   );
 }
 
+function ReadOnlyValue({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium text-zinc-300">{label}</p>
+      <div className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2.5 text-sm leading-6 text-zinc-300">
+        {value || "Not provided"}
+      </div>
+    </div>
+  );
+}
+
 export default function ServerSettingsPage() {
   const { serverId } = useParams<{ serverId: string }>();
-  const { user } = useAuth();
 
   const {
     server,
@@ -118,6 +134,8 @@ export default function ServerSettingsPage() {
     paymentEnabledSuccess,
     visibilityError,
     visibilitySuccess,
+    canViewSettings,
+    canManageSettings,
     hasChanges,
     hasGeneralSettingsChanges,
     updateServerName,
@@ -176,11 +194,11 @@ export default function ServerSettingsPage() {
     );
   }
 
-  if (user?.id !== server.owner_user_id) {
+  if (!canViewSettings) {
     return (
       <SettingsAccessError
-        title="Owner access required"
-        description="Only this server's owner can change its settings."
+        title="Settings access required"
+        description="You don't have permission to view this server's settings."
         href={`/servers/${server.id}`}
         linkLabel="Back to server"
       />
@@ -191,11 +209,6 @@ export default function ServerSettingsPage() {
     savingGeneralSettings || saving || savingPaymentEnabled || savingVisibility;
 
   const handleShare = async () => {
-    if (!server) {
-      toast.error("Server information is unavailable.");
-      return;
-    }
-
     if (!server.is_public) {
       toast.error("Make your server public before sharing it.");
       return;
@@ -250,20 +263,41 @@ export default function ServerSettingsPage() {
               </h1>
 
               <p className="mt-1 text-sm text-zinc-400">
-                Manage the details and configuration of {server.name}.
+                {canManageSettings
+                  ? `Manage the details and configuration of ${server.name}.`
+                  : `View the details and configuration of ${server.name}.`}
               </p>
             </div>
           </div>
 
-          <Button
-            type="button"
-            onClick={() => void handleShare()}
-            disabled={!server.is_public}
-            leftIcon={<Share2 size={16} />}
-          >
-            Share server
-          </Button>
+          {server.is_public && (
+            <Button
+              type="button"
+              onClick={() => void handleShare()}
+              leftIcon={<Share2 size={16} />}
+            >
+              Share server
+            </Button>
+          )}
         </div>
+
+        {!canManageSettings && (
+          <div className="mt-5 flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+            <ShieldCheck
+              size={18}
+              className="mt-0.5 shrink-0 text-emerald-400"
+            />
+            <div>
+              <p className="text-sm font-medium text-zinc-200">
+                Read-only access
+              </p>
+              <p className="mt-1 text-sm leading-6 text-zinc-400">
+                You can view this server's settings, but you don't have the
+                permission required to make changes.
+              </p>
+            </div>
+          </div>
+        )}
       </header>
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
@@ -278,61 +312,78 @@ export default function ServerSettingsPage() {
         </div>
 
         <div className="space-y-6 p-5">
-          <div className="w-full max-w-md">
-            <Input
-              id="server-name"
-              label="Server name"
-              type="text"
-              value={serverName}
-              onChange={(event) => updateServerName(event.target.value)}
-              maxLength={80}
-              disabled={generalSettingsBusy}
-              placeholder="Enter server name"
-              helperText="Must be between 2 and 80 characters."
-            />
-          </div>
+          {canManageSettings ? (
+            <>
+              <div className="w-full max-w-md">
+                <Input
+                  id="server-name"
+                  label="Server name"
+                  type="text"
+                  value={serverName}
+                  onChange={(event) => updateServerName(event.target.value)}
+                  maxLength={80}
+                  disabled={generalSettingsBusy}
+                  placeholder="Enter server name"
+                  helperText="Must be between 2 and 80 characters."
+                />
+              </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <label
-                htmlFor="server-description"
-                className="block text-sm font-medium text-zinc-300"
-              >
-                Description
-              </label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <label
+                    htmlFor="server-description"
+                    className="block text-sm font-medium text-zinc-300"
+                  >
+                    Description
+                  </label>
 
-              <span className="text-xs tabular-nums text-zinc-500">
-                {serverDescription.length}/2000
-              </span>
+                  <span className="text-xs tabular-nums text-zinc-500">
+                    {serverDescription.length}/2000
+                  </span>
+                </div>
+
+                <Textarea
+                  id="server-description"
+                  value={serverDescription}
+                  onChange={(event) =>
+                    updateServerDescription(event.target.value)
+                  }
+                  maxLength={2000}
+                  rows={5}
+                  disabled={generalSettingsBusy}
+                  placeholder="Describe your Minecraft server..."
+                  helperText="Optional. This description can help players understand your server."
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-5">
+                <p className="text-xs text-zinc-500">
+                  Your server ID and URL will not change.
+                </p>
+
+                <Button
+                  type="button"
+                  onClick={() => void saveGeneralSettings()}
+                  disabled={!hasGeneralSettingsChanges || generalSettingsBusy}
+                  loading={savingGeneralSettings}
+                  leftIcon={<Save size={16} />}
+                >
+                  {savingGeneralSettings ? "Saving..." : "Save changes"}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-5">
+              <ReadOnlyValue label="Server name" value={server.name} />
+              <ReadOnlyValue
+                label="Description"
+                value={server.description ?? ""}
+              />
+              <p className="text-xs text-zinc-500">
+                Your server ID and URL will not change.
+              </p>
             </div>
-
-            <Textarea
-              id="server-description"
-              value={serverDescription}
-              onChange={(event) => updateServerDescription(event.target.value)}
-              maxLength={2000}
-              rows={5}
-              disabled={generalSettingsBusy}
-              placeholder="Describe your Minecraft server..."
-              helperText="Optional. This description can help players understand your server."
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-5">
-            <p className="text-xs text-zinc-500">
-              Your server ID and URL will not change.
-            </p>
-
-            <Button
-              type="button"
-              onClick={() => void saveGeneralSettings()}
-              disabled={!hasGeneralSettingsChanges || generalSettingsBusy}
-              loading={savingGeneralSettings}
-              leftIcon={<Save size={16} />}
-            >
-              {savingGeneralSettings ? "Saving..." : "Save changes"}
-            </Button>
-          </div>
+          )}
         </div>
       </section>
 
@@ -371,13 +422,15 @@ export default function ServerSettingsPage() {
               </p>
             </div>
 
-            <Switch
-              checked={server.is_public}
-              onChange={(checked) => void updateServerVisibility(checked)}
-              label="Show in Discover"
-              disabled={generalSettingsBusy}
-              loading={savingVisibility}
-            />
+            {canManageSettings && (
+              <Switch
+                checked={server.is_public}
+                onChange={(checked) => void updateServerVisibility(checked)}
+                label="Show in Discover"
+                disabled={generalSettingsBusy}
+                loading={savingVisibility}
+              />
+            )}
           </div>
 
           <div className="rounded-lg border border-zinc-800 bg-zinc-950/40 p-3">
@@ -390,7 +443,10 @@ export default function ServerSettingsPage() {
         </div>
       </section>
 
-      <ApplicationQuestionsEditor serverId={server.id} />
+      <ApplicationQuestionsEditor
+        serverId={server.id}
+        canManage={canManageSettings}
+      />
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-5 py-4">
@@ -426,30 +482,57 @@ export default function ServerSettingsPage() {
               </p>
             </div>
 
-            <Switch
-              checked={server.payment_enabled}
-              onChange={(checked) => void updatePaymentEnabled(checked)}
-              label="Enable player payments"
-              disabled={generalSettingsBusy}
-              loading={savingPaymentEnabled}
-            />
+            {canManageSettings && (
+              <Switch
+                checked={server.payment_enabled}
+                onChange={(checked) => void updatePaymentEnabled(checked)}
+                label="Enable player payments"
+                disabled={generalSettingsBusy}
+                loading={savingPaymentEnabled}
+              />
+            )}
           </div>
         </div>
       </section>
 
-      <MembershipFeeForm
-        currentFee={server.monthly_fee}
-        monthlyFee={monthlyFee}
-        currencyCode={server.currency_code}
-        saving={saving}
-        error=""
-        success=""
-        hasChanges={hasChanges}
-        onFeeChange={updateMonthlyFee}
-        onSave={saveMonthlyFee}
-      />
+      {canManageSettings ? (
+        <MembershipFeeForm
+          currentFee={server.monthly_fee}
+          monthlyFee={monthlyFee}
+          currencyCode={server.currency_code}
+          saving={saving}
+          error=""
+          success=""
+          hasChanges={hasChanges}
+          onFeeChange={updateMonthlyFee}
+          onSave={saveMonthlyFee}
+        />
+      ) : (
+        <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+          <div className="border-b border-zinc-800 px-5 py-4">
+            <h2 className="text-sm font-semibold text-zinc-100">
+              Membership fee
+            </h2>
+            <p className="mt-1 text-sm text-zinc-400">
+              Current monthly membership fee.
+            </p>
+          </div>
 
-      <PaymentMethodsManager serverId={server.id} />
+          <div className="p-5">
+            <p className="text-2xl font-semibold tabular-nums text-white">
+              {new Intl.NumberFormat(undefined, {
+                style: "currency",
+                currency: server.currency_code,
+              }).format(server.monthly_fee)}
+            </p>
+          </div>
+        </section>
+      )}
+
+      <PaymentMethodsManager
+        serverId={server.id}
+        canManage={canManageSettings}
+      />
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-5 py-4">

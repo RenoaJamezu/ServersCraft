@@ -62,8 +62,8 @@ export function useStaffRoles({
 
       return (data ?? []) as ServerRole[];
     },
-    staleTime: Infinity,
-    gcTime: Infinity,
+    staleTime: 30_000,
+    gcTime: 10 * 60 * 1000,
   });
 
   const permissionsQuery = useQuery({
@@ -83,8 +83,8 @@ export function useStaffRoles({
 
       return (data ?? []) as Permission[];
     },
-    staleTime: Infinity,
-    gcTime: Infinity,
+    staleTime: 30_000,
+    gcTime: 10 * 60 * 1000,
   });
 
   const roles = rolesQuery.data ?? [];

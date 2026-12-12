@@ -44,10 +44,6 @@ export default function MembershipFeeForm({
     await onSave();
   }
 
-  const parsedFee = Number(monthlyFee);
-  const canPreviewFee =
-    monthlyFee.trim() !== "" && Number.isFinite(parsedFee) && parsedFee >= 0;
-
   return (
     <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
       <div className="border-b border-zinc-800 px-5 py-4">
@@ -92,16 +88,6 @@ export default function MembershipFeeForm({
             helperText="Enter 0 if your server offers free membership. Maximum two decimal places."
           />
         </div>
-
-        {/* Fee preview */}
-        {canPreviewFee && (
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/40 px-4 py-3">
-            <p className="text-xs text-zinc-500">New monthly fee</p>
-            <p className="mt-1 text-base font-semibold text-zinc-100">
-              {formatCurrency(parsedFee, currencyCode)}
-            </p>
-          </div>
-        )}
 
         {/* Feedback */}
         {error && (

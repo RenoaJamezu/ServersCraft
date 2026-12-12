@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router-dom";
 import AppHeader from "./AppHeader";
@@ -68,9 +69,14 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   staff: ["staff.view"],
   memberships: ["membership_administration.view"],
   offers: ["offers.view", "offers.manage"],
+  settings: ["server.settings.view"],
 };
 
-const PLAYER_ONLY_PAGES = ["available-offers", "purchases", "payment-history"];
+const PLAYER_ONLY_PAGES = [
+  "available-offers",
+  "purchases",
+  "payment-history",
+];
 
 const PERMISSION_NOTIFICATION_TYPES = [
   "staff_invitation_accepted",
@@ -91,6 +97,7 @@ export default function AppLayout() {
   const [permissions, setPermissions] = useState<string[]>([]);
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsError, setPermissionsError] = useState<string | null>(null);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
 
   const [hasPlayerMembership, setHasPlayerMembership] = useState(false);
   const [playerMembershipLoading, setPlayerMembershipLoading] = useState(false);
@@ -116,6 +123,7 @@ export default function AppLayout() {
       setPermissions([]);
       setPermissionsError(null);
       setPermissionsLoading(false);
+      setIsPlatformAdmin(false);
       setHasPlayerMembership(false);
       setPlayerMembershipError(null);
       setPlayerMembershipLoading(false);
@@ -337,23 +345,43 @@ export default function AppLayout() {
       setPermissionsError(null);
 
       try {
-        const { data, error } = await supabase.rpc("get_server_permissions", {
-          p_server_id: serverId,
-        });
+        const [platformAdminResult, permissionsResult] = await Promise.all([
+          supabase.rpc("is_platform_admin"),
+          supabase.rpc("get_server_permissions", {
+            p_server_id: serverId,
+          }),
+        ]);
 
         if (!active || currentRequestId !== requestId) return;
 
-        if (error) {
-          console.error("Unable to load server permissions:", error);
+        if (platformAdminResult.error) {
+          console.error(
+            "Unable to verify platform admin status:",
+            platformAdminResult.error,
+          );
           setPermissionsError(
             "Unable to verify your server permissions. Please try again.",
           );
           return;
         }
 
-        const rows = (data ?? []) as ServerPermission[];
+        if (permissionsResult.error) {
+          console.error(
+            "Unable to load server permissions:",
+            permissionsResult.error,
+          );
+          setPermissionsError(
+            "Unable to verify your server permissions. Please try again.",
+          );
+          return;
+        }
 
-        setPermissions(rows.map((permission) => permission.permission_key));
+        const rows = (permissionsResult.data ?? []) as ServerPermission[];
+
+        setIsPlatformAdmin(platformAdminResult.data === true);
+        setPermissions(
+          rows.map((permission) => permission.permission_key),
+        );
       } catch (error) {
         if (!active || currentRequestId !== requestId) return;
 
@@ -372,6 +400,7 @@ export default function AppLayout() {
       setPermissions([]);
       setPermissionsLoading(false);
       setPermissionsError(null);
+      setIsPlatformAdmin(false);
 
       return () => {
         active = false;
@@ -383,6 +412,7 @@ export default function AppLayout() {
       setPermissions([]);
       setPermissionsLoading(false);
       setPermissionsError(null);
+      setIsPlatformAdmin(false);
 
       return () => {
         active = false;
@@ -431,7 +461,11 @@ export default function AppLayout() {
   }, [serverId, server?.id, server?.owner_user_id, user?.id]);
 
   const can = (permission: string) =>
-    isServerOwner || permissions.includes(permission);
+    isServerOwner ||
+    (permission === "server.settings.view" && isPlatformAdmin) ||
+    permissions.includes(permission) ||
+    (permission === "server.settings.view" &&
+      permissions.includes("server.settings.manage"));
 
   const isDashboard = location.pathname === "/dashboard";
   const isAccountSettings = location.pathname === "/account/settings";
@@ -664,14 +698,14 @@ export default function AppLayout() {
     : isAccountSettings
       ? "Manage your personal account"
       : isPlayersPage ||
-          isPaymentsPage ||
-          isTransactionsPage ||
-          isExpensesPage ||
-          isReportsPage ||
-          isJoinRequestsPage ||
-          isStaffPage ||
-          isOffersPage ||
-          isMembershipAdministrationPage
+        isPaymentsPage ||
+        isTransactionsPage ||
+        isExpensesPage ||
+        isReportsPage ||
+        isJoinRequestsPage ||
+        isStaffPage ||
+        isOffersPage ||
+        isMembershipAdministrationPage
         ? server?.name || "Server management"
         : isMembershipPage || isPlayerOnlyPage
           ? server?.name || "Your player workspace"
@@ -683,6 +717,7 @@ export default function AppLayout() {
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         isServerOwner={isServerOwner}
+        isPlatformAdmin={isPlatformAdmin}
         hasPlayerMembership={hasPlayerMembership}
         permissions={permissions}
         showJoinRequestsNotification={showJoinRequestsNotification}
@@ -739,9 +774,9 @@ export default function AppLayout() {
                 Player access required
               </h2>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                These pages are available to players of this server. Your player
-                access becomes available after the server owner approves your
-                application.
+                These pages are available to players of this server. Your
+                player access becomes available after the server owner approves
+                your application.
               </p>
             </div>
           </div>

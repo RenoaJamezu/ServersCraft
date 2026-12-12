@@ -1,5 +1,13 @@
+
 import { useEffect, useState, type FormEvent } from "react";
-import { CreditCard, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  CreditCard,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Badge,
@@ -19,6 +27,7 @@ import {
 
 type PaymentMethodsManagerProps = {
   serverId: string;
+  canManage: boolean;
 };
 
 const EMPTY_FORM: ServerPaymentMethodInput = {
@@ -42,6 +51,7 @@ function getFriendlyError(message: string) {
 
 export default function PaymentMethodsManager({
   serverId,
+  canManage,
 }: PaymentMethodsManagerProps) {
   const {
     methods,
@@ -53,7 +63,7 @@ export default function PaymentMethodsManager({
     updateMethod,
     setMethodEnabled,
     deleteMethod,
-  } = useServerPaymentMethods(serverId);
+  } = useServerPaymentMethods(serverId, canManage);
 
   const [editingMethod, setEditingMethod] =
     useState<ServerPaymentMethod | null>(null);
@@ -64,15 +74,11 @@ export default function PaymentMethodsManager({
   const [togglingMethodId, setTogglingMethodId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (error) {
-      toast.error(getFriendlyError(error));
-    }
+    if (error) toast.error(getFriendlyError(error));
   }, [error]);
 
   useEffect(() => {
-    if (success) {
-      toast.success(success);
-    }
+    if (success) toast.success(success);
   }, [success]);
 
   useEffect(() => {
@@ -105,12 +111,16 @@ export default function PaymentMethodsManager({
   }, [formOpen, saving]);
 
   function openAddForm() {
+    if (!canManage) return;
+
     setEditingMethod(null);
     setForm(EMPTY_FORM);
     setFormOpen(true);
   }
 
   function openEditForm(method: ServerPaymentMethod) {
+    if (!canManage) return;
+
     setEditingMethod(method);
     setForm({
       name: method.name,
@@ -131,6 +141,8 @@ export default function PaymentMethodsManager({
   }
 
   function updateField(field: keyof ServerPaymentMethodInput, value: string) {
+    if (!canManage) return;
+
     setForm((current) => ({
       ...current,
       [field]: value,
@@ -139,6 +151,8 @@ export default function PaymentMethodsManager({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (!canManage) return;
 
     const name = form.name.trim();
     const accountNumber = form.account_number.trim();
@@ -175,7 +189,7 @@ export default function PaymentMethodsManager({
   }
 
   async function handleToggle(method: ServerPaymentMethod) {
-    if (togglingMethodId) return;
+    if (!canManage || togglingMethodId) return;
 
     setTogglingMethodId(method.id);
 
@@ -187,7 +201,7 @@ export default function PaymentMethodsManager({
   }
 
   async function handleDelete() {
-    if (!pendingDeleteMethod) return;
+    if (!canManage || !pendingDeleteMethod) return;
 
     const deleted = await deleteMethod(pendingDeleteMethod.id);
 
@@ -208,21 +222,33 @@ export default function PaymentMethodsManager({
           </div>
 
           <p className="mt-1 max-w-2xl text-sm leading-6 text-zinc-400">
-            Add the payment accounts players can use when submitting payments
-            for your server&apos;s available offers. Only enabled methods will
-            appear during payment submission.
+            View the payment accounts players can use when submitting payments
+            for your server&apos;s available offers. Only enabled methods appear
+            during payment submission.
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openAddForm}
-          disabled={loading || saving}
-          leftIcon={<Plus size={16} />}
-        >
-          Add payment method
-        </Button>
+        {canManage && (
+          <Button
+            type="button"
+            onClick={openAddForm}
+            disabled={loading || saving}
+            leftIcon={<Plus size={16} />}
+          >
+            Add payment method
+          </Button>
+        )}
       </div>
+
+      {!canManage && (
+        <div className="mt-4 flex items-start gap-3 rounded-lg border border-zinc-800 bg-zinc-900/40 p-3">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+          <p className="text-sm leading-6 text-zinc-400">
+            These payment methods are available in read-only mode. You don't
+            have permission to change their configuration.
+          </p>
+        </div>
+      )}
 
       <div className="mt-5 space-y-3">
         {loading ? (
@@ -238,17 +264,18 @@ export default function PaymentMethodsManager({
                       <Skeleton className="h-5 w-32" />
                       <Skeleton className="h-5 w-16 rounded-full" />
                     </div>
-
                     <Skeleton className="h-4 w-48" />
                     <Skeleton className="h-4 w-56" />
                     <Skeleton className="h-4 w-3/4" />
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-3">
-                    <Skeleton className="h-7 w-12 rounded-full" />
-                    <Skeleton className="size-9 rounded-lg" />
-                    <Skeleton className="size-9 rounded-lg" />
-                  </div>
+                  {canManage && (
+                    <div className="flex shrink-0 flex-wrap items-center gap-3">
+                      <Skeleton className="h-7 w-12 rounded-full" />
+                      <Skeleton className="size-9 rounded-lg" />
+                      <Skeleton className="size-9 rounded-lg" />
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -260,8 +287,9 @@ export default function PaymentMethodsManager({
               No payment methods added
             </p>
             <p className="mt-1 text-sm text-zinc-500">
-              Add a payment account so players know where to send their
-              payments.
+              {canManage
+                ? "Add a payment account so players know where to send their payments."
+                : "This server has not configured any payment methods yet."}
             </p>
           </div>
         ) : (
@@ -273,7 +301,9 @@ export default function PaymentMethodsManager({
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-medium text-zinc-100">{method.name}</h3>
+                    <h3 className="font-medium text-zinc-100">
+                      {method.name}
+                    </h3>
 
                     <Badge variant={method.is_enabled ? "success" : "neutral"}>
                       {method.is_enabled ? "Enabled" : "Disabled"}
@@ -314,42 +344,44 @@ export default function PaymentMethodsManager({
                   )}
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-3">
-                  <Switch
-                    checked={method.is_enabled}
-                    onChange={() => void handleToggle(method)}
-                    label={`${method.is_enabled ? "Disable" : "Enable"} ${method.name}`}
-                    disabled={saving || Boolean(togglingMethodId)}
-                    loading={togglingMethodId === method.id}
-                  />
+                {canManage && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-3">
+                    <Switch
+                      checked={method.is_enabled}
+                      onChange={() => void handleToggle(method)}
+                      label={`${method.is_enabled ? "Disable" : "Enable"} ${method.name}`}
+                      disabled={saving || Boolean(togglingMethodId)}
+                      loading={togglingMethodId === method.id}
+                    />
 
-                  <IconButton
-                    type="button"
-                    icon={<Pencil size={16} />}
-                    label={`Edit ${method.name}`}
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openEditForm(method)}
-                    disabled={saving}
-                  />
+                    <IconButton
+                      type="button"
+                      icon={<Pencil size={16} />}
+                      label={`Edit ${method.name}`}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditForm(method)}
+                      disabled={saving}
+                    />
 
-                  <IconButton
-                    type="button"
-                    icon={<Trash2 size={16} />}
-                    label={`Delete ${method.name}`}
-                    variant="danger"
-                    size="sm"
-                    onClick={() => setPendingDeleteMethod(method)}
-                    disabled={saving}
-                  />
-                </div>
+                    <IconButton
+                      type="button"
+                      icon={<Trash2 size={16} />}
+                      label={`Delete ${method.name}`}
+                      variant="danger"
+                      size="sm"
+                      onClick={() => setPendingDeleteMethod(method)}
+                      disabled={saving}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           ))
         )}
       </div>
 
-      {formOpen && (
+      {canManage && formOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
           onMouseDown={(event) => {
@@ -486,7 +518,7 @@ export default function PaymentMethodsManager({
         </div>
       )}
 
-      {pendingDeleteMethod && (
+      {canManage && pendingDeleteMethod && (
         <ConfirmDialog
           title="Delete payment method?"
           description={`Delete the ${pendingDeleteMethod.name} payment method? Players will no longer see it.`}

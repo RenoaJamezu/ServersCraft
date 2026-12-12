@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 
 import { AuthProvider } from "../contexts/AuthContext";
 import ProtectedRoute from "./ProtectedRoute";
+import GuestRoute from "./GuestRoute";
 import AppLayout from "../components/layout/AppLayout";
 
 const queryClient = new QueryClient({
@@ -20,15 +21,12 @@ const queryClient = new QueryClient({
   },
 });
 
-// Authentication pages
 const AuthPage = lazy(() => import("../features/auth/AuthPage"));
 
-// Public server pages
 const PublicServerPage = lazy(
   () => import("../features/discovery/PublicServerPage"),
 );
 
-// Personal workspace pages
 const DashboardPage = lazy(() => import("../features/dashboard/DashboardPage"));
 const AccountSettingsPage = lazy(
   () => import("../features/account/AccountSettingsPage"),
@@ -37,7 +35,6 @@ const DiscoverServersPage = lazy(
   () => import("../features/discovery/DiscoverServersPage"),
 );
 
-// Server workspace pages
 const ServerWorkspacePage = lazy(
   () => import("../features/servers/ServerWorkspacePage"),
 );
@@ -45,7 +42,6 @@ const ServerSettingsPage = lazy(
   () => import("../features/servers/ServerSettingsPage"),
 );
 
-// Player workspace pages
 const MembershipPage = lazy(
   () => import("../features/membership/MembershipPage"),
 );
@@ -59,7 +55,6 @@ const PaymentHistoryPage = lazy(
   () => import("../features/membership/PaymentHistoryPage"),
 );
 
-// Server management pages
 const MembershipAdministrationPage = lazy(
   () => import("../features/membership/MembershipAdministrationPage"),
 );
@@ -76,7 +71,6 @@ const ExpensesPage = lazy(() => import("../features/expenses/ExpensesPage"));
 const ReportsPage = lazy(() => import("../features/reports/ReportsPage"));
 const StaffPage = lazy(() => import("../features/staff/StaffPage"));
 
-// Shared page loader
 function PageLoader() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-950">
@@ -100,16 +94,17 @@ export default function App() {
 
           <Suspense fallback={<PageLoader />}>
             <Routes>
-              {/* Public authentication routes */}
-              <Route path="/login" element={<AuthPage />} />
-              <Route path="/register" element={<AuthPage />} />
+              {/* Guest-only authentication routes */}
+              <Route element={<GuestRoute />}>
+                <Route path="/login" element={<AuthPage />} />
+                <Route path="/register" element={<AuthPage />} />
+              </Route>
 
               {/* Public shareable server pages */}
               <Route path="/s/:slug" element={<PublicServerPage />} />
 
               {/* Protected application routes */}
               <Route element={<ProtectedRoute />}>
-                {/* Personal workspace */}
                 <Route element={<AppLayout />}>
                   <Route path="dashboard" element={<DashboardPage />} />
                   <Route
@@ -119,11 +114,8 @@ export default function App() {
                   <Route path="discover" element={<DiscoverServersPage />} />
                 </Route>
 
-                {/* Server workspace */}
                 <Route path="servers/:serverId" element={<AppLayout />}>
                   <Route index element={<ServerWorkspacePage />} />
-
-                  {/* Player workspace */}
                   <Route path="membership" element={<MembershipPage />} />
                   <Route
                     path="available-offers"
@@ -134,14 +126,10 @@ export default function App() {
                     path="payment-history"
                     element={<PaymentHistoryPage />}
                   />
-
-                  {/* Membership administration */}
                   <Route
                     path="memberships"
                     element={<MembershipAdministrationPage />}
                   />
-
-                  {/* Server management */}
                   <Route path="players" element={<PlayersPage />} />
                   <Route path="join-requests" element={<JoinRequestsPage />} />
                   <Route path="payments" element={<PaymentsPage />} />
@@ -154,7 +142,6 @@ export default function App() {
                 </Route>
               </Route>
 
-              {/* Default and fallback routes */}
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

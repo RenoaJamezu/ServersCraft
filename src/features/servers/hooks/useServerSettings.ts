@@ -15,6 +15,13 @@ export type ServerSettingsRecord = {
   is_public: boolean;
 };
 
+type ServerSettingsPermissions = {
+  userId: string | null;
+  isPlatformAdmin: boolean;
+  canManage: boolean;
+  staffPermissions: string[];
+};
+
 const SERVER_SETTINGS_COLUMNS =
   "id, owner_user_id, name, slug, description, monthly_fee, currency_code, payment_enabled, is_public";
 
@@ -34,6 +41,10 @@ function getErrorMessage(error: unknown): string {
 export function useServerSettings(serverId: string | undefined) {
   const queryClient = useQueryClient();
   const queryKey = ["server-settings", serverId] as const;
+  const permissionsQueryKey = [
+    "server-settings-permissions",
+    serverId,
+  ] as const;
 
   const currentServerIdRef = useRef(serverId);
   currentServerIdRef.current = serverId;
@@ -93,6 +104,82 @@ export function useServerSettings(serverId: string | undefined) {
       return data as ServerSettingsRecord;
     },
   });
+
+  const {
+    data: permissions,
+    isPending: permissionsPending,
+    error: permissionsError,
+  } = useQuery({
+    queryKey: permissionsQueryKey,
+    enabled: Boolean(serverId && server),
+    staleTime: 30_000,
+    queryFn: async (): Promise<ServerSettingsPermissions> => {
+      if (!serverId || !server) {
+        throw new Error("Invalid server address.");
+      }
+
+      const [
+        { data: userData, error: userError },
+        { data: adminData, error: adminError },
+        { data: manageData, error: manageError },
+      ] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase.rpc("is_platform_admin"),
+        supabase.rpc("has_platform_permission", {
+          p_permission: "servers.settings.manage",
+        }),
+      ]);
+
+      if (userError) throw userError;
+      if (adminError) throw adminError;
+      if (manageError) throw manageError;
+
+      const userId = userData.user?.id ?? null;
+      const isOwner = userId === server.owner_user_id;
+
+      let staffPermissions: string[] = [];
+
+      // Owners already have full access and do not need the staff permissions RPC.
+      if (!isOwner && userId) {
+        const { data: staffData, error: staffError } = await supabase.rpc(
+          "get_server_permissions",
+          {
+            p_server_id: serverId,
+          },
+        );
+
+        if (staffError) throw staffError;
+
+        staffPermissions = (
+          (staffData ?? []) as { permission_key: string }[]
+        ).map((permission) => permission.permission_key);
+      }
+
+      return {
+        userId,
+        isPlatformAdmin: adminData === true,
+        canManage: manageData === true,
+        staffPermissions,
+      };
+    },
+  });
+
+  const isOwner =
+    Boolean(server && permissions?.userId) &&
+    server?.owner_user_id === permissions?.userId;
+
+  const isPlatformAdmin = permissions?.isPlatformAdmin === true;
+
+  const canViewSettings =
+    isOwner ||
+    isPlatformAdmin ||
+    permissions?.staffPermissions.includes("server.settings.view") === true ||
+    permissions?.staffPermissions.includes("server.settings.manage") === true;
+
+  const canManageSettings =
+    isOwner ||
+    (isPlatformAdmin && permissions?.canManage === true) ||
+    permissions?.staffPermissions.includes("server.settings.manage") === true;
 
   function acquireMutation(targetServerId: string): object | null {
     if (
@@ -219,6 +306,9 @@ export function useServerSettings(serverId: string | undefined) {
     function handleVisibilityChange() {
       if (document.visibilityState === "visible") {
         void queryClient.invalidateQueries({ queryKey });
+        void queryClient.invalidateQueries({
+          queryKey: permissionsQueryKey,
+        });
       }
     }
 
@@ -230,6 +320,8 @@ export function useServerSettings(serverId: string | undefined) {
   }, [queryClient, serverId]);
 
   function updateServerName(value: string) {
+    if (!canManageSettings) return;
+
     serverNameRef.current = value;
     setServerName(value);
     setGeneralSettingsError("");
@@ -237,6 +329,8 @@ export function useServerSettings(serverId: string | undefined) {
   }
 
   function updateServerDescription(value: string) {
+    if (!canManageSettings) return;
+
     serverDescriptionRef.current = value;
     setServerDescription(value);
     setGeneralSettingsError("");
@@ -244,6 +338,8 @@ export function useServerSettings(serverId: string | undefined) {
   }
 
   async function saveGeneralSettings(): Promise<void> {
+    if (!canManageSettings) return;
+
     const currentServer = serverRef.current;
     const targetServerId = serverId;
 
@@ -327,6 +423,8 @@ export function useServerSettings(serverId: string | undefined) {
   }
 
   function updateMonthlyFee(value: string) {
+    if (!canManageSettings) return;
+
     monthlyFeeRef.current = value;
     setMonthlyFee(value);
     setError("");
@@ -334,6 +432,8 @@ export function useServerSettings(serverId: string | undefined) {
   }
 
   async function saveMonthlyFee(): Promise<void> {
+    if (!canManageSettings) return;
+
     const currentServer = serverRef.current;
     const targetServerId = serverId;
 
@@ -403,6 +503,8 @@ export function useServerSettings(serverId: string | undefined) {
   }
 
   async function updatePaymentEnabled(enabled: boolean): Promise<void> {
+    if (!canManageSettings) return;
+
     const currentServer = serverRef.current;
     const targetServerId = serverId;
 
@@ -456,6 +558,8 @@ export function useServerSettings(serverId: string | undefined) {
   }
 
   async function updateServerVisibility(isPublic: boolean): Promise<void> {
+    if (!canManageSettings) return;
+
     const currentServer = serverRef.current;
     const targetServerId = serverId;
 
@@ -513,12 +617,17 @@ export function useServerSettings(serverId: string | undefined) {
     serverName,
     serverDescription,
     monthlyFee,
-    loading: Boolean(serverId && isPending),
+    loading: Boolean(
+      serverId && (isPending || (server && permissionsPending)),
+    ),
     saving,
     savingGeneralSettings,
     savingPaymentEnabled,
     savingVisibility,
-    error: error || (queryError ? getErrorMessage(queryError) : ""),
+    error:
+      error ||
+      (queryError ? getErrorMessage(queryError) : "") ||
+      (permissionsError ? getErrorMessage(permissionsError) : ""),
     success,
     generalSettingsError,
     generalSettingsSuccess,
@@ -526,6 +635,10 @@ export function useServerSettings(serverId: string | undefined) {
     paymentEnabledSuccess,
     visibilityError,
     visibilitySuccess,
+    isOwner,
+    isPlatformAdmin,
+    canViewSettings,
+    canManageSettings,
     hasChanges: Number(monthlyFee) !== (server?.monthly_fee ?? 0),
     hasGeneralSettingsChanges:
       serverName.trim() !== (server?.name ?? "") ||

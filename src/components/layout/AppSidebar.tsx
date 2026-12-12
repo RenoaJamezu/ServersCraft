@@ -1,3 +1,4 @@
+
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -29,6 +30,7 @@ type AppSidebarProps = {
   open: boolean;
   onClose: () => void;
   isServerOwner: boolean;
+  isPlatformAdmin?: boolean;
   hasPlayerMembership?: boolean;
   permissions?: string[];
   showJoinRequestsNotification?: boolean;
@@ -44,6 +46,7 @@ export default function AppSidebar({
   open,
   onClose,
   isServerOwner,
+  isPlatformAdmin = false,
   hasPlayerMembership = false,
   permissions = [],
   showJoinRequestsNotification = false,
@@ -58,7 +61,11 @@ export default function AppSidebar({
   const hasManagementAccess = isServerOwner || permissions.length > 0;
 
   const can = (permission: string) =>
-    isServerOwner || permissions.includes(permission);
+    isServerOwner ||
+    (permission === "server.settings.view" && isPlatformAdmin) ||
+    permissions.includes(permission) ||
+    (permission === "server.settings.view" &&
+      permissions.includes("server.settings.manage"));
 
   async function handleSignOut() {
     try {
@@ -69,8 +76,7 @@ export default function AppSidebar({
   }
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
-      isActive ? activeLinkClass : inactiveLinkClass
+    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${isActive ? activeLinkClass : inactiveLinkClass
     }`;
 
   const notificationLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -88,9 +94,8 @@ export default function AppSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-zinc-800 bg-zinc-950 transition-transform duration-200 lg:sticky lg:top-0 lg:z-20 lg:h-screen lg:translate-x-0 ${
-          open ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-zinc-800 bg-zinc-950 transition-transform duration-200 lg:sticky lg:top-0 lg:z-20 lg:h-screen lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"
+          }`}
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-zinc-800 px-5">
           <NavLink
@@ -188,9 +193,8 @@ export default function AppSidebar({
               {hasManagementAccess && (
                 <>
                   <div
-                    className={`border-t border-zinc-800 ${
-                      hasPlayerMembership ? "my-6" : "mb-6"
-                    }`}
+                    className={`border-t border-zinc-800 ${hasPlayerMembership ? "my-6" : "mb-6"
+                      }`}
                   />
 
                   <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
@@ -330,7 +334,7 @@ export default function AppSidebar({
                 </>
               )}
 
-              {isServerOwner && (
+              {can("server.settings.view") && (
                 <>
                   <div className="my-6 border-t border-zinc-800" />
 
@@ -404,7 +408,9 @@ export default function AppSidebar({
               <p className="truncate text-sm font-medium text-zinc-200">
                 {username}
               </p>
-              <p className="truncate text-xs text-zinc-500">Personal account</p>
+              <p className="truncate text-xs text-zinc-500">
+                Personal account
+              </p>
             </div>
 
             <IconButton

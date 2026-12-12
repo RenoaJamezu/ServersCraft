@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
@@ -50,7 +51,10 @@ function normalizeInput(input: ServerPaymentMethodInput) {
   };
 }
 
-export function useServerPaymentMethods(serverId: string | undefined) {
+export function useServerPaymentMethods(
+  serverId: string | undefined,
+  canManage = false,
+) {
   const queryClient = useQueryClient();
   const queryKey = ["server-payment-methods", serverId] as const;
 
@@ -188,7 +192,7 @@ export function useServerPaymentMethods(serverId: string | undefined) {
 
   const addMethod = useCallback(
     async (input: ServerPaymentMethodInput): Promise<boolean> => {
-      if (!serverId) return false;
+      if (!canManage || !serverId) return false;
 
       const lock = acquireMutation(serverId);
       if (!lock) return false;
@@ -227,6 +231,7 @@ export function useServerPaymentMethods(serverId: string | undefined) {
       }
     },
     [
+      canManage,
       serverId,
       methods.length,
       queryClient,
@@ -241,7 +246,7 @@ export function useServerPaymentMethods(serverId: string | undefined) {
       methodId: string,
       input: ServerPaymentMethodInput,
     ): Promise<boolean> => {
-      if (!serverId) return false;
+      if (!canManage || !serverId) return false;
 
       const lock = acquireMutation(serverId);
       if (!lock) return false;
@@ -280,12 +285,19 @@ export function useServerPaymentMethods(serverId: string | undefined) {
         releaseMutation(lock);
       }
     },
-    [serverId, queryClient, acquireMutation, isCurrentServer, releaseMutation],
+    [
+      canManage,
+      serverId,
+      queryClient,
+      acquireMutation,
+      isCurrentServer,
+      releaseMutation,
+    ],
   );
 
   const setMethodEnabled = useCallback(
     async (methodId: string, enabled: boolean): Promise<boolean> => {
-      if (!serverId) return false;
+      if (!canManage || !serverId) return false;
 
       const lock = acquireMutation(serverId);
       if (!lock) return false;
@@ -326,12 +338,19 @@ export function useServerPaymentMethods(serverId: string | undefined) {
         releaseMutation(lock);
       }
     },
-    [serverId, queryClient, acquireMutation, isCurrentServer, releaseMutation],
+    [
+      canManage,
+      serverId,
+      queryClient,
+      acquireMutation,
+      isCurrentServer,
+      releaseMutation,
+    ],
   );
 
   const deleteMethod = useCallback(
     async (methodId: string): Promise<boolean> => {
-      if (!serverId) return false;
+      if (!canManage || !serverId) return false;
 
       const lock = acquireMutation(serverId);
       if (!lock) return false;
@@ -365,7 +384,14 @@ export function useServerPaymentMethods(serverId: string | undefined) {
         releaseMutation(lock);
       }
     },
-    [serverId, queryClient, acquireMutation, isCurrentServer, releaseMutation],
+    [
+      canManage,
+      serverId,
+      queryClient,
+      acquireMutation,
+      isCurrentServer,
+      releaseMutation,
+    ],
   );
 
   return {

@@ -31,7 +31,7 @@ const variantClassNames: Record<ButtonVariant, string> = {
     "border border-zinc-700 text-zinc-300 hover:border-zinc-600 hover:bg-zinc-800",
   ghost:
     "border border-transparent text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
-  danger: "border border-transparent bg-red-500 text-white hover:bg-red-400",
+  danger: "border border-transparent bg-red-500 text-fixed-white hover:bg-red-400",
 };
 
 const sizeClassNames: Record<ButtonSize, string> = {

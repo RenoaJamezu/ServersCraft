@@ -1,6 +1,6 @@
 import { Menu } from "lucide-react";
 
-import { IconButton } from "../ui";
+import { IconButton, ThemeToggle } from "../ui";
 import NotificationBell from "../../features/notifications/components/NotificationBell";
 
 type AppHeaderProps = {
@@ -35,6 +35,7 @@ export default function AppHeader({
         )}
       </div>
 
+      <ThemeToggle />
       <NotificationBell />
     </header>
   );

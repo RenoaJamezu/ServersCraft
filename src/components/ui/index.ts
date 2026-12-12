@@ -24,3 +24,4 @@ export { default as Checkbox } from "./Checkbox";
 export { default as RadioGroup } from "./RadioGroup";
 export type { RadioOption } from "./RadioGroup";
 export { default as FormField } from "./FormField";
+export { default as ThemeToggle } from "./ThemeToggle";

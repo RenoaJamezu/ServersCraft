@@ -17,6 +17,7 @@ import {
   type Location as RouterLocation,
 } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
+import { ThemeToggle } from "../../components/ui";
 
 const inputClass =
   "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15";
@@ -136,7 +137,8 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 py-10 text-white">
+    <main className="relative flex min-h-screen items-center justify-center bg-zinc-950 px-4 py-10 text-white">
+      <ThemeToggle className="fixed right-4 top-4 z-40" />
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/20 bg-emerald-400/10">

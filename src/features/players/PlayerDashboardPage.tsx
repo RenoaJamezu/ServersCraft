@@ -1,4 +1,3 @@
-
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowRight,
@@ -57,7 +56,10 @@ function DashboardSkeleton() {
           </div>
           <div className="space-y-4 p-4 sm:p-5">
             {Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className="flex items-center justify-between gap-4">
+              <div
+                key={index}
+                className="flex items-center justify-between gap-4"
+              >
                 <div className="min-w-0 flex-1">
                   <Skeleton className="h-4 w-40 max-w-full" />
                   <Skeleton className="mt-2 h-3 w-32 max-w-full" />

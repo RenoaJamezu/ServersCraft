@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router-dom";
 import AppHeader from "./AppHeader";
@@ -72,11 +71,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   settings: ["server.settings.view"],
 };
 
-const PLAYER_ONLY_PAGES = [
-  "available-offers",
-  "purchases",
-  "payment-history",
-];
+const PLAYER_ONLY_PAGES = ["available-offers", "purchases", "payment-history"];
 
 const PERMISSION_NOTIFICATION_TYPES = [
   "staff_invitation_accepted",
@@ -96,9 +91,9 @@ export default function AppLayout() {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const [permissions, setPermissions] = useState<string[]>([]);
-  const [permissionsServerId, setPermissionsServerId] = useState<
-    string | null
-  >(null);
+  const [permissionsServerId, setPermissionsServerId] = useState<string | null>(
+    null,
+  );
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsError, setPermissionsError] = useState<string | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
@@ -195,9 +190,7 @@ export default function AppLayout() {
   );
 
   const isServerOwner = Boolean(
-    user?.id &&
-    isCurrentServerReady &&
-    server?.owner_user_id === user.id,
+    user?.id && isCurrentServerReady && server?.owner_user_id === user.id,
   );
 
   useEffect(() => {
@@ -406,9 +399,7 @@ export default function AppLayout() {
         const rows = (permissionsResult.data ?? []) as ServerPermission[];
 
         setIsPlatformAdmin(platformAdminResult.data === true);
-        setPermissions(
-          rows.map((permission) => permission.permission_key),
-        );
+        setPermissions(rows.map((permission) => permission.permission_key));
         setPermissionsServerId(serverId);
       } catch (error) {
         if (!active || currentRequestId !== requestId) return;
@@ -560,8 +551,7 @@ export default function AppLayout() {
     (!isCurrentServerReady ||
       serverLoading ||
       playerMembershipLoading ||
-      (!playerMembershipError &&
-        playerMembershipServerId !== serverId)),
+      (!playerMembershipError && playerMembershipServerId !== serverId)),
   );
 
   const isPlayerPageError = Boolean(
@@ -709,7 +699,9 @@ export default function AppLayout() {
     isPermissionProtectedPage &&
     (!isCurrentServerReady ||
       serverLoading ||
-      (!isServerOwner && !permissionsError && permissionsServerId !== serverId) ||
+      (!isServerOwner &&
+        !permissionsError &&
+        permissionsServerId !== serverId) ||
       permissionsLoading);
 
   const isPermissionError =
@@ -754,15 +746,15 @@ export default function AppLayout() {
     : isAccountSettings
       ? "Manage your personal account"
       : isPlayersPage ||
-        isPaymentsPage ||
-        isTransactionsPage ||
-        isExpensesPage ||
-        isReportsPage ||
-        isJoinRequestsPage ||
-        isStaffPage ||
-        isOffersPage ||
-        isSettingsPage ||
-        isMembershipAdministrationPage
+          isPaymentsPage ||
+          isTransactionsPage ||
+          isExpensesPage ||
+          isReportsPage ||
+          isJoinRequestsPage ||
+          isStaffPage ||
+          isOffersPage ||
+          isSettingsPage ||
+          isMembershipAdministrationPage
         ? server?.name || "Server management"
         : isMembershipPage || isPlayerOnlyPage
           ? server?.name || "Your player workspace"
@@ -833,9 +825,9 @@ export default function AppLayout() {
                 Player access required
               </h2>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                These pages are available to players of this server. Your
-                player access becomes available after the server owner approves
-                your application.
+                These pages are available to players of this server. Your player
+                access becomes available after the server owner approves your
+                application.
               </p>
             </div>
           </div>

@@ -1,6 +1,9 @@
+
 export type RequestStatus = "pending" | "approved" | "rejected";
 
 export type StatusFilter = RequestStatus | "all";
+
+export type MinecraftEdition = "java" | "bedrock";
 
 export type ApplicationQuestionType =
   | "short_answer"
@@ -25,6 +28,7 @@ export type JoinRequest = {
   request_id: string;
   applicant_username: string;
   minecraft_username: string;
+  minecraft_edition: MinecraftEdition | null;
   discord_username: string | null;
   message: string | null;
   status: RequestStatus;

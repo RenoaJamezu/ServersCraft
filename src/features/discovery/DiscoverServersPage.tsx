@@ -1,3 +1,5 @@
+
+import { useEffect, useRef } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -6,7 +8,7 @@ import {
   Send,
   Server,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import ApplicationModal from "./components/ApplicationModal";
 import ServerList from "./components/ServerList";
 import ServerSearch from "./components/ServerSearch";
@@ -16,6 +18,8 @@ import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 
 export default function DiscoverServersPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const lastAutoApplySlug = useRef("");
 
   const {
     servers,
@@ -53,6 +57,41 @@ export default function DiscoverServersPage() {
       status.label !== "Access restricted"
     );
   });
+
+  useEffect(() => {
+    const applySlug = searchParams.get("apply");
+
+    if (!applySlug || loading || pageError) return;
+    if (lastAutoApplySlug.current === applySlug) return;
+
+    const server = servers.find((item) => item.slug === applySlug);
+
+    if (!server) return;
+
+    lastAutoApplySlug.current = applySlug;
+
+    const status = getServerStatus(server.server_id);
+
+    if (status.disabled) {
+      openServerDetails(server);
+    } else {
+      openApplication(server);
+    }
+
+    const nextSearchParams = new URLSearchParams(searchParams);
+    nextSearchParams.delete("apply");
+
+    setSearchParams(nextSearchParams, { replace: true });
+  }, [
+    searchParams,
+    setSearchParams,
+    servers,
+    loading,
+    pageError,
+    getServerStatus,
+    openServerDetails,
+    openApplication,
+  ]);
 
   function handleViewServer(server: ServerRecord) {
     if (isActiveMember(server.server_id)) {
@@ -129,9 +168,9 @@ export default function DiscoverServersPage() {
                   {Number(server.monthly_fee) === 0
                     ? "Free"
                     : formatFee(
-                        Number(server.monthly_fee),
-                        server.currency_code,
-                      )}
+                      Number(server.monthly_fee),
+                      server.currency_code,
+                    )}
                 </p>
               </div>
             </div>

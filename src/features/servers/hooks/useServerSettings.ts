@@ -7,6 +7,7 @@ export type ServerSettingsRecord = {
   id: string;
   owner_user_id: string;
   name: string;
+  slug: string;
   description: string | null;
   monthly_fee: number;
   currency_code: string;
@@ -15,7 +16,7 @@ export type ServerSettingsRecord = {
 };
 
 const SERVER_SETTINGS_COLUMNS =
-  "id, owner_user_id, name, description, monthly_fee, currency_code, payment_enabled, is_public";
+  "id, owner_user_id, name, slug, description, monthly_fee, currency_code, payment_enabled, is_public";
 
 function getErrorMessage(error: unknown): string {
   if (

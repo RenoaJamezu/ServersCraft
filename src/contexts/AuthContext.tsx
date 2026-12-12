@@ -1,3 +1,4 @@
+
 import {
   createContext,
   useCallback,
@@ -20,7 +21,7 @@ interface AuthContextValue {
   username: string | null;
   session: Session | null;
   loading: boolean;
-  signUp: (values: SignUpValues) => Promise<void>;
+  signUp: (values: SignUpValues) => Promise<boolean>;
   signIn: (identifier: string, password: string) => Promise<void>;
   updateUsername: (username: string) => Promise<string>;
   signOut: () => Promise<void>;
@@ -148,7 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error("Password must contain at least 8 characters.");
       }
 
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,
         options: {
@@ -157,6 +158,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (error) throw error;
+
+      return Boolean(data.session);
     },
     [],
   );

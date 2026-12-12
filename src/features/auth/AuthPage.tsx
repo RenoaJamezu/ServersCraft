@@ -1,18 +1,29 @@
+
 import { useState, type FormEvent } from "react";
 import {
   Blocks,
   CircleAlert,
+  CircleCheck,
   Eye,
   EyeOff,
   LoaderCircle,
   LogIn,
   UserPlus,
 } from "lucide-react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  type Location as RouterLocation,
+} from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 
 const inputClass =
   "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15";
+
+type AuthLocationState = {
+  from?: RouterLocation;
+};
 
 export default function AuthPage() {
   const location = useLocation();
@@ -29,11 +40,25 @@ export default function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const authState = location.state as AuthLocationState | null;
+  const destination = authState?.from;
+
+  const redirectPath =
+    destination?.pathname &&
+      destination.pathname.startsWith("/") &&
+      !destination.pathname.startsWith("//") &&
+      destination.pathname !== "/login" &&
+      destination.pathname !== "/register"
+      ? `${destination.pathname}${destination.search}${destination.hash}`
+      : "/dashboard";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setSuccessMessage("");
 
     if (submitting) return;
 
@@ -61,13 +86,21 @@ export default function AuthPage() {
       setSubmitting(true);
 
       try {
-        await signUp({
+        const hasSession = await signUp({
           username: normalizedUsername,
           email: normalizedEmail,
           password,
         });
 
-        navigate("/dashboard", { replace: true });
+        if (hasSession) {
+          navigate(redirectPath, { replace: true });
+        } else {
+          setSuccessMessage(
+            `Your account was created. Please check ${normalizedEmail} for the confirmation email before signing in.`,
+          );
+          setPassword("");
+          setConfirmPassword("");
+        }
       } catch (err) {
         setError(
           err instanceof Error
@@ -90,7 +123,7 @@ export default function AuthPage() {
 
     try {
       await signIn(identifier.trim(), password);
-      navigate("/dashboard", { replace: true });
+      navigate(redirectPath, { replace: true });
     } catch (err) {
       setError(
         err instanceof Error
@@ -135,6 +168,16 @@ export default function AuthPage() {
             >
               <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <p>{error}</p>
+            </div>
+          )}
+
+          {successMessage && (
+            <div
+              role="status"
+              className="mb-5 flex gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-300"
+            >
+              <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>{successMessage}</p>
             </div>
           )}
 
@@ -263,7 +306,9 @@ export default function AuthPage() {
                     required
                     minLength={8}
                     value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    onChange={(event) =>
+                      setConfirmPassword(event.target.value)
+                    }
                     placeholder="Re-enter your password"
                     className={`${inputClass} pr-12`}
                   />
@@ -313,6 +358,7 @@ export default function AuthPage() {
                 Already have an account?{" "}
                 <Link
                   to="/login"
+                  state={location.state}
                   className="font-medium text-emerald-400 transition hover:text-emerald-300"
                 >
                   Sign in
@@ -323,6 +369,7 @@ export default function AuthPage() {
                 Don't have an account?{" "}
                 <Link
                   to="/register"
+                  state={location.state}
                   className="font-medium text-emerald-400 transition hover:text-emerald-300"
                 >
                   Create one

@@ -1,3 +1,4 @@
+
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -7,6 +8,7 @@ import {
   EyeOff,
   Save,
   Settings,
+  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
@@ -188,6 +190,27 @@ export default function ServerSettingsPage() {
   const generalSettingsBusy =
     savingGeneralSettings || saving || savingPaymentEnabled || savingVisibility;
 
+  const handleShare = async () => {
+    if (!server) {
+      toast.error("Server information is unavailable.");
+      return;
+    }
+
+    if (!server.is_public) {
+      toast.error("Make your server public before sharing it.");
+      return;
+    }
+
+    const shareUrl = `${window.location.origin}/s/${server.slug}`;
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Server link copied to clipboard.");
+    } catch {
+      toast.error("Failed to copy server link.");
+    }
+  };
+
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
       <header>
@@ -215,20 +238,31 @@ export default function ServerSettingsPage() {
           </span>
         </nav>
 
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/10 bg-emerald-400/10 text-emerald-400">
-            <Settings size={21} />
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/10 bg-emerald-400/10 text-emerald-400">
+              <Settings size={21} />
+            </div>
+
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                Server settings
+              </h1>
+
+              <p className="mt-1 text-sm text-zinc-400">
+                Manage the details and configuration of {server.name}.
+              </p>
+            </div>
           </div>
 
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-              Server settings
-            </h1>
-
-            <p className="mt-1 text-sm text-zinc-400">
-              Manage the details and configuration of {server.name}.
-            </p>
-          </div>
+          <Button
+            type="button"
+            onClick={() => void handleShare()}
+            disabled={!server.is_public}
+            leftIcon={<Share2 size={16} />}
+          >
+            Share server
+          </Button>
         </div>
       </header>
 
@@ -374,9 +408,8 @@ export default function ServerSettingsPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span
-                  className={`h-2 w-2 rounded-full ${
-                    server.payment_enabled ? "bg-emerald-400" : "bg-zinc-500"
-                  }`}
+                  className={`h-2 w-2 rounded-full ${server.payment_enabled ? "bg-emerald-400" : "bg-zinc-500"
+                    }`}
                 />
 
                 <span className="text-sm font-medium text-zinc-200">

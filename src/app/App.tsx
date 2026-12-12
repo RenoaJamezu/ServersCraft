@@ -1,3 +1,4 @@
+
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -21,6 +22,11 @@ const queryClient = new QueryClient({
 
 // Authentication pages
 const AuthPage = lazy(() => import("../features/auth/AuthPage"));
+
+// Public server pages
+const PublicServerPage = lazy(
+  () => import("../features/discovery/PublicServerPage"),
+);
 
 // Personal workspace pages
 const DashboardPage = lazy(() => import("../features/dashboard/DashboardPage"));
@@ -97,6 +103,9 @@ export default function App() {
               {/* Public authentication routes */}
               <Route path="/login" element={<AuthPage />} />
               <Route path="/register" element={<AuthPage />} />
+
+              {/* Public shareable server pages */}
+              <Route path="/s/:slug" element={<PublicServerPage />} />
 
               {/* Protected application routes */}
               <Route element={<ProtectedRoute />}>

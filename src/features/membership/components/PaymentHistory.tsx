@@ -258,8 +258,8 @@ function PaymentDetails({
   onReceiptClick: (payment: MembershipPayment) => void;
 }) {
   return (
-    <div className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3">
-      <div className="col-span-2 min-w-0">
+    <div className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
+      <div className="col-span-2 min-w-0 md:col-span-4">
         <p className="text-xs text-zinc-500">Offers and recipients</p>
         <div className="mt-2">
           <PaymentOfferList payment={payment} currency={currency} />
@@ -292,7 +292,7 @@ function PaymentDetails({
         </div>
       </div>
 
-      <div className="col-span-2">
+      <div className="col-span-2 md:col-span-4">
         <p className="text-xs text-zinc-500">Receipt</p>
         <div className="mt-1">
           <ReceiptButton
@@ -459,7 +459,7 @@ export default function PaymentHistory({
             </div>
           </div>
 
-          <div className="divide-y divide-zinc-800 md:hidden">
+          <div className="divide-y divide-zinc-800 xl:hidden">
             {paginatedPayments.map((payment) => (
               <article key={payment.id} className="space-y-3 p-4">
                 <PaymentDetails
@@ -473,57 +473,57 @@ export default function PaymentHistory({
             ))}
           </div>
 
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[1050px] table-fixed text-left text-sm">
+          <div className="hidden overflow-x-auto xl:block">
+            <table className="w-full table-fixed text-left text-sm">
               <caption className="sr-only">
                 Your submitted checkouts, including offers, recipients, dates,
                 amounts, payment methods, review statuses, and receipts.
               </caption>
 
               <colgroup>
-                <col className="w-[17%]" />
-                <col className="w-[31%]" />
-                <col className="w-[15%]" />
+                <col className="w-[14%]" />
+                <col className="w-[32%]" />
                 <col className="w-[14%]" />
                 <col className="w-[12%]" />
-                <col className="w-[11%]" />
+                <col className="w-[13%]" />
+                <col className="w-[15%]" />
               </colgroup>
 
               <thead className="border-b border-zinc-800 bg-zinc-900/70">
                 <tr>
                   <th
                     scope="col"
-                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                    className="px-4 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
                   >
                     Date
                   </th>
                   <th
                     scope="col"
-                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                    className="px-4 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
                   >
                     Offers and recipients
                   </th>
                   <th
                     scope="col"
-                    className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                    className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500"
                   >
                     Total
                   </th>
                   <th
                     scope="col"
-                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                    className="px-4 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
                   >
                     Method
                   </th>
                   <th
                     scope="col"
-                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                    className="px-4 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
                   >
                     Status
                   </th>
                   <th
                     scope="col"
-                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                    className="px-4 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
                   >
                     Receipt
                   </th>
@@ -538,34 +538,34 @@ export default function PaymentHistory({
                   >
                     <td
                       title={formatPaymentDate(payment.created_at, timezone)}
-                      className="truncate whitespace-nowrap px-5 py-4 text-sm text-zinc-400"
+                      className="px-4 py-4 text-sm leading-5 text-zinc-400"
                     >
                       {formatPaymentDate(payment.created_at, timezone)}
                     </td>
 
-                    <td className="min-w-0 px-5 py-4">
+                    <td className="min-w-0 px-4 py-4">
                       <PaymentOfferList
                         payment={payment}
                         currency={currency}
                       />
                     </td>
 
-                    <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold tabular-nums text-emerald-400">
+                    <td className="whitespace-nowrap px-4 py-4 text-right text-sm font-semibold tabular-nums text-emerald-400">
                       {formatMoney(Number(payment.amount), currency)}
                     </td>
 
                     <td
                       title={payment.payment_method}
-                      className="truncate px-5 py-4 text-sm text-zinc-300"
+                      className="break-words px-4 py-4 text-sm text-zinc-300"
                     >
                       {payment.payment_method}
                     </td>
 
-                    <td className="min-w-0 px-5 py-4">
+                    <td className="min-w-0 px-4 py-4">
                       <PaymentStatus status={payment.status} />
                     </td>
 
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-4">
                       <ReceiptButton
                         payment={payment}
                         openingReceipt={openingReceipt}

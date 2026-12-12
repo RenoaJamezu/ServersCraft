@@ -1,3 +1,4 @@
+
 export type PaymentStatus = "pending" | "approved" | "rejected";
 
 export type TransactionFilter = "all" | "player_payment" | "manual_income";
@@ -53,12 +54,23 @@ export type TransactionStats = {
 };
 
 export function formatCurrency(amount: number, currencyCode = "PHP"): string {
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: currencyCode,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+
+  try {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: currencyCode,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(safeAmount);
+  } catch {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: "PHP",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(safeAmount);
+  }
 }
 
 export function formatTransactionDate(
@@ -71,12 +83,21 @@ export function formatTransactionDate(
     return "—";
   }
 
-  return new Intl.DateTimeFormat("en-PH", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: timezone,
-  }).format(parsedDate);
+  try {
+    return new Intl.DateTimeFormat("en-PH", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: timezone,
+    }).format(parsedDate);
+  } catch {
+    return new Intl.DateTimeFormat("en-PH", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Manila",
+    }).format(parsedDate);
+  }
 }
 
 export function getErrorMessage(error: unknown): string {

@@ -1,3 +1,4 @@
+
 import { Search, Users } from "lucide-react";
 import Skeleton from "../../../components/ui/Skeleton";
 import type { ServerRole, StaffMember } from "../types";
@@ -6,7 +7,7 @@ type StaffMembersProps = {
   staff: StaffMember[];
   filteredStaff: StaffMember[];
   roles: ServerRole[];
-  isOwner: boolean;
+  canManageStaff: boolean;
   loading: boolean;
   checkingOwnership: boolean;
   error: string | null;
@@ -31,7 +32,11 @@ function formatDate(value: string) {
   }).format(date);
 }
 
-function StaffListSkeleton({ isOwner }: { isOwner: boolean }) {
+function StaffListSkeleton({
+  canManageStaff,
+}: {
+  canManageStaff: boolean;
+}) {
   return (
     <div className="divide-y divide-zinc-800/70" aria-hidden="true">
       {Array.from({ length: 3 }).map((_, index) => (
@@ -50,7 +55,7 @@ function StaffListSkeleton({ isOwner }: { isOwner: boolean }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
-            {isOwner ? (
+            {canManageStaff ? (
               <>
                 <Skeleton className="h-10 w-32 rounded-lg" />
                 <Skeleton className="h-10 w-20 rounded-lg" />
@@ -69,7 +74,7 @@ export default function StaffMembers({
   staff,
   filteredStaff,
   roles,
-  isOwner,
+  canManageStaff,
   loading,
   checkingOwnership,
   error,
@@ -133,7 +138,7 @@ export default function StaffMembers({
         aria-busy={isLoading}
       >
         {isLoading ? (
-          <StaffListSkeleton isOwner={isOwner} />
+          <StaffListSkeleton canManageStaff={canManageStaff} />
         ) : error ? (
           <div className="p-8 text-center" role="alert">
             <p className="text-sm text-red-300">{error}</p>
@@ -188,7 +193,7 @@ export default function StaffMembers({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
-                    {isOwner ? (
+                    {canManageStaff ? (
                       <>
                         <select
                           value={member.role_id}

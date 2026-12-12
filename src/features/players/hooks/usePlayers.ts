@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -31,6 +32,8 @@ type UsePlayersResult = {
   server: ServerRecord | null;
   players: PlayerRecord[];
   filteredPlayers: PlayerRecord[];
+  canCreate: boolean;
+  canUpdate: boolean;
   canDelete: boolean;
   loading: boolean;
   error: string;
@@ -123,9 +126,18 @@ export function usePlayers(
 
   const server = data?.server ?? null;
   const players = data?.players ?? [];
+  const permissions = data?.permissions ?? [];
+
+  const canCreate = Boolean(
+    data?.isOwner || permissions.includes("players.create"),
+  );
+
+  const canUpdate = Boolean(
+    data?.isOwner || permissions.includes("players.update"),
+  );
 
   const canDelete = Boolean(
-    data?.isOwner || data?.permissions.includes("players.delete"),
+    data?.isOwner || permissions.includes("players.delete"),
   );
 
   const loadData = useCallback(async () => {
@@ -225,6 +237,14 @@ export function usePlayers(
         throw new Error("You must be signed in to manage players.");
       }
 
+      if (playerId && !canUpdate) {
+        throw new Error("You don't have permission to update players.");
+      }
+
+      if (!playerId && !canCreate) {
+        throw new Error("You don't have permission to add players.");
+      }
+
       if (playerId) {
         const { error: updateError } = await supabase
           .from("players")
@@ -245,7 +265,7 @@ export function usePlayers(
 
       await loadData();
     },
-    [loadData, serverId, user?.id],
+    [canCreate, canUpdate, loadData, serverId, user?.id],
   );
 
   const deletePlayer = useCallback(
@@ -298,6 +318,8 @@ export function usePlayers(
     server,
     players,
     filteredPlayers,
+    canCreate,
+    canUpdate,
     canDelete,
     loading: Boolean(serverId && user?.id) && isPending,
     error: queryError

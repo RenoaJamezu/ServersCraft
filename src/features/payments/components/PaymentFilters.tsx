@@ -1,3 +1,4 @@
+
 import { Search } from "lucide-react";
 import { PAYMENT_FILTERS, type PaymentFilter } from "../utils/paymentHelpers";
 
@@ -18,7 +19,7 @@ export default function PaymentFilters({
 }: PaymentFiltersProps) {
   return (
     <div className="space-y-4">
-      <div className="relative">
+      <div className="relative min-w-0">
         <Search
           size={17}
           aria-hidden="true"
@@ -45,21 +46,19 @@ export default function PaymentFilters({
               type="button"
               onClick={() => onFilterChange(option.value)}
               aria-pressed={isActive}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${
-                isActive
+              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${isActive
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                   : "border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
-              }`}
+                }`}
             >
               {option.label}
 
               <span
                 aria-label={`${counts[option.value]} payments`}
-                className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${
-                  isActive
+                className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs tabular-nums ${isActive
                     ? "bg-emerald-500/10 text-emerald-300"
                     : "bg-zinc-800 text-zinc-500"
-                }`}
+                  }`}
               >
                 {counts[option.value]}
               </span>

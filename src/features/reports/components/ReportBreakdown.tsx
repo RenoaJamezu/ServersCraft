@@ -1,3 +1,4 @@
+
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -58,7 +59,7 @@ export default function ReportBreakdown({
             <ArrowUpRight
               size={17}
               aria-hidden="true"
-              className="text-emerald-400"
+              className="shrink-0 text-emerald-400"
             />
             <h3 className="text-sm font-semibold text-zinc-200">
               Income sources
@@ -83,7 +84,7 @@ export default function ReportBreakdown({
                     </div>
 
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-zinc-200">
+                      <p className="truncate text-sm font-medium text-zinc-200">
                         {item.label}
                       </p>
                       <p className="mt-0.5 text-xs text-zinc-500">
@@ -92,7 +93,7 @@ export default function ReportBreakdown({
                     </div>
                   </div>
 
-                  <p className="shrink-0 break-words text-right text-sm font-semibold tabular-nums text-emerald-400">
+                  <p className="shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums text-emerald-400">
                     {formatReportCurrency(
                       item.getAmount(summary),
                       currencyCode,
@@ -103,10 +104,10 @@ export default function ReportBreakdown({
             })}
 
             <div className="flex items-center justify-between gap-3 bg-zinc-900/70 p-4">
-              <p className="text-sm font-semibold text-zinc-100">
+              <p className="min-w-0 text-sm font-semibold text-zinc-100">
                 Total income
               </p>
-              <p className="shrink-0 text-right text-sm font-bold tabular-nums text-emerald-400">
+              <p className="shrink-0 whitespace-nowrap text-right text-sm font-bold tabular-nums text-emerald-400">
                 {formatReportCurrency(summary.totalIncome, currencyCode)}
               </p>
             </div>
@@ -118,7 +119,7 @@ export default function ReportBreakdown({
             <ArrowDownRight
               size={17}
               aria-hidden="true"
-              className="text-red-400"
+              className="shrink-0 text-red-400"
             />
             <h3 className="text-sm font-semibold text-zinc-200">Expenses</h3>
           </div>
@@ -134,7 +135,7 @@ export default function ReportBreakdown({
                 </div>
 
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-zinc-200">
+                  <p className="truncate text-sm font-medium text-zinc-200">
                     Recorded expenses
                   </p>
                   <p className="mt-0.5 text-xs text-zinc-500">
@@ -143,16 +144,16 @@ export default function ReportBreakdown({
                 </div>
               </div>
 
-              <p className="shrink-0 text-right text-sm font-semibold tabular-nums text-red-400">
+              <p className="shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums text-red-400">
                 {formatReportCurrency(summary.totalExpenses, currencyCode)}
               </p>
             </div>
 
             <div className="flex items-center justify-between gap-3 bg-zinc-900/70 p-4">
-              <p className="text-sm font-semibold text-zinc-100">
+              <p className="min-w-0 text-sm font-semibold text-zinc-100">
                 Total expenses
               </p>
-              <p className="shrink-0 text-right text-sm font-bold tabular-nums text-red-400">
+              <p className="shrink-0 whitespace-nowrap text-right text-sm font-bold tabular-nums text-red-400">
                 {formatReportCurrency(summary.totalExpenses, currencyCode)}
               </p>
             </div>

@@ -58,14 +58,16 @@ export default function AppSidebar({
   const username = profileUsername || user?.email?.split("@")[0] || "Account";
 
   const isServerWorkspace = Boolean(serverId);
+
   const hasManagementAccess = isServerOwner || permissions.length > 0;
 
   const can = (permission: string) =>
     isServerOwner ||
     (permission === "server.settings.view" && isPlatformAdmin) ||
-    permissions.includes(permission) ||
-    (permission === "server.settings.view" &&
-      permissions.includes("server.settings.manage"));
+    permissions.includes(permission);
+
+  const hasConfigurationAccess =
+    can("staff.view") || can("server.settings.view");
 
   async function handleSignOut() {
     try {
@@ -134,23 +136,27 @@ export default function AppSidebar({
                 Back to Dashboard
               </NavLink>
 
+              <nav className="space-y-1">
+                <NavLink
+                  to={`/servers/${serverId}`}
+                  end
+                  onClick={onClose}
+                  className={linkClass}
+                >
+                  <LayoutDashboard size={18} />
+                  Overview
+                </NavLink>
+              </nav>
+
               {hasPlayerMembership && (
                 <>
+                  <div className="my-6 border-t border-zinc-800" />
+
                   <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
                     Player
                   </p>
 
                   <nav className="space-y-1">
-                    <NavLink
-                      to={`/servers/${serverId}`}
-                      end
-                      onClick={onClose}
-                      className={linkClass}
-                    >
-                      <LayoutDashboard size={18} />
-                      Overview
-                    </NavLink>
-
                     <NavLink
                       to={`/servers/${serverId}/membership`}
                       onClick={onClose}
@@ -192,26 +198,13 @@ export default function AppSidebar({
 
               {hasManagementAccess && (
                 <>
-                  <div
-                    className={`border-t border-zinc-800 ${hasPlayerMembership ? "my-6" : "mb-6"
-                      }`}
-                  />
+                  <div className="my-6 border-t border-zinc-800" />
 
                   <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
                     Server Management
                   </p>
 
                   <nav className="space-y-1">
-                    <NavLink
-                      end
-                      to={`/servers/${serverId}`}
-                      onClick={onClose}
-                      className={linkClass}
-                    >
-                      <LayoutDashboard size={18} />
-                      Overview
-                    </NavLink>
-
                     {can("players.view") && (
                       <NavLink
                         to={`/servers/${serverId}/players`}
@@ -309,18 +302,7 @@ export default function AppSidebar({
                       </NavLink>
                     )}
 
-                    {(isServerOwner || can("staff.view")) && (
-                      <NavLink
-                        to={`/servers/${serverId}/staff`}
-                        onClick={onClose}
-                        className={linkClass}
-                      >
-                        <Shield size={18} />
-                        Staff
-                      </NavLink>
-                    )}
-
-                    {(can("offers.view") || can("offers.manage")) && (
+                    {can("offers.view") && (
                       <NavLink
                         to={`/servers/${serverId}/offers`}
                         onClick={onClose}
@@ -334,23 +316,39 @@ export default function AppSidebar({
                 </>
               )}
 
-              {can("server.settings.view") && (
+              {hasConfigurationAccess && (
                 <>
-                  <div className="my-6 border-t border-zinc-800" />
+                  <div
+                    className={`border-t border-zinc-800 ${hasManagementAccess ? "my-6" : "mb-6"
+                      }`}
+                  />
 
                   <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
                     Configuration
                   </p>
 
                   <nav className="space-y-1">
-                    <NavLink
-                      to={`/servers/${serverId}/settings`}
-                      onClick={onClose}
-                      className={linkClass}
-                    >
-                      <Settings size={18} />
-                      Server settings
-                    </NavLink>
+                    {can("staff.view") && (
+                      <NavLink
+                        to={`/servers/${serverId}/staff`}
+                        onClick={onClose}
+                        className={linkClass}
+                      >
+                        <Shield size={18} />
+                        Staff
+                      </NavLink>
+                    )}
+
+                    {can("server.settings.view") && (
+                      <NavLink
+                        to={`/servers/${serverId}/settings`}
+                        onClick={onClose}
+                        className={linkClass}
+                      >
+                        <Settings size={18} />
+                        Server settings
+                      </NavLink>
+                    )}
                   </nav>
                 </>
               )}

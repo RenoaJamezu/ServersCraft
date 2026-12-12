@@ -1,3 +1,4 @@
+
 import { Search, X } from "lucide-react";
 
 import type {
@@ -18,10 +19,10 @@ const FILTER_OPTIONS: {
   label: string;
   value: TransactionFilter;
 }[] = [
-  { label: "All transactions", value: "all" },
-  { label: "Player payments", value: "player_payment" },
-  { label: "Manual income", value: "manual_income" },
-];
+    { label: "All transactions", value: "all" },
+    { label: "Player payments", value: "player_payment" },
+    { label: "Manual income", value: "manual_income" },
+  ];
 
 export default function TransactionFilters({
   transactionFilter,
@@ -43,11 +44,10 @@ export default function TransactionFilters({
               type="button"
               onClick={() => onTransactionFilterChange(option.value)}
               aria-pressed={isActive}
-              className={`inline-flex items-center rounded-lg border px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${
-                isActive
+              className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${isActive
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                   : "border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
-              }`}
+                }`}
             >
               {option.label}
             </button>

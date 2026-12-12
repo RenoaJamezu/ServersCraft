@@ -65,11 +65,10 @@ function isExpiringWithinSevenDays(
   if (expiry === null || current === null) return false;
 
   const earliestExpiry = includeToday ? current : current + 1;
+  const latestExpiry =
+    current + EXPIRY_WINDOW_DAYS * MILLISECONDS_PER_DAY;
 
-  return (
-    expiry >= earliestExpiry &&
-    expiry <= current + EXPIRY_WINDOW_DAYS * MILLISECONDS_PER_DAY
-  );
+  return expiry >= earliestExpiry && expiry <= latestExpiry;
 }
 
 function isMembershipExpired(
@@ -151,7 +150,9 @@ export default function MembershipAdministrationPage() {
   const [warningPlayer, setWarningPlayer] =
     useState<MembershipAdministrationPlayer | null>(null);
 
-  const [warningToDismiss, setWarningToDismiss] = useState<string | null>(null);
+  const [warningToDismiss, setWarningToDismiss] = useState<string | null>(
+    null,
+  );
 
   const [confirmation, setConfirmation] = useState<{
     action: MembershipAction;
@@ -170,6 +171,21 @@ export default function MembershipAdministrationPage() {
 
   const warningBusy = creatingWarning || dismissingWarning;
 
+  const subscriptionsByPlayer = useMemo(() => {
+    const grouped = new Map<
+      string,
+      (typeof subscriptions)[number][]
+    >();
+
+    for (const subscription of subscriptions) {
+      const existing = grouped.get(subscription.player_id) ?? [];
+      existing.push(subscription);
+      grouped.set(subscription.player_id, existing);
+    }
+
+    return grouped;
+  }, [subscriptions]);
+
   const filteredPlayers = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
@@ -181,72 +197,68 @@ export default function MembershipAdministrationPage() {
           .toLowerCase()
           .includes(normalizedSearch);
 
-      const matchesAccount =
-        accountFilter === "all" || player.status === accountFilter;
+      if (!matchesSearch) return false;
+
+      if (
+        accountFilter !== "all" &&
+        player.status !== accountFilter
+      ) {
+        return false;
+      }
 
       const membership = getMembershipStatus(player, today);
 
-      const matchesMembership = matchesMembershipFilter(
-        membershipFilter,
-        membership.label,
-      );
+      if (
+        !matchesMembershipFilter(membershipFilter, membership.label)
+      ) {
+        return false;
+      }
 
-      const matchesMembershipExpiry = (() => {
-        switch (membershipExpiryFilter) {
-          case "all":
-            return true;
+      let matchesMembershipExpiry = true;
 
-          case "expiring":
-            return (
-              !player.membership_is_lifetime &&
-              isExpiringWithinSevenDays(player.paid_through, today)
-            );
+      switch (membershipExpiryFilter) {
+        case "expiring":
+          matchesMembershipExpiry =
+            !player.membership_is_lifetime &&
+            isExpiringWithinSevenDays(player.paid_through, today);
+          break;
 
-          case "expired":
-            return (
-              !player.membership_is_lifetime &&
-              isMembershipExpired(player.paid_through, today)
-            );
+        case "expired":
+          matchesMembershipExpiry =
+            !player.membership_is_lifetime &&
+            isMembershipExpired(player.paid_through, today);
+          break;
 
-          case "lifetime":
-            return player.membership_is_lifetime;
-        }
-      })();
+        case "lifetime":
+          matchesMembershipExpiry = player.membership_is_lifetime;
+          break;
+      }
 
-      const playerSubscriptions = subscriptions.filter(
-        (subscription) => subscription.player_id === player.id,
-      );
+      if (!matchesMembershipExpiry) return false;
 
-      const matchesSubscriptionExpiry = (() => {
-        switch (subscriptionExpiryFilter) {
-          case "all":
-            return true;
+      const playerSubscriptions =
+        subscriptionsByPlayer.get(player.id) ?? [];
 
-          case "expiring":
-            return playerSubscriptions.some((subscription) =>
-              isExpiringWithinSevenDays(
-                subscription.expires_at,
-                today,
-                true,
-              ),
-            );
+      switch (subscriptionExpiryFilter) {
+        case "expiring":
+          return playerSubscriptions.some((subscription) =>
+            isExpiringWithinSevenDays(
+              subscription.expires_at,
+              today,
+              true,
+            ),
+          );
 
-          case "none":
-            return playerSubscriptions.length === 0;
-        }
-      })();
+        case "none":
+          return playerSubscriptions.length === 0;
 
-      return (
-        matchesSearch &&
-        matchesAccount &&
-        matchesMembership &&
-        matchesMembershipExpiry &&
-        matchesSubscriptionExpiry
-      );
+        default:
+          return true;
+      }
     });
   }, [
     players,
-    subscriptions,
+    subscriptionsByPlayer,
     search,
     accountFilter,
     membershipFilter,
@@ -272,7 +284,11 @@ export default function MembershipAdministrationPage() {
     if (!canManage || !membershipPlayer) return;
 
     try {
-      await grantMembership(membershipPlayer.id, durationType, durationValue);
+      await grantMembership(
+        membershipPlayer.id,
+        durationType,
+        durationValue,
+      );
       setMembershipPlayer(null);
     } catch {
       // The mutation hook already displays the error toast.
@@ -412,7 +428,11 @@ export default function MembershipAdministrationPage() {
 
         <div className="border-b border-zinc-800 pb-6">
           <div className="flex items-center gap-2">
-            <Crown size={18} className="text-emerald-400" />
+            <Crown
+              size={18}
+              className="shrink-0 text-emerald-400"
+              aria-hidden="true"
+            />
 
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
               Membership administration

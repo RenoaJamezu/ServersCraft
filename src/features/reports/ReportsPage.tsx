@@ -1,3 +1,5 @@
+
+import { BarChart3 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
 import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
@@ -13,7 +15,10 @@ function ReportsPageSkeleton() {
   return (
     <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
       <div className="space-y-5">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+        >
           <Skeleton className="h-3 w-16" />
           <Skeleton className="h-3 w-2" />
           <Skeleton className="h-3 w-28" />
@@ -21,15 +26,16 @@ function ReportsPageSkeleton() {
           <Skeleton className="h-3 w-12" />
         </nav>
 
-        <div className="flex flex-col gap-4 border-b border-zinc-800 pb-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <Skeleton className="h-8 w-32 sm:h-9" />
+        <div className="flex flex-col gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-[18px] w-[18px] rounded" />
+              <Skeleton className="h-8 w-32 sm:h-9" />
+            </div>
             <Skeleton className="mt-3 h-4 w-72 max-w-full" />
           </div>
 
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-            <Skeleton className="h-10 w-full rounded-lg sm:w-48" />
-          </div>
+          <Skeleton className="h-10 w-full rounded-lg sm:w-48" />
         </div>
       </div>
 
@@ -50,7 +56,9 @@ function ReportsPageSkeleton() {
                 <Skeleton className="h-9 w-9 rounded-lg" />
               </div>
               <Skeleton className="mt-4 h-8 w-36 max-w-full" />
-              {index === 3 && <Skeleton className="mt-2 h-3 w-40 max-w-full" />}
+              {index === 3 && (
+                <Skeleton className="mt-2 h-3 w-40 max-w-full" />
+              )}
             </div>
           ))}
         </div>
@@ -112,11 +120,10 @@ function ReportsPageSkeleton() {
                 }).map((_, index) => (
                   <div
                     key={index}
-                    className={`flex items-center justify-between gap-3 p-4 ${
-                      index < (section === "income" ? 2 : 1)
+                    className={`flex items-center justify-between gap-3 p-4 ${index < (section === "income" ? 2 : 1)
                         ? "border-b border-zinc-800"
                         : "bg-zinc-900/70"
-                    }`}
+                      }`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
@@ -140,8 +147,15 @@ function ReportsPageSkeleton() {
 export default function ReportsPage() {
   const { serverId } = useParams<{ serverId: string }>();
 
-  const { server, summary, monthlyReports, period, setPeriod, loading, error } =
-    useReports();
+  const {
+    server,
+    summary,
+    monthlyReports,
+    period,
+    setPeriod,
+    loading,
+    error,
+  } = useReports();
 
   if (loading && !server) {
     return <ReportsPageSkeleton />;
@@ -175,17 +189,25 @@ export default function ReportsPage() {
           </span>
         </nav>
 
-        <div className="flex flex-col gap-4 border-b border-zinc-800 pb-6 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-              Reports
-            </h1>
+        <div className="flex flex-col gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <BarChart3
+                size={18}
+                className="shrink-0 text-emerald-400"
+                aria-hidden="true"
+              />
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+                Reports
+              </h1>
+            </div>
+
             <p className="mt-2 text-sm leading-7 text-zinc-400">
               Financial overview and performance for {server.name}.
             </p>
           </div>
 
-          <div className="w-full sm:w-auto">
+          <div className="w-full shrink-0 sm:w-auto">
             <ReportPeriodFilter period={period} onChange={setPeriod} />
           </div>
         </div>
@@ -209,7 +231,10 @@ export default function ReportsPage() {
         currencyCode={server.currency_code}
       />
 
-      <ReportBreakdown summary={summary} currencyCode={server.currency_code} />
+      <ReportBreakdown
+        summary={summary}
+        currencyCode={server.currency_code}
+      />
     </div>
   );
 }

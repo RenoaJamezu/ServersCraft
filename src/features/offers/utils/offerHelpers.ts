@@ -1,3 +1,4 @@
+
 export type OfferType = "membership" | "perk" | "product" | "subscription";
 
 export type OfferDurationType = "days" | "months" | "lifetime";
@@ -44,73 +45,73 @@ export const OFFER_TYPE_OPTIONS: {
   label: string;
   description: string;
 }[] = [
-  {
-    value: "membership",
-    label: "Membership",
-    description: "Grants Minecraft server access for a selected duration.",
-  },
-  {
-    value: "perk",
-    label: "Perk",
-    description: "A paid benefit or special privilege, such as a Custom Title.",
-  },
-  {
-    value: "product",
-    label: "Product",
-    description: "A physical or digital product for players.",
-  },
-  {
-    value: "subscription",
-    label: "Subscription",
-    description:
-      "Provides access to a benefit or service, such as Notify Me, for a selected duration.",
-  },
-];
+    {
+      value: "membership",
+      label: "Membership",
+      description: "Grants Minecraft server access for a selected duration.",
+    },
+    {
+      value: "perk",
+      label: "Perk",
+      description: "A paid benefit or special privilege, such as a Custom Title.",
+    },
+    {
+      value: "product",
+      label: "Product",
+      description: "A physical or digital product for players.",
+    },
+    {
+      value: "subscription",
+      label: "Subscription",
+      description:
+        "Provides access to a benefit or service, such as Notify Me, for a selected duration.",
+    },
+  ];
 
 export const OFFER_DURATION_OPTIONS: {
   value: OfferDurationType;
   label: string;
 }[] = [
-  { value: "days", label: "Days" },
-  { value: "months", label: "Months" },
-  { value: "lifetime", label: "Lifetime" },
-];
+    { value: "days", label: "Days" },
+    { value: "months", label: "Months" },
+    { value: "lifetime", label: "Lifetime" },
+  ];
 
 export const OFFER_PRICING_MODEL_OPTIONS: {
   value: OfferPricingModel;
   label: string;
   description: string;
 }[] = [
-  {
-    value: "fixed",
-    label: "Fixed price",
-    description: "Players pay one set amount for the offer.",
-  },
-  {
-    value: "per_unit",
-    label: "Price per unit",
-    description: "The total is calculated from the quantity requested.",
-  },
-];
+    {
+      value: "fixed",
+      label: "Fixed price",
+      description: "Players pay one set amount for the offer.",
+    },
+    {
+      value: "per_unit",
+      label: "Price per unit",
+      description: "The total is calculated from the quantity requested.",
+    },
+  ];
 
 export const OFFER_PRICING_INPUT_OPTIONS: {
   value: Exclude<OfferPricingInputType, "none">;
   label: string;
   description: string;
 }[] = [
-  {
-    value: "text",
-    label: "Custom text",
-    description:
-      "Players enter text. The quantity is calculated from the number of letters, excluding spaces, numbers, and punctuation.",
-  },
-  {
-    value: "quantity",
-    label: "Numeric quantity",
-    description:
-      "Players enter a quantity, such as the number of items they want to purchase.",
-  },
-];
+    {
+      value: "text",
+      label: "Custom text",
+      description:
+        "Players enter text. The quantity is calculated from the number of letters, excluding spaces, numbers, and punctuation.",
+    },
+    {
+      value: "quantity",
+      label: "Numeric quantity",
+      description:
+        "Players enter a quantity, such as the number of items they want to purchase.",
+    },
+  ];
 
 export const DEFAULT_OFFER_FORM: OfferFormValues = {
   name: "",
@@ -284,11 +285,19 @@ export function getOfferTypeLabel(type: OfferType): string {
 }
 
 export function formatOfferPrice(price: number, currencyCode: string): string {
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: currencyCode,
-    maximumFractionDigits: 2,
-  }).format(price);
+  try {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: currencyCode,
+      maximumFractionDigits: 2,
+    }).format(price);
+  } catch {
+    const formattedPrice = new Intl.NumberFormat("en-PH", {
+      maximumFractionDigits: 2,
+    }).format(price);
+
+    return `${formattedPrice} ${currencyCode.trim().toUpperCase()}`;
+  }
 }
 
 export function getOfferPricingLabel(

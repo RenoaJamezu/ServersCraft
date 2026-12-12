@@ -1,3 +1,4 @@
+
 export type ReportPeriod =
   | "this_month"
   | "last_month"
@@ -36,6 +37,22 @@ export type DateRange = {
   start: string | null;
   end: string | null;
 };
+
+function isValidDateOnly(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    Number.isFinite(date.getTime()) &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
 
 export function getErrorMessage(error: unknown): string {
   if (typeof error === "string" && error.trim()) {
@@ -133,6 +150,10 @@ export function getDateRange(
 export function isDateInRange(date: string, range: DateRange): boolean {
   const normalizedDate = date.slice(0, 10);
 
+  if (!isValidDateOnly(normalizedDate)) {
+    return false;
+  }
+
   if (range.start && normalizedDate < range.start) return false;
   if (range.end && normalizedDate > range.end) return false;
 
@@ -161,18 +182,14 @@ export function formatReportDate(
   date: string,
   _timezone = "Asia/Manila",
 ): string {
-  const [year, month, day] = date.slice(0, 10).split("-").map(Number);
+  const normalizedDate = date.slice(0, 10);
 
-  const parsedDate = new Date(Date.UTC(year, month - 1, day));
-
-  if (
-    !Number.isFinite(parsedDate.getTime()) ||
-    parsedDate.getUTCFullYear() !== year ||
-    parsedDate.getUTCMonth() !== month - 1 ||
-    parsedDate.getUTCDate() !== day
-  ) {
+  if (!isValidDateOnly(normalizedDate)) {
     return date;
   }
+
+  const [year, month, day] = normalizedDate.split("-").map(Number);
+  const parsedDate = new Date(Date.UTC(year, month - 1, day));
 
   return new Intl.DateTimeFormat("en-PH", {
     day: "numeric",
@@ -186,6 +203,7 @@ export function formatMonthLabel(month: string): string {
   const [year, monthNumber] = month.split("-").map(Number);
 
   if (
+    !/^\d{4}-\d{2}$/.test(month) ||
     !Number.isInteger(year) ||
     !Number.isInteger(monthNumber) ||
     monthNumber < 1 ||

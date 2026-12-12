@@ -1,3 +1,4 @@
+
 import {
   AlertTriangle,
   Ban,
@@ -89,7 +90,7 @@ export default function MembershipActionDialog({
   return (
     <ConfirmDialog
       title={config.title}
-      description={`${config.description} Player: ${player.minecraft_username}.`}
+      description={`${config.description}\n\nPlayer: ${player.minecraft_username}`}
       confirmLabel={config.confirmLabel}
       variant={config.variant}
       icon={config.icon}

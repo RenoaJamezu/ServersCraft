@@ -1,7 +1,13 @@
+
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import {
+  Link,
+  useOutletContext,
+  useParams,
+} from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { UserPlus, X } from "lucide-react";
+import { UserPlus, Users, X } from "lucide-react";
+
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../utils/supabase";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -9,6 +15,8 @@ import PageError from "../../components/ui/PageError";
 import Skeleton from "../../components/ui/Skeleton";
 import { showError, showSuccess } from "../../utils/toast";
 import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+import { useBodyScrollLock } from "../../hooks/useBodyScrollLock";
+
 import StaffOverview from "./components/StaffOverview";
 import RolesPermissions from "./components/RolesPermissions";
 import StaffMembers from "./components/StaffMembers";
@@ -20,7 +28,6 @@ import {
 } from "./hooks/useStaffInvitations";
 import { useStaffAccountSearch } from "./hooks/useStaffAccountSearch";
 import type { ServerRole, StaffMember, Permission } from "./types";
-import { useBodyScrollLock } from "../../hooks/useBodyScrollLock";
 
 const buttonClassName =
   "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50";
@@ -38,33 +45,32 @@ type StaffServer = {
   name: string;
 };
 
+type ServerOutletContext = {
+  can: (permission: string) => boolean;
+};
+
 function StaffPageSkeleton() {
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
-      <div className="space-y-5">
+    <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
+      <div className="space-y-5 border-b border-zinc-800 pb-6">
         <div className="flex flex-wrap items-center gap-2">
-          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-3 w-16" />
           <Skeleton className="h-3 w-2" />
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-3 w-2" />
-          <Skeleton className="h-4 w-12" />
+          <Skeleton className="h-3 w-28" />
         </div>
 
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1 space-y-3">
-            <Skeleton className="h-8 w-32 sm:h-9 sm:w-40" />
+            <Skeleton className="h-8 w-40 sm:h-9 sm:w-48" />
             <Skeleton className="h-4 w-72 max-w-full" />
-            <Skeleton className="h-4 w-52 max-w-full" />
           </div>
-
           <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
         </div>
       </div>
 
-      <section className="border-t border-zinc-800 pt-6">
+      <section>
         <Skeleton className="mb-4 h-4 w-32" />
-
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {Array.from({ length: 2 }).map((_, index) => (
             <div
               key={index}
@@ -80,12 +86,11 @@ function StaffPageSkeleton() {
           ))}
         </div>
 
-        <div className="mt-6">
+        <div className="mt-7">
           <div className="mb-4 flex items-center justify-between gap-3">
             <Skeleton className="h-5 w-40" />
             <Skeleton className="h-4 w-20" />
           </div>
-
           <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
             <div className="divide-y divide-zinc-800/70">
               {Array.from({ length: 2 }).map((_, index) => (
@@ -106,7 +111,7 @@ function StaffPageSkeleton() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-800 pt-6">
+      <section>
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
             <Skeleton className="h-5 w-48" />
@@ -114,7 +119,6 @@ function StaffPageSkeleton() {
           </div>
           <Skeleton className="h-10 w-40 rounded-lg" />
         </div>
-
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, index) => (
             <div
@@ -128,12 +132,10 @@ function StaffPageSkeleton() {
                   <Skeleton className="h-3 w-20" />
                 </div>
               </div>
-
               <div className="mt-4 min-h-10 flex-1 space-y-2">
                 <Skeleton className="h-3 w-full" />
                 <Skeleton className="h-3 w-4/5" />
               </div>
-
               <div className="mt-4 flex items-center gap-2 border-t border-zinc-800 pt-3">
                 <Skeleton className="h-10 flex-1 rounded-lg" />
                 <Skeleton className="h-10 w-10 shrink-0 rounded-lg" />
@@ -143,7 +145,7 @@ function StaffPageSkeleton() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-800 pt-6">
+      <section>
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
             <Skeleton className="h-6 w-36" />
@@ -151,7 +153,6 @@ function StaffPageSkeleton() {
           </div>
           <Skeleton className="h-10 w-full rounded-lg sm:max-w-xs" />
         </div>
-
         <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
           <div className="divide-y divide-zinc-800/70">
             {Array.from({ length: 3 }).map((_, index) => (
@@ -167,7 +168,6 @@ function StaffPageSkeleton() {
                     <Skeleton className="h-3 w-44 max-w-full" />
                   </div>
                 </div>
-
                 <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   <Skeleton className="h-10 w-32 rounded-lg" />
                   <Skeleton className="h-10 w-20 rounded-lg" />
@@ -184,6 +184,7 @@ function StaffPageSkeleton() {
 export default function StaffPage() {
   const { serverId } = useParams<{ serverId: string }>();
   const { user } = useAuth();
+  const { can } = useOutletContext<ServerOutletContext>();
 
   const [search, setSearch] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
@@ -216,10 +217,7 @@ export default function StaffPage() {
         .maybeSingle();
 
       if (error) throw error;
-
-      if (!data) {
-        throw new Error("This server is unavailable.");
-      }
+      if (!data) throw new Error("This server is unavailable.");
 
       return {
         server: {
@@ -238,6 +236,11 @@ export default function StaffPage() {
   const checkingOwnership = serverQuery.isLoading;
   const pageLoading = serverQuery.isLoading;
 
+  const canViewStaff =
+    isOwner || can("staff.view") || can("staff.manage");
+
+  const canManageStaff = isOwner || can("staff.manage");
+
   const pageError =
     !serverId || !user?.id
       ? "The server could not be identified."
@@ -245,23 +248,27 @@ export default function StaffPage() {
 
   const staffHook = useStaff({
     serverId,
-    enabled: !checkingOwnership && Boolean(server),
+    enabled: !checkingOwnership && Boolean(server) && canViewStaff,
   });
 
   const rolesHook = useStaffRoles({
     serverId,
-    enabled: isOwner && !checkingOwnership,
+    enabled: !checkingOwnership && Boolean(server) && canManageStaff,
   });
 
   const invitationsHook = useStaffInvitations({
     serverId,
     userId: user?.id,
-    enabled: isOwner && !checkingOwnership,
+    enabled: !checkingOwnership && Boolean(server) && canManageStaff,
   });
 
   const accountSearch = useStaffAccountSearch({
     serverId,
-    enabled: isOwner && !checkingOwnership && showAddForm,
+    enabled:
+      !checkingOwnership &&
+      Boolean(server) &&
+      canManageStaff &&
+      showAddForm,
   });
 
   const filteredStaff = useMemo(() => {
@@ -305,18 +312,16 @@ export default function StaffPage() {
   }
 
   useEffect(() => {
-    if (successMessage) {
-      showSuccess("Staff updated", successMessage);
-      clearMessages();
-    }
+    if (!successMessage) return;
+
+    showSuccess("Staff updated", successMessage);
+    clearMessages();
   }, [successMessage]);
 
   useEffect(() => {
     if (!actionError) return;
 
-    const invitationError = invitationsHook.actionError;
-
-    if (showAddForm && invitationError === actionError) {
+    if (showAddForm && invitationsHook.actionError === actionError) {
       return;
     }
 
@@ -354,6 +359,8 @@ export default function StaffPage() {
   }
 
   function openCreateRoleForm() {
+    if (!isOwner) return;
+
     clearMessages();
     setEditingRoleId(null);
     setRoleName("");
@@ -363,6 +370,8 @@ export default function StaffPage() {
   }
 
   function togglePermission(permissionKey: string) {
+    if (!isOwner) return;
+
     setSelectedPermissions((current) =>
       current.includes(permissionKey)
         ? current.filter((key) => key !== permissionKey)
@@ -371,7 +380,7 @@ export default function StaffPage() {
   }
 
   async function handleSendInvitation() {
-    if (!isOwner || !accountSearch.accountResult) return;
+    if (!canManageStaff || !accountSearch.accountResult) return;
 
     if (!selectedInvitationRoleId) {
       invitationsHook.setActionError("Choose a role first.");
@@ -433,13 +442,13 @@ export default function StaffPage() {
   }
 
   async function handleChangeRole(member: StaffMember, roleId: string) {
-    if (!isOwner || !roleId || roleId === member.role_id) return;
+    if (!canManageStaff || !roleId || roleId === member.role_id) return;
 
     await staffHook.changeStaffRole(member.staff_user_id, roleId);
   }
 
   async function handleRemoveStaff(member: StaffMember): Promise<boolean> {
-    if (!isOwner) return false;
+    if (!canManageStaff) return false;
 
     return staffHook.removeStaff(member.staff_user_id);
   }
@@ -447,13 +456,13 @@ export default function StaffPage() {
   async function handleCancelInvitation(
     invitationId: string,
   ): Promise<boolean> {
-    if (!isOwner) return false;
+    if (!canManageStaff) return false;
 
     return invitationsHook.cancelInvitation(invitationId);
   }
 
   function handleToggleAddForm() {
-    if (invitationsHook.sending) return;
+    if (!canManageStaff || invitationsHook.sending) return;
 
     clearMessages();
 
@@ -481,9 +490,7 @@ export default function StaffPage() {
         );
       }
 
-      if (succeeded) {
-        setConfirmation(null);
-      }
+      if (succeeded) setConfirmation(null);
     } catch {
       // Keep the dialog open if the action fails.
     } finally {
@@ -515,45 +522,55 @@ export default function StaffPage() {
     );
   }
 
+  if (!canViewStaff) {
+    return (
+      <PageError
+        title="Permission required"
+        description="Your assigned staff role does not have permission to view staff."
+        serverId={serverId}
+      />
+    );
+  }
+
   return (
     <>
       <div className={NARROW_PAGE_CLASS_NAME}>
         <div className="space-y-5">
           <nav
             aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-2 text-sm text-zinc-500"
+            className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
           >
-            <Link to="/dashboard" className="transition hover:text-zinc-200">
-              Dashboard
-            </Link>
-
-            <span aria-hidden="true">/</span>
-
             <Link
               to={`/servers/${server.id}`}
-              className="max-w-[180px] truncate transition hover:text-zinc-200"
+              className="max-w-[220px] truncate transition hover:text-zinc-300"
             >
               {server.name}
             </Link>
-
             <span aria-hidden="true">/</span>
             <span aria-current="page" className="text-zinc-300">
               Staff
             </span>
           </nav>
 
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-                Staff
-              </h1>
+              <div className="flex items-center gap-2">
+                <Users
+                  size={18}
+                  aria-hidden="true"
+                  className="shrink-0 text-emerald-400"
+                />
+                <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+                  Staff management
+                </h1>
+              </div>
               <p className="mt-2 text-sm leading-7 text-zinc-400">
-                Manage staff members, roles, and server permissions for{" "}
+                Manage staff members, assigned roles, and invitations for{" "}
                 {server.name}.
               </p>
             </div>
 
-            {isOwner && (
+            {canManageStaff && (
               <button
                 type="button"
                 onClick={handleToggleAddForm}
@@ -585,6 +602,7 @@ export default function StaffPage() {
           loading={staffHook.loading}
           rolesLoading={rolesHook.rolesLoading}
           isOwner={isOwner}
+          canManageStaff={canManageStaff}
           invitations={invitationsHook.invitations}
           invitationsLoading={invitationsHook.loading}
           cancellingInvitationId={invitationsHook.cancellingInvitationId}
@@ -627,7 +645,7 @@ export default function StaffPage() {
           staff={staffHook.staff}
           filteredStaff={filteredStaff}
           roles={rolesHook.roles}
-          isOwner={isOwner}
+          canManageStaff={canManageStaff}
           loading={staffHook.loading}
           checkingOwnership={checkingOwnership}
           error={staffHook.error}
@@ -645,7 +663,7 @@ export default function StaffPage() {
         />
       </div>
 
-      {showAddForm && isOwner && (
+      {showAddForm && canManageStaff && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
           role="presentation"
@@ -673,7 +691,6 @@ export default function StaffPage() {
                 >
                   <UserPlus size={19} />
                 </div>
-
                 <div className="min-w-0">
                   <h2
                     id="invite-staff-title"
@@ -703,22 +720,20 @@ export default function StaffPage() {
             </div>
 
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 sm:p-6">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={accountSearch.accountQuery}
-                  onChange={(event) =>
-                    accountSearch.setAccountQuery(event.target.value)
-                  }
-                  maxLength={20}
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="Type a username to search..."
-                  aria-label="Search for a ServersCraft account"
-                  className={inputClassName}
-                  autoFocus
-                />
-              </div>
+              <input
+                type="text"
+                value={accountSearch.accountQuery}
+                onChange={(event) =>
+                  accountSearch.setAccountQuery(event.target.value)
+                }
+                maxLength={20}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Type a username to search..."
+                aria-label="Search for a ServersCraft account"
+                className={inputClassName}
+                autoFocus
+              />
 
               <div className="min-h-6 text-sm">
                 {accountSearch.searching ? (
@@ -759,11 +774,10 @@ export default function StaffPage() {
                         type="button"
                         onClick={() => accountSearch.setAccountResult(account)}
                         aria-pressed={selected}
-                        className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400/50 ${
-                          selected
+                        className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400/50 ${selected
                             ? "bg-emerald-400/10"
                             : "bg-zinc-950/50 hover:bg-zinc-800/70"
-                        }`}
+                          }`}
                       >
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium text-zinc-100">
@@ -773,11 +787,9 @@ export default function StaffPage() {
                             Registered ServersCraft account
                           </span>
                         </span>
-
                         <span
-                          className={`shrink-0 text-xs font-medium ${
-                            selected ? "text-emerald-300" : "text-zinc-400"
-                          }`}
+                          className={`shrink-0 text-xs font-medium ${selected ? "text-emerald-300" : "text-zinc-400"
+                            }`}
                         >
                           {selected ? "✓ Selected" : "Select"}
                         </span>
@@ -824,7 +836,7 @@ export default function StaffPage() {
                 </div>
               )}
 
-              {invitationsHook.actionError && showAddForm && (
+              {invitationsHook.actionError && (
                 <div
                   role="alert"
                   className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2.5 text-sm text-red-300"
@@ -843,7 +855,6 @@ export default function StaffPage() {
               >
                 Cancel
               </button>
-
               <button
                 type="button"
                 onClick={() => void handleSendInvitation()}

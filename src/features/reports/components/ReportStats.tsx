@@ -1,3 +1,4 @@
+
 import { ArrowDownRight, ArrowUpRight, Calculator, Wallet } from "lucide-react";
 
 import {
@@ -53,7 +54,9 @@ export default function ReportStats({
             className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 transition-colors hover:border-zinc-700"
           >
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium text-zinc-400">{item.label}</p>
+              <p className="min-w-0 text-sm font-medium text-zinc-400">
+                {item.label}
+              </p>
 
               <div
                 aria-hidden="true"
@@ -74,7 +77,9 @@ export default function ReportStats({
 
       <article className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 transition-colors hover:border-zinc-700">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-zinc-400">Income records</p>
+          <p className="min-w-0 text-sm font-medium text-zinc-400">
+            Income records
+          </p>
 
           <div
             aria-hidden="true"

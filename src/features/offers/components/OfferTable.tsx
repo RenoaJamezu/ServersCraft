@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   Clock3,
@@ -72,27 +73,32 @@ export default function OfferTable({
         className="space-y-3"
       >
         {Array.from({ length: 3 }).map((_, index) => (
-          <div
+          <article
             key={index}
-            className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+            className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
           >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 flex-1 space-y-3">
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="h-4 w-64" />
-                <Skeleton className="h-4 w-28" />
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex min-w-0 flex-1 gap-3">
+                <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+
+                <div className="min-w-0 flex-1 space-y-3">
+                  <Skeleton className="h-5 w-40 max-w-full" />
+                  <Skeleton className="h-4 w-64 max-w-full" />
+                  <Skeleton className="h-4 w-28" />
+                </div>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Skeleton className="h-6 w-20" />
                 {canManageOffers && (
                   <>
-                    <Skeleton className="h-9 w-24 rounded-lg" />
                     <Skeleton className="h-9 w-9 rounded-lg" />
+                    <Skeleton className="h-9 w-24 rounded-lg" />
                   </>
                 )}
               </div>
             </div>
-          </div>
+          </article>
         ))}
       </section>
     );
@@ -102,9 +108,14 @@ export default function OfferTable({
     return (
       <section
         aria-label="Offers"
-        className="rounded-xl border border-dashed border-zinc-700 px-4 py-12 text-center"
+        className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/40 px-4 py-12 text-center"
       >
-        <Tags aria-hidden="true" className="mx-auto h-7 w-7 text-zinc-500" />
+        <div
+          aria-hidden="true"
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-800/70"
+        >
+          <Tags className="h-6 w-6 text-zinc-500" />
+        </div>
 
         <h3 className="mt-3 text-sm font-medium text-zinc-200">
           No offers found
@@ -131,9 +142,9 @@ export default function OfferTable({
         return (
           <article
             key={offer.id}
-            className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 transition hover:border-zinc-700"
+            className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-700 sm:p-5"
           >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 gap-3">
                 <div
                   aria-hidden="true"
@@ -178,8 +189,8 @@ export default function OfferTable({
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 sm:justify-end">
-                <p className="text-lg font-semibold tabular-nums text-zinc-100">
+              <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-3 border-t border-zinc-800/70 pt-3 sm:justify-end sm:border-0 sm:pt-0">
+                <p className="whitespace-nowrap text-lg font-semibold tabular-nums tracking-tight text-zinc-100">
                   {formatOfferPrice(offer.price, currencyCode)}
                 </p>
 

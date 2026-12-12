@@ -1,3 +1,4 @@
+
 import { Link, useParams } from "react-router-dom";
 import {
   BellRing,
@@ -10,6 +11,7 @@ import {
   ShoppingCart,
   Tag,
 } from "lucide-react";
+
 import PaymentForm from "./components/PaymentForm";
 import { useMembership } from "./hooks/useMembership";
 import { formatMoney } from "./utils/membershipHelpers";
@@ -21,7 +23,7 @@ const MAX_CART_ITEMS = 20;
 function OffersPageSkeleton() {
   return (
     <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
-      <div className="space-y-5">
+      <div className="space-y-5 border-b border-zinc-800 pb-6">
         <div className="flex items-center gap-2">
           <Skeleton className="h-3 w-16" />
           <Skeleton className="h-3 w-2" />
@@ -30,13 +32,14 @@ function OffersPageSkeleton() {
           <Skeleton className="h-3 w-24" />
         </div>
 
-        <div className="border-b border-zinc-800 pb-6">
+        <div>
           <Skeleton className="h-8 w-40" />
           <Skeleton className="mt-3 h-4 w-full max-w-lg" />
+          <Skeleton className="mt-2 h-4 w-3/4 max-w-md" />
         </div>
       </div>
 
-      <section className="space-y-4">
+      <section className="mt-6 space-y-4">
         <div>
           <Skeleton className="h-5 w-36" />
           <Skeleton className="mt-2 h-4 w-64 max-w-full" />
@@ -46,7 +49,7 @@ function OffersPageSkeleton() {
           {Array.from({ length: 4 }).map((_, index) => (
             <div
               key={index}
-              className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+              className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
             >
               <div className="flex items-center justify-between gap-3">
                 <Skeleton className="h-4 w-36" />
@@ -64,6 +67,12 @@ function OffersPageSkeleton() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="mt-6 border-t border-zinc-800 pt-6">
+        <Skeleton className="h-5 w-36" />
+        <Skeleton className="mt-2 h-4 w-72 max-w-full" />
+        <Skeleton className="mt-5 h-48 w-full rounded-xl" />
       </section>
     </div>
   );
@@ -89,7 +98,7 @@ function getOfferTypeDetails(type: string) {
       return {
         label: "Product",
         description:
-          "Purchase a server product. Fulfillment will be tracked after your payment is approved.",
+          "Purchase a server product. It is fulfilled when your payment is approved.",
         icon: Package,
       };
     case "perk":
@@ -165,8 +174,8 @@ export default function AvailableOffersPage() {
 
   if (error || !server || !player) {
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-5xl items-center justify-center px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
+      <div className={NARROW_PAGE_CLASS_NAME}>
+        <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 sm:p-5">
           <h2 className="font-semibold text-red-400">
             {error ? "Unable to load offers" : "Offers unavailable"}
           </h2>
@@ -175,7 +184,7 @@ export default function AvailableOffersPage() {
           </p>
           <Link
             to="/dashboard"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+            className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900/50 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
           >
             Back to dashboard
           </Link>
@@ -191,20 +200,26 @@ export default function AvailableOffersPage() {
   const availableOffers = offers.filter((offer) => offer.is_active);
   const isAtCartLimit = cartItems.length >= MAX_CART_ITEMS;
 
+  const isPaymentUnavailable =
+    hasPendingPayment ||
+    !server.payment_enabled ||
+    paymentMethods.length === 0;
+
   const handleIncrease = (offer: (typeof availableOffers)[number]) => {
     const matchingItems = cartItems.filter((item) => item.offerId === offer.id);
-
-    if (cartItems.length >= MAX_CART_ITEMS) return;
+    const existingItem = matchingItems[matchingItems.length - 1];
 
     if (offer.offer_type === "membership") {
+      if (isAtCartLimit) return;
+
       addOfferToCart(offer.id);
       return;
     }
 
     if (offer.pricing_model === "per_unit") {
-      const existingItem = matchingItems[matchingItems.length - 1];
-
       if (!existingItem) {
+        if (isAtCartLimit) return;
+
         addOfferToCart(offer.id);
         return;
       }
@@ -221,14 +236,15 @@ export default function AvailableOffersPage() {
       return;
     }
 
-    if (matchingItems.length === 0) {
-      addOfferToCart(offer.id);
-    }
+    // Fixed-price offers can be added more than once for different recipients.
+    // Each entry has its own beneficiary selection in PaymentForm.
+    if (isAtCartLimit) return;
+
+    addOfferToCart(offer.id);
   };
 
   const handleDecrease = (offer: (typeof availableOffers)[number]) => {
     const matchingItems = cartItems.filter((item) => item.offerId === offer.id);
-
     const existingItem = matchingItems[matchingItems.length - 1];
 
     if (!existingItem) return;
@@ -272,7 +288,7 @@ export default function AvailableOffersPage() {
 
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
-      <div className="space-y-5">
+      <div className="space-y-5 border-b border-zinc-800 pb-6">
         <nav
           aria-label="Breadcrumb"
           className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
@@ -288,34 +304,42 @@ export default function AvailableOffersPage() {
           </span>
         </nav>
 
-        <div className="border-b border-zinc-800 pb-6">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-            Available Offers
-          </h1>
+        <div>
+          <div className="flex items-center gap-2">
+            <ShoppingCart
+              size={18}
+              className="shrink-0 text-emerald-400"
+              aria-hidden="true"
+            />
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              Available Offers
+            </h1>
+          </div>
           <p className="mt-2 text-sm leading-7 text-zinc-400">
             Browse this server&apos;s memberships, perks, products, and
-            subscriptions. Add multiple offers for yourself or other players to
-            one checkout and submit a single payment for review.
+            subscriptions. Add multiple offers for yourself or other players
+            to one checkout and submit a single payment for review.
           </p>
         </div>
       </div>
 
-      <section className="space-y-4">
+      <section className="mt-6 space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-zinc-100">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-zinc-100">
               Offers from {server.name}
             </h2>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm leading-6 text-zinc-400">
               Payment approval is required before your selected offers are
-              activated or fulfilled. Each offer can have a different recipient.
+              activated or fulfilled. Each offer can have a different
+              recipient.
             </p>
           </div>
 
           {offers.length > 0 && (
-            <div className="inline-flex w-fit items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-400">
+            <div className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-400">
               <ShoppingCart size={14} aria-hidden="true" />
-              <span>
+              <span className="tabular-nums">
                 {cartItems.length} / {MAX_CART_ITEMS} selected
               </span>
             </div>
@@ -324,13 +348,13 @@ export default function AvailableOffersPage() {
 
         {availableOffers.length === 0 ? (
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 px-5 py-9 text-center">
-            <div className="mx-auto flex size-10 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-800/70 text-zinc-400">
+            <div className="mx-auto flex size-10 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400">
               <Tag size={18} aria-hidden="true" />
             </div>
-            <h3 className="mt-3 text-sm font-semibold text-zinc-200">
+            <h3 className="mt-3 text-sm font-semibold text-zinc-100">
               No offers available
             </h3>
-            <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-zinc-500">
+            <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-zinc-400">
               There are currently no active offers available for your account.
               Check again later.
             </p>
@@ -351,46 +375,39 @@ export default function AvailableOffersPage() {
               const supportsQuantity =
                 !isMembership && offer.pricing_model === "per_unit";
 
-              const isDisabled =
-                hasPendingPayment ||
-                !server.payment_enabled ||
-                paymentMethods.length === 0;
-
               const canIncrease =
-                !isDisabled &&
-                !isAtCartLimit &&
-                (isMembership ||
-                  supportsQuantity ||
-                  (!isInCart && cartCount === 0));
+                !isPaymentUnavailable &&
+                (supportsQuantity || !isAtCartLimit);
 
               return (
                 <article
                   key={offer.id}
-                  className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-700"
+                  className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-700 sm:p-5"
                 >
                   <div className="flex min-w-0 items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-800/70 text-zinc-300">
-                        <Icon size={16} aria-hidden="true" />
-                      </div>
-
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Icon
+                        size={16}
+                        className="shrink-0 text-zinc-400"
+                        aria-hidden="true"
+                      />
                       <h3 className="truncate text-sm font-semibold text-zinc-100">
                         {offer.name}
                       </h3>
                     </div>
 
-                    <span className="shrink-0 rounded-full border border-zinc-700 bg-zinc-800/70 px-2 py-0.5 text-[11px] font-medium text-zinc-400">
+                    <span className="shrink-0 rounded-full border border-zinc-700 bg-zinc-800/70 px-2.5 py-1 text-xs font-medium text-zinc-400">
                       {details.label}
                     </span>
                   </div>
 
-                  <p className="mt-3 line-clamp-2 min-h-10 text-xs leading-5 text-zinc-400">
+                  <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-6 text-zinc-400">
                     {offer.description || details.description}
                   </p>
 
-                  <div className="mt-auto flex items-end justify-between gap-3 border-t border-zinc-800 pt-3">
+                  <div className="mt-auto flex items-end justify-between gap-3 border-t border-zinc-800 pt-4">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                      <div className="flex items-center gap-1.5 text-xs text-zinc-500">
                         <Clock3 size={12} aria-hidden="true" />
                         <span className="truncate">
                           {getOfferDurationLabel(
@@ -420,7 +437,7 @@ export default function AvailableOffersPage() {
                         <button
                           type="button"
                           onClick={() => handleDecrease(offer)}
-                          disabled={isDisabled}
+                          disabled={isPaymentUnavailable}
                           aria-label={`Remove one ${offer.name}`}
                           className="flex size-7 items-center justify-center rounded-md text-zinc-300 transition hover:bg-zinc-700/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
@@ -448,7 +465,7 @@ export default function AvailableOffersPage() {
                       <button
                         type="button"
                         onClick={() => handleIncrease(offer)}
-                        disabled={isDisabled || isAtCartLimit}
+                        disabled={isPaymentUnavailable || isAtCartLimit}
                         className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/70 px-3 text-xs font-medium text-zinc-200 transition hover:border-zinc-600 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <ShoppingCart size={13} aria-hidden="true" />
@@ -469,20 +486,20 @@ export default function AvailableOffersPage() {
         )}
 
         {player.membership_is_lifetime && availableOffers.length > 0 && (
-          <p className="text-xs leading-5 text-zinc-500">
+          <p className="text-sm leading-6 text-zinc-400">
             Your account has lifetime membership. You can still purchase a
-            membership offer for another eligible player. Recipient eligibility
-            is checked during checkout.
+            membership offer for another eligible player. Recipient
+            eligibility is checked during checkout.
           </p>
         )}
       </section>
 
-      <section className="space-y-4 border-t border-zinc-800 pt-6">
+      <section className="mt-6 space-y-4 border-t border-zinc-800 pt-6">
         <div>
-          <h2 className="text-base font-semibold text-zinc-100">
+          <h2 className="text-sm font-semibold text-zinc-100">
             {cartItems.length > 0 ? "Review your checkout" : "Payment"}
           </h2>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm leading-6 text-zinc-400">
             {cartItems.length > 0
               ? "Your selected offers will be submitted together with one receipt and one payment method."
               : offers.length > 0

@@ -1,5 +1,6 @@
+
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { ArrowLeftRight, Plus } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -23,9 +24,8 @@ function TransactionTableSkeleton() {
             {[1, 2, 3, 4, 5, 6].map((item) => (
               <Skeleton
                 key={item}
-                className={`h-3 w-20 ${
-                  item === 5 || item === 6 ? "ml-auto" : ""
-                }`}
+                className={`h-3 w-20 ${item === 5 || item === 6 ? "ml-auto" : ""
+                  }`}
               />
             ))}
           </div>
@@ -54,21 +54,29 @@ function TransactionTableSkeleton() {
 
 function TransactionsPageSkeleton() {
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2">
-        <Skeleton className="h-3 w-16" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-3 w-28" />
-      </nav>
+    <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
+      <div className="space-y-5">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-28" />
+        </nav>
 
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="w-full">
-          <Skeleton className="h-8 w-44 sm:h-9" />
-          <Skeleton className="mt-3 h-4 w-64 max-w-full" />
-        </div>
+        <header className="flex flex-col gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-5 rounded" />
+              <Skeleton className="h-8 w-44 sm:h-9" />
+            </div>
+            <Skeleton className="mt-3 h-4 w-64 max-w-full" />
+          </div>
 
-        <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
-      </header>
+          <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
+        </header>
+      </div>
 
       <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5">
@@ -262,48 +270,60 @@ export default function TransactionsPage() {
 
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
-      >
-        <Link to="/dashboard" className="transition hover:text-zinc-200">
-          Dashboard
-        </Link>
-        <span aria-hidden="true">/</span>
-        <Link
-          to={`/servers/${server.id}`}
-          className="max-w-[180px] truncate transition hover:text-zinc-200"
+      <div className="space-y-5">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
         >
-          {server.name}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-zinc-300">
-          Transactions
-        </span>
-      </nav>
-
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-            Transactions
-          </h1>
-          <p className="mt-2 text-sm leading-7 text-zinc-400">
-            Track player payments and other income for {server.name}.
-          </p>
-        </div>
-
-        {canManageIncome && (
-          <button
-            type="button"
-            onClick={handleAddIncome}
-            disabled={loading || saving}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+          <Link
+            to="/dashboard"
+            className="transition hover:text-zinc-300"
           >
-            <Plus size={17} aria-hidden="true" />
-            Add income
-          </button>
-        )}
-      </header>
+            Dashboard
+          </Link>
+          <span aria-hidden="true">/</span>
+          <Link
+            to={`/servers/${server.id}`}
+            className="max-w-[180px] truncate transition hover:text-zinc-300"
+          >
+            {server.name}
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="text-zinc-300">
+            Transactions
+          </span>
+        </nav>
+
+        <header className="flex flex-col gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <ArrowLeftRight
+                size={18}
+                className="shrink-0 text-emerald-400"
+                aria-hidden="true"
+              />
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+                Transactions
+              </h1>
+            </div>
+            <p className="mt-2 text-sm leading-7 text-zinc-400">
+              Track player payments and other income for {server.name}.
+            </p>
+          </div>
+
+          {canManageIncome && (
+            <button
+              type="button"
+              onClick={handleAddIncome}
+              disabled={loading || saving}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus size={17} aria-hidden="true" />
+              Add income
+            </button>
+          )}
+        </header>
+      </div>
 
       <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5">

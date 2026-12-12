@@ -28,7 +28,7 @@ type OfferDialogProps = {
 };
 
 const inputClassName =
-  "w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 focus-visible:ring-2 focus-visible:ring-emerald-400/30 disabled:cursor-not-allowed disabled:opacity-50";
 
 const labelClassName = "mb-2 block text-sm font-medium text-zinc-300";
 
@@ -590,7 +590,11 @@ export default function OfferDialog({
                 role="alert"
                 className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400"
               >
-                <CircleAlert size={17} className="mt-0.5 shrink-0" />
+                <CircleAlert
+                  size={17}
+                  aria-hidden="true"
+                  className="mt-0.5 shrink-0"
+                />
                 <p>{formError}</p>
               </div>
             )}

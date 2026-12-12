@@ -1,4 +1,6 @@
+
 import { CalendarDays, Clock3 } from "lucide-react";
+
 import {
   formatDate,
   getDaysRemaining,
@@ -24,13 +26,20 @@ function DetailCard({
   valueClassName?: string;
 }) {
   return (
-    <article className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-      <div className="flex items-center gap-2 text-zinc-500">
-        <Icon size={15} aria-hidden="true" />
-        <p className="text-xs">{label}</p>
+    <article className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5">
+      <div className="flex items-center gap-2">
+        <Icon
+          size={16}
+          className="shrink-0 text-zinc-500"
+          aria-hidden="true"
+        />
+        <p className="text-xs font-medium text-zinc-500">{label}</p>
       </div>
 
-      <p className={`mt-2 truncate text-sm font-semibold ${valueClassName}`}>
+      <p
+        className={`mt-3 truncate text-base font-semibold ${valueClassName}`}
+        title={value}
+      >
         {value}
       </p>
     </article>
@@ -43,6 +52,7 @@ export default function MembershipDetails({
   today,
 }: MembershipDetailsProps) {
   const isLifetime = player.membership_is_lifetime;
+
   const daysRemaining = isLifetime
     ? null
     : getDaysRemaining(player.paid_through, today);
@@ -58,7 +68,9 @@ export default function MembershipDetails({
         ? "Expired"
         : "—";
 
-  const remainingClassName = isExpired ? "text-red-400" : "text-zinc-100";
+  const remainingClassName = isExpired
+    ? "text-red-400"
+    : "text-zinc-100";
 
   return (
     <div
@@ -75,7 +87,9 @@ export default function MembershipDetails({
         icon={CalendarDays}
         label="Paid through"
         value={
-          isLifetime ? "Lifetime" : formatDate(player.paid_through, timezone)
+          isLifetime
+            ? "Lifetime"
+            : formatDate(player.paid_through, timezone)
         }
       />
 

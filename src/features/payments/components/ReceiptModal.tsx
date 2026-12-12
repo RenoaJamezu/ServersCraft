@@ -1,3 +1,5 @@
+
+import { useEffect } from "react";
 import { ExternalLink, X } from "lucide-react";
 import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
 
@@ -12,12 +14,28 @@ export default function ReceiptModal({
 }: ReceiptModalProps) {
   useBodyScrollLock(Boolean(receiptUrl));
 
+  useEffect(() => {
+    if (!receiptUrl) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [receiptUrl, onClose]);
+
   if (!receiptUrl) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/80 p-4 backdrop-blur-sm"
-      onMouseDown={(event) => {
+      onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
@@ -28,7 +46,7 @@ export default function ReceiptModal({
         className="relative my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
       >
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-zinc-800 px-5 py-4">
-          <div>
+          <div className="min-w-0">
             <h2
               id="receipt-modal-title"
               className="text-base font-semibold text-zinc-100"

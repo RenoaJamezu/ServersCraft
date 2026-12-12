@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -128,9 +129,10 @@ export function useTransactions() {
           ),
         );
 
-        canViewPayments = permissionKeys.has("payments.view");
-        canViewIncome = permissionKeys.has("income.view");
         canManageIncome = permissionKeys.has("income.manage");
+        canViewPayments = permissionKeys.has("payments.view");
+        canViewIncome =
+          permissionKeys.has("income.view") || canManageIncome;
       }
 
       if (!canViewPayments && !canViewIncome) {
@@ -501,9 +503,13 @@ export function useTransactions() {
           if (insertError) throw insertError;
         }
 
-        await queryClient.invalidateQueries({
-          queryKey: ["transactions", targetUserId, targetServerId],
-        });
+        void queryClient
+          .invalidateQueries({
+            queryKey: ["transactions", targetUserId, targetServerId],
+          })
+          .catch((refreshError: unknown) => {
+            console.error("Unable to refresh transactions:", refreshError);
+          });
       } catch (saveError) {
         throw new Error(getErrorMessage(saveError));
       } finally {
@@ -540,9 +546,13 @@ export function useTransactions() {
 
         if (deleteError) throw deleteError;
 
-        await queryClient.invalidateQueries({
-          queryKey: ["transactions", targetUserId, targetServerId],
-        });
+        void queryClient
+          .invalidateQueries({
+            queryKey: ["transactions", targetUserId, targetServerId],
+          })
+          .catch((refreshError: unknown) => {
+            console.error("Unable to refresh transactions:", refreshError);
+          });
       } catch (deleteError) {
         throw new Error(getErrorMessage(deleteError));
       } finally {

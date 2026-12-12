@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 
@@ -129,19 +130,21 @@ export default function ExpenseDialog({
     event.preventDefault();
     setValidationError(null);
 
-    const parsedAmount = Number(amount);
+    const trimmedAmount = amount.trim();
+    const parsedAmount = Number(trimmedAmount);
     const trimmedDescription = description.trim();
     const trimmedNotes = notes.trim();
 
-    if (!amount.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+    if (
+      !trimmedAmount ||
+      !Number.isFinite(parsedAmount) ||
+      parsedAmount <= 0
+    ) {
       setValidationError("Enter a valid amount greater than zero.");
       return;
     }
 
-    if (
-      !Number.isFinite(parsedAmount * 100) ||
-      Math.round(parsedAmount * 100) !== parsedAmount * 100
-    ) {
+    if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(trimmedAmount)) {
       setValidationError("Amount can have a maximum of two decimal places.");
       return;
     }

@@ -1,10 +1,20 @@
-import { Pencil, Receipt, Trash2 } from "lucide-react";
+
+import { useEffect, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Receipt,
+  Trash2,
+} from "lucide-react";
 
 import {
   formatExpenseCurrency,
   formatExpenseDate,
   type ExpenseRecord,
 } from "../utils/expenseHelpers";
+
+const PAGE_SIZE = 8;
 
 type ExpenseTableProps = {
   expenses: ExpenseRecord[];
@@ -25,11 +35,27 @@ export default function ExpenseTable({
   onDelete,
   saving,
 }: ExpenseTableProps) {
+  const [page, setPage] = useState(1);
+
+  const totalPages = Math.ceil(expenses.length / PAGE_SIZE);
+  const safePage = Math.min(page, Math.max(totalPages, 1));
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginatedExpenses = expenses.slice(
+    startIndex,
+    startIndex + PAGE_SIZE,
+  );
+
+  useEffect(() => {
+    if (page !== safePage) {
+      setPage(safePage);
+    }
+  }, [page, safePage]);
+
   if (expenses.length === 0) {
     return (
       <section
         aria-label="Expense results"
-        className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-5 py-14 text-center"
+        className="rounded-xl border border-zinc-800 bg-zinc-900/40 px-5 py-14 text-center"
       >
         <div
           aria-hidden="true"
@@ -51,14 +77,25 @@ export default function ExpenseTable({
     );
   }
 
+  const firstItem = startIndex + 1;
+  const lastItem = Math.min(startIndex + PAGE_SIZE, expenses.length);
+
   return (
     <section
       aria-label="Expense results"
       className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40"
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-[760px] table-fixed text-left text-sm">
           <caption className="sr-only">Server expense history</caption>
+
+          <colgroup>
+            <col className="w-[25%]" />
+            <col className="w-[16%]" />
+            <col className="w-[25%]" />
+            <col className="w-[19%]" />
+            <col className="w-[15%]" />
+          </colgroup>
 
           <thead className="border-b border-zinc-800 bg-zinc-900/70">
             <tr>
@@ -96,13 +133,16 @@ export default function ExpenseTable({
           </thead>
 
           <tbody className="divide-y divide-zinc-800/70">
-            {expenses.map((expense) => (
+            {paginatedExpenses.map((expense) => (
               <tr
                 key={expense.id}
                 className="transition-colors hover:bg-zinc-800/20"
               >
-                <td className="px-5 py-4">
-                  <p className="font-medium text-zinc-200">
+                <td className="min-w-0 px-5 py-4">
+                  <p
+                    className="truncate font-medium text-zinc-200"
+                    title={expense.description}
+                  >
                     {expense.description}
                   </p>
                 </td>
@@ -111,7 +151,7 @@ export default function ExpenseTable({
                   {formatExpenseDate(expense.date_incurred, timezone)}
                 </td>
 
-                <td className="max-w-xs px-5 py-4">
+                <td className="min-w-0 px-5 py-4">
                   <p
                     className="truncate text-sm text-zinc-500"
                     title={expense.notes || ""}
@@ -156,6 +196,53 @@ export default function ExpenseTable({
           </tbody>
         </table>
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex flex-col gap-3 border-t border-zinc-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <p className="text-xs text-zinc-500">
+            Showing{" "}
+            <span className="font-medium tabular-nums text-zinc-300">
+              {firstItem}–{lastItem}
+            </span>{" "}
+            of{" "}
+            <span className="font-medium tabular-nums text-zinc-300">
+              {expenses.length}
+            </span>{" "}
+            expenses
+          </p>
+
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              disabled={safePage === 1}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={14} aria-hidden="true" />
+              Previous
+            </button>
+
+            <span
+              aria-live="polite"
+              className="min-w-[76px] text-center text-xs tabular-nums text-zinc-500"
+            >
+              Page {safePage} of {totalPages}
+            </span>
+
+            <button
+              type="button"
+              onClick={() =>
+                setPage((current) => Math.min(totalPages, current + 1))
+              }
+              disabled={safePage === totalPages}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

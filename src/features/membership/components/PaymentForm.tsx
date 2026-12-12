@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -116,7 +117,7 @@ function getOfferPurchaseNote(offer: ServerOffer) {
       return "One-time payment. The recipient's subscription benefit becomes active after owner approval and expires after this fixed duration. It does not grant Minecraft access.";
     case "perk":
     case "product":
-      return "One-time payment. The owner will review your payment and handle the purchase after approval.";
+      return "One-time payment. Owner approval confirms that this purchase is fulfilled.";
   }
 }
 
@@ -472,7 +473,7 @@ export default function PaymentForm({
   return (
     <>
       <section
-        className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6"
+        className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
         aria-labelledby="payment-section-title"
       >
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -542,7 +543,7 @@ export default function PaymentForm({
               return (
                 <div
                   key={item.cartItemId}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-3"
+                  className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-3 sm:flex-row sm:items-start sm:justify-between"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-zinc-200">
@@ -570,7 +571,7 @@ export default function PaymentForm({
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-3">
+                  <div className="flex items-center justify-between gap-3 sm:shrink-0">
                     <span className="text-sm font-semibold text-zinc-100">
                       {formatMoney(
                         calculateOfferEstimate(
@@ -710,7 +711,7 @@ export default function PaymentForm({
                         const OfferIcon = getOfferIcon(offer) ?? Package;
                         const letters =
                           offer.pricing_model === "per_unit" &&
-                          offer.pricing_input_type === "text"
+                            offer.pricing_input_type === "text"
                             ? countLetters(item.buyerInput.trim())
                             : 0;
                         const lineTotal = calculateOfferEstimate(

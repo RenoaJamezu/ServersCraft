@@ -1,3 +1,4 @@
+
 type JoinRequestStatsProps = {
   stats: {
     total: number;
@@ -26,7 +27,9 @@ export default function JoinRequestStats({ stats }: JoinRequestStatsProps) {
           className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
         >
           <p className="text-xs font-medium text-zinc-500">{item.label}</p>
-          <p className={`mt-2 text-2xl font-semibold ${item.color}`}>
+          <p
+            className={`mt-2 text-2xl font-semibold tabular-nums ${item.color}`}
+          >
             {stats[item.key]}
           </p>
         </div>

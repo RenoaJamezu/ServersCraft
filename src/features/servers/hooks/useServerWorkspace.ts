@@ -1,5 +1,7 @@
+
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { supabase } from "../../../utils/supabase";
 
 export type ServerWorkspaceRecord = {
@@ -13,6 +15,11 @@ export type ServerWorkspaceRecord = {
   timezone: string;
   status: string;
   created_at: string;
+};
+
+type ServerWorkspaceData = {
+  server: ServerWorkspaceRecord;
+  isStaff: boolean;
 };
 
 const SERVER_WORKSPACE_COLUMNS =
@@ -31,40 +38,68 @@ function getErrorMessage(error: unknown): string {
   return "Unable to load this server.";
 }
 
-export function useServerWorkspace(serverId: string | undefined) {
+export function useServerWorkspace(
+  serverId: string | undefined,
+  userId: string | undefined,
+) {
   const queryClient = useQueryClient();
-  const queryKey = ["server-workspace", serverId] as const;
+  const queryKey = ["server-workspace", serverId, userId] as const;
 
   const {
-    data: server = null,
+    data,
     isPending,
     error: queryError,
   } = useQuery({
     queryKey,
-    enabled: Boolean(serverId),
+    enabled: Boolean(serverId && userId),
+    staleTime: 30_000,
     refetchOnWindowFocus: false,
-    queryFn: async (): Promise<ServerWorkspaceRecord> => {
-      if (!serverId) {
+    queryFn: async (): Promise<ServerWorkspaceData> => {
+      if (!serverId || !userId) {
         throw new Error("Invalid server address.");
       }
 
-      const { data, error } = await supabase
+      const { data: serverData, error: serverError } = await supabase
         .from("servers")
         .select(SERVER_WORKSPACE_COLUMNS)
         .eq("id", serverId)
         .maybeSingle();
 
-      if (error) throw error;
+      if (serverError) throw serverError;
 
-      if (!data) {
+      if (!serverData) {
         throw new Error(
           "This server doesn't exist or you don't have permission to access it.",
         );
       }
 
-      return data as ServerWorkspaceRecord;
+      const server = serverData as ServerWorkspaceRecord;
+
+      if (server.owner_user_id === userId) {
+        return {
+          server,
+          isStaff: false,
+        };
+      }
+
+      const { data: staffAssignment, error: staffError } = await supabase.rpc(
+        "has_server_staff_assignment",
+        {
+          p_server_id: serverId,
+        },
+      );
+
+      if (staffError) throw staffError;
+
+      return {
+        server,
+        isStaff: staffAssignment === true,
+      };
     },
   });
+
+  const server = data?.server ?? null;
+  const isStaff = data?.isStaff ?? false;
 
   // Keep workspace details synchronized with server changes.
   useEffect(() => {
@@ -103,7 +138,7 @@ export function useServerWorkspace(serverId: string | undefined) {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [queryClient, serverId]);
+  }, [queryClient, serverId, userId]);
 
   // Refresh quietly when the user returns to this browser tab.
   useEffect(() => {
@@ -123,11 +158,12 @@ export function useServerWorkspace(serverId: string | undefined) {
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [queryClient, serverId]);
+  }, [queryClient, serverId, userId]);
 
   return {
     server,
-    loading: Boolean(serverId && isPending),
+    isStaff,
+    loading: Boolean(serverId && userId && isPending),
     error: queryError ? getErrorMessage(queryError) : "",
   };
 }

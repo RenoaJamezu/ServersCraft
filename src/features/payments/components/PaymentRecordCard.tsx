@@ -1,3 +1,4 @@
+
 import {
   Check,
   ExternalLink,
@@ -68,9 +69,6 @@ export default function PaymentRecordCard({
   const isMultiOfferCheckout = payment.checkout_type === "offer_checkout";
   const items = payment.items ?? [];
 
-  const canReviewPendingPayment =
-    payment.status === "pending" && (canApprove || canReject);
-
   const playerMinecraftUsername =
     player?.minecraft_username ||
     payment.player_minecraft_username_snapshot ||
@@ -85,9 +83,8 @@ export default function PaymentRecordCard({
     "inline-flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50";
 
   const checkoutLabel = isMultiOfferCheckout
-    ? `Offer checkout · ${items.length || "Multiple"} ${
-        items.length === 1 ? "item" : "items"
-      }`
+    ? `Offer checkout · ${items.length || "Multiple"} ${items.length === 1 ? "item" : "items"
+    }`
     : getOfferTypeLabel(payment.offer_type_snapshot);
 
   const checkoutDescription = isMultiOfferCheckout
@@ -131,7 +128,9 @@ export default function PaymentRecordCard({
           )}
         </div>
 
-        <StatusBadge status={payment.status} />
+        <div className="shrink-0">
+          <StatusBadge status={payment.status} />
+        </div>
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-5 border-t border-zinc-800 pt-5 sm:grid-cols-3">
@@ -170,15 +169,14 @@ export default function PaymentRecordCard({
                   payment.duration_value_snapshot != null && (
                     <PaymentInfoItem
                       label="Offer duration"
-                      value={`${payment.duration_value_snapshot} ${
-                        payment.duration_type_snapshot === "days"
+                      value={`${payment.duration_value_snapshot} ${payment.duration_type_snapshot === "days"
                           ? payment.duration_value_snapshot === 1
                             ? "day"
                             : "days"
                           : payment.duration_value_snapshot === 1
                             ? "month"
                             : "months"
-                      }`}
+                        }`}
                     />
                   )}
 
@@ -197,9 +195,8 @@ export default function PaymentRecordCard({
                 {payment.months_purchased != null && (
                   <PaymentInfoItem
                     label="Months purchased"
-                    value={`${payment.months_purchased} ${
-                      payment.months_purchased === 1 ? "month" : "months"
-                    }`}
+                    value={`${payment.months_purchased} ${payment.months_purchased === 1 ? "month" : "months"
+                      }`}
                   />
                 )}
 
@@ -227,80 +224,78 @@ export default function PaymentRecordCard({
         </div>
       )}
 
-      {(canViewReceipt || canReviewPendingPayment || true) && (
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-5">
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-5">
+        <button
+          type="button"
+          onClick={() => onViewDetails(payment)}
+          className={`${actionButtonClassName} border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-600 hover:text-white`}
+        >
+          View details
+        </button>
+
+        {canViewReceipt && (
           <button
             type="button"
-            onClick={() => onViewDetails(payment)}
+            onClick={() => onViewReceipt(payment)}
+            disabled={!payment.receipt_path || receiptLoading}
             className={`${actionButtonClassName} border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-600 hover:text-white`}
           >
-            View details
+            {receiptLoading ? (
+              <Loader2
+                size={16}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <ImageIcon size={16} aria-hidden="true" />
+            )}
+            View receipt
+            {payment.receipt_path && (
+              <ExternalLink size={14} aria-hidden="true" />
+            )}
           </button>
+        )}
 
-          {canViewReceipt && (
-            <button
-              type="button"
-              onClick={() => onViewReceipt(payment)}
-              disabled={!payment.receipt_path || receiptLoading}
-              className={`${actionButtonClassName} border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-600 hover:text-white`}
-            >
-              {receiptLoading ? (
-                <Loader2
-                  size={16}
-                  className="animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <ImageIcon size={16} aria-hidden="true" />
-              )}
-              View receipt
-              {payment.receipt_path && (
-                <ExternalLink size={14} aria-hidden="true" />
-              )}
-            </button>
-          )}
+        {payment.status === "pending" && canReject && (
+          <button
+            type="button"
+            onClick={() => onReject(payment)}
+            disabled={busy}
+            className={`${actionButtonClassName} border border-red-500/30 font-semibold text-red-400 hover:bg-red-500/10 focus-visible:ring-red-400/50`}
+          >
+            {busy ? (
+              <Loader2
+                size={16}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <XCircle size={16} aria-hidden="true" />
+            )}
+            Reject
+          </button>
+        )}
 
-          {payment.status === "pending" && canReject && (
-            <button
-              type="button"
-              onClick={() => onReject(payment)}
-              disabled={busy}
-              className={`${actionButtonClassName} border border-red-500/30 font-semibold text-red-400 hover:bg-red-500/10 focus-visible:ring-red-400/50`}
-            >
-              {busy ? (
-                <Loader2
-                  size={16}
-                  className="animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <XCircle size={16} aria-hidden="true" />
-              )}
-              Reject
-            </button>
-          )}
-
-          {payment.status === "pending" && canApprove && (
-            <button
-              type="button"
-              onClick={() => onApprove(payment)}
-              disabled={busy}
-              className={`${actionButtonClassName} bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300 focus-visible:ring-emerald-400/50`}
-            >
-              {busy ? (
-                <Loader2
-                  size={16}
-                  className="animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Check size={16} aria-hidden="true" />
-              )}
-              Approve
-            </button>
-          )}
-        </div>
-      )}
+        {payment.status === "pending" && canApprove && (
+          <button
+            type="button"
+            onClick={() => onApprove(payment)}
+            disabled={busy}
+            className={`${actionButtonClassName} bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300 focus-visible:ring-emerald-400/50`}
+          >
+            {busy ? (
+              <Loader2
+                size={16}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Check size={16} aria-hidden="true" />
+            )}
+            Approve
+          </button>
+        )}
+      </div>
     </article>
   );
 }

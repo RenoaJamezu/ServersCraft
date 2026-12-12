@@ -1,6 +1,7 @@
+
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, Receipt } from "lucide-react";
 
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PageError from "../../components/ui/PageError";
@@ -54,22 +55,26 @@ function ExpenseTableSkeleton() {
 
 function ExpensesPageSkeleton() {
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Skeleton className="h-4 w-16" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-4 w-16" />
-      </div>
+    <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
+      <div className="space-y-5">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+        >
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-16" />
+        </nav>
 
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1 space-y-3">
-          <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
-          <Skeleton className="h-4 w-72 max-w-full" />
+        <div className="border-b border-zinc-800 pb-6">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-[18px] w-[18px] rounded" />
+            <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
+          </div>
+          <Skeleton className="mt-3 h-4 w-72 max-w-full" />
         </div>
-
-        <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
       </div>
 
       <section className="space-y-4 border-t border-zinc-800 pt-6">
@@ -245,51 +250,56 @@ export default function ExpensesPage() {
 
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-sm text-zinc-500"
-      >
-        <Link to="/dashboard" className="transition hover:text-zinc-200">
-          Dashboard
-        </Link>
-
-        <span aria-hidden="true">/</span>
-
-        <Link
-          to={`/servers/${server.id}`}
-          className="max-w-[180px] truncate transition hover:text-zinc-200"
+      <div className="space-y-5">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
         >
-          {server.name}
-        </Link>
+          <Link to="/dashboard" className="transition hover:text-zinc-300">
+            Dashboard
+          </Link>
 
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-zinc-300">
-          Expenses
-        </span>
-      </nav>
+          <span aria-hidden="true">/</span>
 
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-            Expenses
-          </h1>
-
-          <p className="mt-2 text-sm leading-7 text-zinc-400">
-            Track your server's operating expenses for {server.name}.
-          </p>
-        </div>
-
-        {canManageExpenses && (
-          <button
-            type="button"
-            onClick={handleAddExpense}
-            disabled={loading || saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
+          <Link
+            to={`/servers/${server.id}`}
+            className="max-w-[180px] truncate transition hover:text-zinc-300"
           >
-            <Plus size={17} aria-hidden="true" />
-            Add expense
-          </button>
-        )}
+            {server.name}
+          </Link>
+
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="text-zinc-300">
+            Expenses
+          </span>
+        </nav>
+
+        <div className="flex flex-col gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Receipt size={18} className="shrink-0 text-emerald-400" />
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+                Expenses
+              </h1>
+            </div>
+
+            <p className="mt-2 text-sm leading-7 text-zinc-400">
+              Track your server's operating expenses for {server.name}.
+            </p>
+          </div>
+
+          {canManageExpenses && (
+            <button
+              type="button"
+              onClick={handleAddExpense}
+              disabled={loading || saving}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus size={17} aria-hidden="true" />
+              Add expense
+            </button>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -305,9 +315,14 @@ export default function ExpensesPage() {
       )}
 
       <section className="space-y-4 border-t border-zinc-800 pt-6">
-        <h2 className="text-sm font-semibold text-zinc-200">
-          Expense overview
-        </h2>
+        <div>
+          <h2 className="text-sm font-semibold text-zinc-200">
+            Expense overview
+          </h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            Summary of recorded server expenses.
+          </p>
+        </div>
 
         <ExpenseStats
           stats={stats}
@@ -316,16 +331,14 @@ export default function ExpensesPage() {
       </section>
 
       <section className="space-y-5 border-t border-zinc-800 pt-6">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-zinc-100">
-              Expense history
-            </h2>
-            <p className="mt-1 text-sm text-zinc-500">
-              {filteredExpenses.length.toLocaleString("en-PH")}{" "}
-              {filteredExpenses.length === 1 ? "expense" : "expenses"}
-            </p>
-          </div>
+        <div>
+          <h2 className="text-lg font-semibold text-zinc-100">
+            Expense history
+          </h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            {filteredExpenses.length.toLocaleString("en-PH")}{" "}
+            {filteredExpenses.length === 1 ? "expense" : "expenses"}
+          </p>
         </div>
 
         <ExpenseFilters search={search} onSearchChange={setSearch} />

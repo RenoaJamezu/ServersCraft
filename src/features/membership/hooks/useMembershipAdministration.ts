@@ -431,6 +431,18 @@ export function useMembershipAdministration(
         {
           event: "*",
           schema: "public",
+          table: "server_player_warnings",
+          filter: `server_id=eq.${serverId}`,
+        },
+        () => {
+          void invalidateMembershipData();
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
           table: "servers",
           filter: `id=eq.${serverId}`,
         },

@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import {
   AlertTriangle,
   Ban,
@@ -52,6 +53,12 @@ type MembershipPlayerDetailsDialogProps = {
   onDismissWarning: (warningId: string) => void;
 };
 
+const TAB_IDS: Record<Tab, string> = {
+  overview: "membership-player-overview",
+  subscriptions: "membership-player-subscriptions",
+  warnings: "membership-player-warnings",
+};
+
 function getAccountTone(status: MembershipAdministrationPlayer["status"]) {
   switch (status) {
     case "active":
@@ -97,7 +104,7 @@ function Detail({
   children,
 }: {
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-800/30 p-3">
@@ -109,7 +116,7 @@ function Detail({
   );
 }
 
-function EmptyState({ children }: { children: React.ReactNode }) {
+function EmptyState({ children }: { children: ReactNode }) {
   return (
     <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-800/20 px-4 py-8 text-center text-sm text-zinc-500">
       {children}
@@ -147,6 +154,20 @@ export default function MembershipPlayerDetailsDialog({
       setActiveTab("overview");
     }
   }, [activeTab, canSeeWarnings]);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
 
   const activeWarnings = warnings.filter(
     (warning) => !warning.dismissed_at,
@@ -221,7 +242,7 @@ export default function MembershipPlayerDetailsDialog({
             type="button"
             onClick={onClose}
             aria-label="Close player details"
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -235,11 +256,14 @@ export default function MembershipPlayerDetailsDialog({
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              id={`${TAB_IDS[tab.id]}-tab`}
               type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
+              aria-controls={`${TAB_IDS[tab.id]}-panel`}
+              tabIndex={activeTab === tab.id ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-xs font-medium transition-colors ${activeTab === tab.id
+              className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400 ${activeTab === tab.id
                   ? "border-emerald-400 text-emerald-300"
                   : "border-transparent text-zinc-500 hover:text-zinc-200"
                 }`}
@@ -254,7 +278,13 @@ export default function MembershipPlayerDetailsDialog({
           ))}
         </nav>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+        <div
+          id={`${TAB_IDS[activeTab]}-panel`}
+          role="tabpanel"
+          aria-labelledby={`${TAB_IDS[activeTab]}-tab`}
+          tabIndex={0}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 focus-visible:outline-none sm:p-5"
+        >
           {activeTab === "overview" && (
             <div className="space-y-5">
               <section>
@@ -262,7 +292,7 @@ export default function MembershipPlayerDetailsDialog({
                   Account
                 </h3>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Detail label="Account status">
                     <StatusBadge
                       label={accountLabel}
@@ -318,7 +348,7 @@ export default function MembershipPlayerDetailsDialog({
                     Membership actions
                   </h3>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {player.game_access_status === "granted" ? (
                       <Button
                         size="sm"
@@ -447,7 +477,7 @@ export default function MembershipPlayerDetailsDialog({
                       {subscription.offer_name}
                     </h4>
 
-                    <div className="mt-4 grid grid-cols-2 gap-3">
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Detail label="Started">
                         <p className="text-sm text-zinc-300">
                           {formatDate(subscription.starts_at, timezone)}

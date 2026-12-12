@@ -1,3 +1,4 @@
+
 import { CheckCircle2, CreditCard, Gift, Tags } from "lucide-react";
 
 import Skeleton from "../../../components/ui/Skeleton";
@@ -42,25 +43,29 @@ export default function OfferStats({ offers, loading }: OfferStatsProps) {
   return (
     <section
       aria-label="Offer statistics"
+      aria-busy={loading}
       className="grid grid-cols-2 gap-3 lg:grid-cols-4"
     >
       {STAT_ITEMS.map((stat) => {
         const Icon = stat.icon;
 
         return (
-          <div
+          <article
             key={stat.label}
-            className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+            className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-700 sm:p-5"
           >
             {loading ? (
               <div className="space-y-3">
-                <Skeleton className="h-4 w-24" />
+                <div className="flex items-center justify-between gap-2">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-8 w-8 rounded-lg" />
+                </div>
                 <Skeleton className="h-7 w-12" />
               </div>
             ) : (
               <>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-medium text-zinc-500 sm:text-sm">
+                  <p className="min-w-0 text-xs font-medium text-zinc-400 sm:text-sm">
                     {stat.label}
                   </p>
 
@@ -72,12 +77,12 @@ export default function OfferStats({ offers, loading }: OfferStatsProps) {
                   </span>
                 </div>
 
-                <p className="mt-3 text-2xl font-semibold tabular-nums text-zinc-100">
-                  {stat.getValue(offers)}
+                <p className="mt-4 text-2xl font-semibold tabular-nums tracking-tight text-zinc-100">
+                  {stat.getValue(offers).toLocaleString("en-PH")}
                 </p>
               </>
             )}
-          </div>
+          </article>
         );
       })}
     </section>

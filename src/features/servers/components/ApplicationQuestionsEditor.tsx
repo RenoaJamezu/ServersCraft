@@ -1,6 +1,15 @@
 
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
@@ -10,7 +19,9 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+
 import { Button, Input, Textarea } from "../../../components/ui";
+import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
 import { supabase } from "../../../utils/supabase";
 
 type QuestionType =
@@ -52,6 +63,14 @@ const QUESTION_TYPES: {
 
 const MAX_QUESTIONS = 15;
 const MAX_OPTIONS = 10;
+
+const FOCUSABLE_SELECTOR = [
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
 
 function createQuestion(): QuestionDraft {
   return {
@@ -104,6 +123,9 @@ export default function ApplicationQuestionsEditor({
   const queryClient = useQueryClient();
   const queryKey = ["server-application-questions", serverId] as const;
 
+  const modalRef = useRef<HTMLElement>(null);
+  const openerRef = useRef<HTMLButtonElement>(null);
+
   const [isOpen, setIsOpen] = useState(false);
   const [questions, setQuestions] = useState<QuestionDraft[]>([]);
   const [savedQuestions, setSavedQuestions] = useState<QuestionDraft[]>([]);
@@ -129,16 +151,28 @@ export default function ApplicationQuestionsEditor({
     },
   });
 
-  useEffect(() => {
-    const normalized = normalizeQuestions(fetchedQuestions);
-    setQuestions(normalized);
-    setSavedQuestions(normalized);
-  }, [fetchedQuestions]);
-
   const hasChanges = useMemo(
     () => JSON.stringify(questions) !== JSON.stringify(savedQuestions),
     [questions, savedQuestions],
   );
+
+  useBodyScrollLock(isOpen);
+
+  // Reset drafts when switching servers.
+  useEffect(() => {
+    setQuestions([]);
+    setSavedQuestions([]);
+    setIsOpen(false);
+  }, [serverId]);
+
+  // Do not replace an active or unsaved draft with background query data.
+  useEffect(() => {
+    if (isOpen || hasChanges) return;
+
+    const normalized = normalizeQuestions(fetchedQuestions);
+    setQuestions(normalized);
+    setSavedQuestions(normalized);
+  }, [fetchedQuestions, hasChanges, isOpen]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -196,22 +230,68 @@ export default function ApplicationQuestionsEditor({
     },
   });
 
+  // Focus the dialog on open and restore focus when it closes.
   useEffect(() => {
     if (!isOpen) return;
 
-    const previousOverflow = document.body.style.overflow;
+    const frame = requestAnimationFrame(() => {
+      const firstFocusable =
+        modalRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+
+      firstFocusable?.focus();
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      openerRef.current?.focus();
+    };
+  }, [isOpen]);
+
+  // Keep keyboard focus inside the modal.
+  useEffect(() => {
+    if (!isOpen) return;
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !saveMutation.isPending) {
-        setIsOpen(false);
+      if (event.key === "Escape") {
+        if (!saveMutation.isPending) {
+          setIsOpen(false);
+        }
+        return;
+      }
+
+      if (event.key !== "Tab" || !modalRef.current) return;
+
+      const focusableElements = Array.from(
+        modalRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
+
+      if (focusableElements.length === 0) {
+        event.preventDefault();
+        modalRef.current.focus();
+        return;
+      }
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+
+      if (
+        event.shiftKey &&
+        document.activeElement === firstElement
+      ) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (
+        !event.shiftKey &&
+        document.activeElement === lastElement
+      ) {
+        event.preventDefault();
+        firstElement.focus();
       }
     }
 
-    document.body.style.overflow = "hidden";
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen, saveMutation.isPending]);
@@ -225,7 +305,7 @@ export default function ApplicationQuestionsEditor({
     questionId: string,
     updates: Partial<QuestionDraft>,
   ) {
-    if (!canManage) return;
+    if (!canManage || saveMutation.isPending) return;
 
     setQuestions((current) =>
       current.map((question) =>
@@ -235,13 +315,19 @@ export default function ApplicationQuestionsEditor({
   }
 
   function addQuestion() {
-    if (!canManage || questions.length >= MAX_QUESTIONS) return;
+    if (
+      !canManage ||
+      saveMutation.isPending ||
+      questions.length >= MAX_QUESTIONS
+    ) {
+      return;
+    }
 
     setQuestions((current) => [...current, createQuestion()]);
   }
 
   function removeQuestion(questionId: string) {
-    if (!canManage) return;
+    if (!canManage || saveMutation.isPending) return;
 
     setQuestions((current) =>
       current.filter((question) => question.id !== questionId),
@@ -249,7 +335,7 @@ export default function ApplicationQuestionsEditor({
   }
 
   function moveQuestion(index: number, direction: -1 | 1) {
-    if (!canManage) return;
+    if (!canManage || saveMutation.isPending) return;
 
     const targetIndex = index + direction;
 
@@ -263,7 +349,7 @@ export default function ApplicationQuestionsEditor({
   }
 
   function updateQuestionType(questionId: string, type: QuestionType) {
-    if (!canManage) return;
+    if (!canManage || saveMutation.isPending) return;
 
     updateQuestion(questionId, {
       question_type: type,
@@ -276,7 +362,7 @@ export default function ApplicationQuestionsEditor({
     optionIndex: number,
     value: string,
   ) {
-    if (!canManage) return;
+    if (!canManage || saveMutation.isPending) return;
 
     setQuestions((current) =>
       current.map((question) => {
@@ -293,7 +379,7 @@ export default function ApplicationQuestionsEditor({
   }
 
   function addOption(questionId: string) {
-    if (!canManage) return;
+    if (!canManage || saveMutation.isPending) return;
 
     setQuestions((current) =>
       current.map((question) => {
@@ -309,7 +395,7 @@ export default function ApplicationQuestionsEditor({
   }
 
   function removeOption(questionId: string, optionIndex: number) {
-    if (!canManage) return;
+    if (!canManage || saveMutation.isPending) return;
 
     setQuestions((current) =>
       current.map((question) => {
@@ -381,8 +467,12 @@ export default function ApplicationQuestionsEditor({
 
   if (isPending) {
     return (
-      <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-        <div className="space-y-3 p-5">
+      <section
+        aria-label="Application form"
+        aria-busy="true"
+        className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40"
+      >
+        <div className="space-y-3 p-4 sm:p-5">
           <div className="h-4 w-44 animate-pulse rounded bg-zinc-800" />
           <div className="h-3 w-full max-w-md animate-pulse rounded bg-zinc-800" />
           <div className="h-16 animate-pulse rounded-lg bg-zinc-800/70" />
@@ -394,11 +484,11 @@ export default function ApplicationQuestionsEditor({
   if (error) {
     return (
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-        <div className="p-5">
+        <div className="p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-zinc-100">
             Application form
           </h2>
-          <p className="mt-2 text-sm text-red-400">
+          <p className="mt-2 text-sm leading-6 text-red-400">
             {getErrorMessage(error)}
           </p>
         </div>
@@ -409,8 +499,8 @@ export default function ApplicationQuestionsEditor({
   return (
     <>
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <div>
+        <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold text-zinc-100">
               Application form
             </h2>
@@ -419,7 +509,7 @@ export default function ApplicationQuestionsEditor({
                 ? "Customize the questions players answer when applying."
                 : "View the questions players answer when applying."}
             </p>
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-2 text-xs tabular-nums text-zinc-500">
               {questions.length} of {MAX_QUESTIONS} custom questions
             </p>
           </div>
@@ -427,7 +517,11 @@ export default function ApplicationQuestionsEditor({
           <Button
             type="button"
             variant="secondary"
-            onClick={() => setIsOpen(true)}
+            onClick={(event) => {
+              openerRef.current = event.currentTarget;
+              setIsOpen(true);
+            }}
+            className="shrink-0"
           >
             {canManage ? "Manage questions" : "View questions"}
           </Button>
@@ -447,22 +541,24 @@ export default function ApplicationQuestionsEditor({
           }}
         >
           <section
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="application-questions-title"
+            tabIndex={-1}
             className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
           >
-            <header className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800 px-5 py-4 sm:px-6">
-              <div>
+            <header className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800 px-4 py-4 sm:px-6">
+              <div className="min-w-0">
                 <h2
                   id="application-questions-title"
-                  className="text-lg font-semibold text-white"
+                  className="text-lg font-semibold text-zinc-100"
                 >
                   {canManage
                     ? "Manage application questions"
                     : "Application questions"}
                 </h2>
-                <p className="mt-1 text-sm text-zinc-400">
+                <p className="mt-1 text-sm leading-6 text-zinc-400">
                   {canManage
                     ? "Add and customize questions for applicants."
                     : "These are the questions applicants are asked to answer."}
@@ -474,30 +570,30 @@ export default function ApplicationQuestionsEditor({
                 onClick={closeModal}
                 disabled={saveMutation.isPending}
                 aria-label="Close application questions"
-                className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white disabled:opacity-40"
+                className="shrink-0 rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:opacity-40"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </header>
 
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
               <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
                 <p className="text-sm font-medium text-zinc-200">
                   Existing application fields
                 </p>
-                <ul className="mt-2 space-y-1.5 text-sm text-zinc-400">
+                <ul className="mt-2 space-y-1.5 text-sm leading-6 text-zinc-400">
                   <li>Minecraft username — required</li>
                   <li>Discord username — optional</li>
                   <li>Message — optional</li>
                 </ul>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="text-sm font-medium text-zinc-200">
                     Custom questions
                   </h3>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs tabular-nums text-zinc-500">
                     {questions.length} of {MAX_QUESTIONS} questions
                   </p>
                 </div>
@@ -511,7 +607,7 @@ export default function ApplicationQuestionsEditor({
                       questions.length >= MAX_QUESTIONS ||
                       saveMutation.isPending
                     }
-                    leftIcon={<Plus size={16} />}
+                    leftIcon={<Plus size={16} aria-hidden="true" />}
                   >
                     Add question
                   </Button>
@@ -519,11 +615,11 @@ export default function ApplicationQuestionsEditor({
               </div>
 
               {questions.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-zinc-700 px-5 py-8 text-center">
+                <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/30 px-5 py-10 text-center">
                   <p className="text-sm font-medium text-zinc-300">
                     No custom questions yet
                   </p>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs leading-5 text-zinc-500">
                     Applicants will only see the existing application fields.
                   </p>
                 </div>
@@ -532,25 +628,25 @@ export default function ApplicationQuestionsEditor({
                   {questions.map((question, index) => (
                     <div
                       key={question.id}
-                      className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+                      className="min-w-0 space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-xs font-semibold text-zinc-500">
+                        <span className="text-xs font-semibold tracking-wide text-zinc-500">
                           QUESTION {index + 1}
                         </span>
 
                         {canManage && (
-                          <div className="flex items-center gap-1">
+                          <div className="flex shrink-0 items-center gap-1">
                             <button
                               type="button"
                               onClick={() => moveQuestion(index, -1)}
                               disabled={
                                 index === 0 || saveMutation.isPending
                               }
-                              aria-label="Move question up"
-                              className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                              aria-label={`Move question ${index + 1} up`}
+                              className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-30"
                             >
-                              <ArrowUp size={16} />
+                              <ArrowUp size={16} aria-hidden="true" />
                             </button>
 
                             <button
@@ -560,10 +656,10 @@ export default function ApplicationQuestionsEditor({
                                 index === questions.length - 1 ||
                                 saveMutation.isPending
                               }
-                              aria-label="Move question down"
-                              className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                              aria-label={`Move question ${index + 1} down`}
+                              className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-30"
                             >
-                              <ArrowDown size={16} />
+                              <ArrowDown size={16} aria-hidden="true" />
                             </button>
 
                             <button
@@ -571,9 +667,9 @@ export default function ApplicationQuestionsEditor({
                               onClick={() => removeQuestion(question.id)}
                               disabled={saveMutation.isPending}
                               aria-label={`Delete question ${index + 1}`}
-                              className="rounded-lg p-2 text-red-400 transition hover:bg-red-400/10 hover:text-red-300 disabled:opacity-30"
+                              className="rounded-lg p-2 text-red-400 transition hover:bg-red-400/10 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:opacity-30"
                             >
-                              <Trash2 size={16} />
+                              <Trash2 size={16} aria-hidden="true" />
                             </button>
                           </div>
                         )}
@@ -593,18 +689,18 @@ export default function ApplicationQuestionsEditor({
                           placeholder="e.g. Why do you want to join our server?"
                         />
                       ) : (
-                        <div className="space-y-1.5">
+                        <div className="min-w-0 space-y-1.5">
                           <p className="text-sm font-medium text-zinc-300">
                             Question
                           </p>
-                          <p className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2.5 text-sm text-zinc-200">
+                          <p className="break-words rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2.5 text-sm leading-6 text-zinc-200">
                             {question.prompt}
                           </p>
                         </div>
                       )}
 
                       {canManage ? (
-                        <div className="space-y-2">
+                        <div className="min-w-0 space-y-2">
                           <label
                             htmlFor={`question-description-${question.id}`}
                             className="block text-sm font-medium text-zinc-300"
@@ -635,7 +731,7 @@ export default function ApplicationQuestionsEditor({
                             <p className="text-sm font-medium text-zinc-300">
                               Instructions
                             </p>
-                            <p className="text-sm leading-6 text-zinc-400">
+                            <p className="break-words text-sm leading-6 text-zinc-400">
                               {question.description}
                             </p>
                           </div>
@@ -661,7 +757,7 @@ export default function ApplicationQuestionsEditor({
                               )
                             }
                             disabled={saveMutation.isPending}
-                            className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-200 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:opacity-50"
+                            className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-200 outline-none transition hover:border-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:opacity-50"
                           >
                             {QUESTION_TYPES.map((type) => (
                               <option key={type.value} value={type.value}>
@@ -693,7 +789,7 @@ export default function ApplicationQuestionsEditor({
                           {question.options.map((option, optionIndex) => (
                             <div
                               key={`${question.id}-option-${optionIndex}`}
-                              className="flex items-center gap-2"
+                              className="flex min-w-0 items-center gap-2"
                             >
                               {canManage ? (
                                 <>
@@ -722,13 +818,13 @@ export default function ApplicationQuestionsEditor({
                                       saveMutation.isPending
                                     }
                                     aria-label={`Remove option ${optionIndex + 1}`}
-                                    className="shrink-0 rounded-lg p-2 text-zinc-400 transition hover:bg-red-400/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30"
+                                    className="shrink-0 rounded-lg p-2 text-zinc-400 transition hover:bg-red-400/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-30"
                                   >
-                                    <Trash2 size={16} />
+                                    <Trash2 size={16} aria-hidden="true" />
                                   </button>
                                 </>
                               ) : (
-                                <p className="w-full rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2.5 text-sm text-zinc-300">
+                                <p className="w-full break-words rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2.5 text-sm text-zinc-300">
                                   {option}
                                 </p>
                               )}
@@ -743,9 +839,9 @@ export default function ApplicationQuestionsEditor({
                                 question.options.length >= MAX_OPTIONS ||
                                 saveMutation.isPending
                               }
-                              className="inline-flex items-center gap-2 text-xs font-medium text-emerald-400 transition hover:text-emerald-300 disabled:opacity-40"
+                              className="inline-flex items-center gap-2 rounded-md text-xs font-medium text-emerald-400 transition hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:opacity-40"
                             >
-                              <Plus size={14} />
+                              <Plus size={14} aria-hidden="true" />
                               Add option
                             </button>
                           )}
@@ -764,7 +860,7 @@ export default function ApplicationQuestionsEditor({
                                 })
                               }
                               disabled={saveMutation.isPending}
-                              className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-emerald-400 accent-emerald-400 focus:ring-emerald-400/20"
+                              className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 accent-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
                             />
                             <span className="text-sm text-zinc-300">
                               Require an answer to this question
@@ -784,12 +880,12 @@ export default function ApplicationQuestionsEditor({
               )}
             </div>
 
-            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-zinc-800 bg-zinc-950 px-5 py-4 sm:px-6">
-              <p className="text-xs text-zinc-500">
+            <footer className="flex shrink-0 flex-col gap-3 border-t border-zinc-800 bg-zinc-950 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <p className="text-xs leading-5 text-zinc-500">
                 Changes only affect new applications.
               </p>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button
                   type="button"
                   variant="secondary"
@@ -805,7 +901,7 @@ export default function ApplicationQuestionsEditor({
                     onClick={() => void saveQuestions()}
                     disabled={!hasChanges || saveMutation.isPending}
                     loading={saveMutation.isPending}
-                    leftIcon={<Save size={16} />}
+                    leftIcon={<Save size={16} aria-hidden="true" />}
                   >
                     {saveMutation.isPending ? "Saving..." : "Save questions"}
                   </Button>

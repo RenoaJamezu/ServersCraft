@@ -1,9 +1,12 @@
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import { showError, showSuccess } from "../../../utils/toast";
+
 import {
   getErrorMessage,
   type ApplicationAnswer,
@@ -20,6 +23,10 @@ type JoinRequestsData = {
 type PendingAction = {
   request: JoinRequest;
   action: "approve" | "reject";
+};
+
+type JoinRequestsOutletContext = {
+  can: (permission: string) => boolean;
 };
 
 function normalizeApplicationAnswers(value: unknown): ApplicationAnswer[] {
@@ -48,7 +55,11 @@ function normalizeJoinRequests(value: unknown): JoinRequest[] {
 export function useJoinRequests() {
   const { serverId } = useParams<{ serverId: string }>();
   const { user } = useAuth();
+  const { can } = useOutletContext<JoinRequestsOutletContext>();
   const queryClient = useQueryClient();
+
+  const canApprove = can("join_requests.approve");
+  const canReject = can("join_requests.reject");
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
@@ -155,7 +166,10 @@ export function useJoinRequests() {
       )
       .subscribe((status) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.error("Join requests realtime subscription failed:", status);
+          console.error(
+            "Join requests realtime subscription failed:",
+            status,
+          );
         }
       });
 
@@ -231,10 +245,13 @@ export function useJoinRequests() {
     (request: JoinRequest, action: "approve" | "reject") => {
       if (processingId || request.status !== "pending") return;
 
+      if (action === "approve" && !canApprove) return;
+      if (action === "reject" && !canReject) return;
+
       setPendingAction({ request, action });
       setRejectionReason("");
     },
-    [processingId],
+    [processingId, canApprove, canReject],
   );
 
   const cancelActionConfirmation = useCallback(() => {
@@ -247,6 +264,16 @@ export function useJoinRequests() {
   const handleAction = useCallback(
     async (request: JoinRequest, action: "approve" | "reject") => {
       if (!serverId || !user?.id) return;
+
+      if (action === "approve" && !canApprove) {
+        showError("You don't have permission to approve join requests.");
+        return;
+      }
+
+      if (action === "reject" && !canReject) {
+        showError("You don't have permission to reject join requests.");
+        return;
+      }
 
       const operationContext = contextKey;
 
@@ -303,7 +330,7 @@ export function useJoinRequests() {
           if (rpcError) throw rpcError;
         }
 
-        void queryClient.invalidateQueries({ queryKey });
+        await queryClient.invalidateQueries({ queryKey });
 
         if (currentContextRef.current === operationContext) {
           setPendingAction(null);
@@ -331,6 +358,8 @@ export function useJoinRequests() {
     },
     [
       contextKey,
+      canApprove,
+      canReject,
       pendingAction,
       openActionConfirmation,
       rejectionReason,
@@ -364,6 +393,8 @@ export function useJoinRequests() {
     loadData,
     filteredRequests,
     stats,
+    canApprove,
+    canReject,
     handleAction,
   };
 }

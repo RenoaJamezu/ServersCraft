@@ -1,28 +1,37 @@
+
 import { Link } from "react-router-dom";
+import { ClipboardList } from "lucide-react";
+
 import JoinRequestList from "./components/JoinRequestList";
 import JoinRequestStats from "./components/JoinRequestStats";
 import { useJoinRequests } from "./hooks/useJoinRequests";
+
 import Skeleton from "../../components/ui/Skeleton";
 import PageError from "../../components/ui/PageError";
 import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 
 function JoinRequestsPageSkeleton() {
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
-      <div className="flex items-center gap-2">
-        <Skeleton className="h-3 w-16" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-3 w-28" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-3 w-24" />
-      </div>
-
-      <section className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-3">
-          <Skeleton className="h-8 w-44 sm:h-9 sm:w-52" />
-          <Skeleton className="h-4 w-72 max-w-full" />
+    <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
+      <div className="space-y-5 border-b border-zinc-800 pb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-24" />
         </div>
-      </section>
+
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-3">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-5 shrink-0 rounded" />
+              <Skeleton className="h-8 w-44 sm:h-9 sm:w-52" />
+            </div>
+            <Skeleton className="h-4 w-72 max-w-full" />
+          </div>
+        </div>
+      </div>
 
       <section
         aria-label="Loading join request statistics"
@@ -39,8 +48,8 @@ function JoinRequestsPageSkeleton() {
         ))}
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/30">
-        <div className="flex flex-col gap-3 border-b border-zinc-800 p-4">
+      <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+        <div className="flex flex-col gap-3 border-b border-zinc-800 p-4 sm:p-5">
           <Skeleton className="h-10 w-full rounded-lg sm:max-w-xs" />
 
           <div className="flex flex-wrap gap-2">
@@ -50,47 +59,34 @@ function JoinRequestsPageSkeleton() {
           </div>
         </div>
 
-        <div className="divide-y divide-zinc-800">
+        <div className="divide-y divide-zinc-800/70">
           {Array.from({ length: 3 }).map((_, index) => (
             <article key={index} className="p-4 sm:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-2">
-                  <Skeleton className="h-5 w-36" />
-                  <Skeleton className="h-3 w-52 max-w-full" />
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
+
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Skeleton className="h-5 w-36" />
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                    </div>
+
+                    <Skeleton className="h-3 w-52 max-w-full" />
+                    <Skeleton className="h-3 w-64 max-w-full" />
+                    <Skeleton className="h-3 w-3/4 max-w-full" />
+                  </div>
                 </div>
 
-                <Skeleton className="h-6 w-20 rounded-full" />
-              </div>
-
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Skeleton className="h-3 w-12" />
-                  <Skeleton className="h-4 w-32" />
+                <div className="flex justify-end sm:shrink-0">
+                  <Skeleton className="h-9 w-full rounded-lg sm:w-32" />
                 </div>
-
-                <div className="space-y-2">
-                  <Skeleton className="h-3 w-16" />
-                  <Skeleton className="h-4 w-36" />
-                </div>
-              </div>
-
-              {index !== 1 && (
-                <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-                  <Skeleton className="h-3 w-32" />
-                  <Skeleton className="mt-3 h-3 w-full" />
-                  <Skeleton className="mt-2 h-3 w-3/4" />
-                </div>
-              )}
-
-              <div className="mt-5 flex justify-end gap-2 border-t border-zinc-800 pt-4">
-                <Skeleton className="h-9 w-20 rounded-lg" />
-                <Skeleton className="h-9 w-36 rounded-lg" />
               </div>
             </article>
           ))}
         </div>
 
-        <div className="border-t border-zinc-800 px-4 py-3">
+        <div className="border-t border-zinc-800 px-4 py-3 sm:px-5">
           <Skeleton className="h-3 w-36" />
         </div>
       </section>
@@ -117,6 +113,8 @@ export default function JoinRequestsPage() {
     cancelActionConfirmation,
     filteredRequests,
     stats,
+    canApprove,
+    canReject,
     handleAction,
   } = useJoinRequests();
 
@@ -136,41 +134,55 @@ export default function JoinRequestsPage() {
 
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
-      >
-        <Link to="/dashboard" className="transition-colors hover:text-white">
-          Dashboard
-        </Link>
-
-        <span aria-hidden="true">/</span>
-
-        <Link
-          to={`/servers/${serverId}`}
-          className="transition-colors hover:text-white"
+      <div className="space-y-5">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
         >
-          {server.name}
-        </Link>
+          <Link
+            to="/dashboard"
+            className="transition hover:text-zinc-300"
+          >
+            Dashboard
+          </Link>
 
-        <span aria-hidden="true">/</span>
+          <span aria-hidden="true">/</span>
 
-        <span aria-current="page" className="text-zinc-300">
-          Join Requests
-        </span>
-      </nav>
+          <Link
+            to={`/servers/${server.id}`}
+            className="max-w-[220px] truncate transition hover:text-zinc-300"
+          >
+            {server.name}
+          </Link>
 
-      <section>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+          <span aria-hidden="true">/</span>
+
+          <span aria-current="page" className="text-zinc-300">
             Join Requests
-          </h1>
+          </span>
+        </nav>
 
-          <p className="mt-2 text-sm leading-6 text-zinc-400">
-            Review applications from players who want to join your server.
-          </p>
+        <div className="flex flex-col gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <ClipboardList
+                size={18}
+                aria-hidden="true"
+                className="shrink-0 text-emerald-400"
+              />
+
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+                Join Requests
+              </h1>
+            </div>
+
+            <p className="mt-2 text-sm leading-7 text-zinc-400">
+              Review player applications, inspect their full answers, and
+              manage requests to join {server.name}.
+            </p>
+          </div>
         </div>
-      </section>
+      </div>
 
       <JoinRequestStats stats={stats} />
 
@@ -180,6 +192,8 @@ export default function JoinRequestsPage() {
         processingId={processingId}
         pendingAction={pendingAction}
         rejectionReason={rejectionReason}
+        canApprove={canApprove}
+        canReject={canReject}
         onRejectionReasonChange={setRejectionReason}
         onCancelConfirmation={cancelActionConfirmation}
         onAction={handleAction}

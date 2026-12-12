@@ -1,3 +1,4 @@
+
 import type { ReportPeriod } from "../utils/reportHelpers";
 
 type ReportPeriodFilterProps = {
@@ -17,7 +18,7 @@ export default function ReportPeriodFilter({
   onChange,
 }: ReportPeriodFilterProps) {
   return (
-    <div className="w-full sm:w-48">
+    <div className="w-full min-w-0 sm:w-48 sm:shrink-0">
       <label htmlFor="report-period" className="sr-only">
         Report date range
       </label>
@@ -26,7 +27,7 @@ export default function ReportPeriodFilter({
         id="report-period"
         value={period}
         onChange={(event) => onChange(event.target.value as ReportPeriod)}
-        className="w-full cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-sm text-zinc-200 outline-none transition hover:border-zinc-700 focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 focus-visible:outline-none"
+        className="w-full cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-sm text-zinc-200 outline-none transition hover:border-zinc-700 focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 focus-visible:ring-2 focus-visible:ring-emerald-400/30"
       >
         {PERIOD_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>

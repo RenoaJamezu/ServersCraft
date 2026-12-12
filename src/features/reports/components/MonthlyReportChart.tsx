@@ -1,3 +1,4 @@
+
 import {
   formatMonthLabel,
   formatReportCurrency,
@@ -89,9 +90,8 @@ export default function MonthlyReportChart({
                   </p>
 
                   <p
-                    className={`text-xs font-medium tabular-nums ${
-                      report.profit >= 0 ? "text-emerald-400" : "text-red-400"
-                    }`}
+                    className={`text-xs font-medium tabular-nums ${report.profit >= 0 ? "text-emerald-400" : "text-red-400"
+                      }`}
                   >
                     Net: {formatReportCurrency(report.profit, currencyCode)}
                   </p>
@@ -107,6 +107,10 @@ export default function MonthlyReportChart({
                       aria-valuemin={0}
                       aria-valuemax={maxValue}
                       aria-valuenow={incomeValue}
+                      aria-valuetext={formatReportCurrency(
+                        report.income,
+                        currencyCode,
+                      )}
                       className="h-3 min-w-0 overflow-hidden rounded-full bg-zinc-800"
                     >
                       <div
@@ -131,6 +135,10 @@ export default function MonthlyReportChart({
                       aria-valuemin={0}
                       aria-valuemax={maxValue}
                       aria-valuenow={expenseValue}
+                      aria-valuetext={formatReportCurrency(
+                        report.expenses,
+                        currencyCode,
+                      )}
                       className="h-3 min-w-0 overflow-hidden rounded-full bg-zinc-800"
                     >
                       <div

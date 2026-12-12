@@ -1,169 +1,108 @@
-import { Check, Clock, X } from "lucide-react";
+
+import {
+  Clock3,
+  Eye,
+  MessageSquareText,
+} from "lucide-react";
+
 import {
   formatDate,
   statusClasses,
-  type ApplicationAnswer,
   type JoinRequest,
 } from "../utils/joinRequestHelpers";
 
 type JoinRequestCardProps = {
   request: JoinRequest;
-  processingId: string | null;
-  onAction: (request: JoinRequest, action: "approve" | "reject") => void;
+  onViewDetails: (request: JoinRequest) => void;
 };
-
-function formatAnswer(answer: ApplicationAnswer): string {
-  if (answer.answer === null || answer.answer === "") {
-    return "Not answered";
-  }
-
-  if (typeof answer.answer === "boolean") {
-    return answer.answer ? "Yes" : "No";
-  }
-
-  if (Array.isArray(answer.answer)) {
-    return answer.answer.length > 0 ? answer.answer.join(", ") : "Not answered";
-  }
-
-  return answer.answer;
-}
-
-function ApplicationAnswers({ answers }: { answers: ApplicationAnswer[] }) {
-  if (answers.length === 0) return null;
-
-  return (
-    <section className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/70 p-4">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
-        Custom application answers
-      </h3>
-
-      <div className="mt-4 space-y-4">
-        {answers.map((answer) => (
-          <div
-            key={answer.question_id}
-            className="border-b border-zinc-800/80 pb-4 last:border-0 last:pb-0"
-          >
-            <p className="text-sm font-medium text-zinc-200">
-              {answer.prompt}
-              {answer.is_required && (
-                <span className="ml-1 text-red-400" aria-label="Required">
-                  *
-                </span>
-              )}
-            </p>
-
-            {answer.description && (
-              <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-zinc-500">
-                {answer.description}
-              </p>
-            )}
-
-            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-300">
-              {formatAnswer(answer)}
-            </p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 export default function JoinRequestCard({
   request,
-  processingId,
-  onAction,
+  onViewDetails,
 }: JoinRequestCardProps) {
-  const isDisabled = processingId !== null;
+  const answerCount = request.application_answers?.length ?? 0;
 
   return (
-    <article className="p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="break-all text-base font-semibold text-zinc-100">
-            {request.minecraft_username}
-          </h2>
+    <article className="p-4 transition-colors hover:bg-zinc-800/10 sm:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/10 text-sm font-semibold text-emerald-400">
+            {request.minecraft_username.charAt(0).toUpperCase()}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="break-all text-sm font-semibold text-zinc-100 sm:text-base">
+                {request.minecraft_username}
+              </h2>
+
+              <span
+                aria-label={`Status: ${request.status}`}
+                className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${statusClasses(request.status)}`}
+              >
+                {request.status}
+              </span>
+            </div>
+
+            <p className="mt-1 text-xs text-zinc-500">
+              Applied {formatDate(request.created_at)}
+            </p>
+
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-400">
+              <span className="min-w-0 break-all">
+                <span className="text-zinc-600">Discord:</span>{" "}
+                {request.discord_username || "Not provided"}
+              </span>
+
+              <span className="inline-flex items-center gap-1.5">
+                <MessageSquareText
+                  size={13}
+                  className="text-zinc-500"
+                  aria-hidden="true"
+                />
+                {answerCount} custom {answerCount === 1 ? "answer" : "answers"}
+              </span>
+
+              {request.reviewed_at && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock3
+                    size={13}
+                    className="text-zinc-500"
+                    aria-hidden="true"
+                  />
+                  Reviewed {formatDate(request.reviewed_at)}
+                </span>
+              )}
+            </div>
+
+            {request.message && (
+              <p className="mt-3 line-clamp-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-400">
+                {request.message}
+              </p>
+            )}
+
+            {request.status === "rejected" && request.rejection_reason && (
+              <p className="mt-3 line-clamp-2 text-xs leading-5 text-red-400/80">
+                <span className="font-medium text-red-400">
+                  Rejection reason:
+                </span>{" "}
+                {request.rejection_reason}
+              </p>
+            )}
+          </div>
         </div>
 
-        <span
-          aria-label={`Status: ${request.status}`}
-          className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${statusClasses(request.status)}`}
-        >
-          {request.status}
-        </span>
-      </div>
-
-      <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-        <div>
-          <p className="text-xs text-zinc-500">Discord</p>
-          <p className="mt-1 break-words text-zinc-300">
-            {request.discord_username || "Not provided"}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs text-zinc-500">Submitted</p>
-          <p className="mt-1 flex items-center gap-1.5 text-zinc-300">
-            <Clock
-              size={14}
-              aria-hidden="true"
-              className="shrink-0 text-zinc-500"
-            />
-            {formatDate(request.created_at)}
-          </p>
-        </div>
-      </div>
-
-      {request.message && (
-        <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-          <p className="text-xs font-medium text-zinc-500">
-            Application message
-          </p>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-300">
-            {request.message}
-          </p>
-        </div>
-      )}
-
-      <ApplicationAnswers answers={request.application_answers ?? []} />
-
-      {request.status === "rejected" && request.rejection_reason && (
-        <div className="mt-4 rounded-lg border border-red-500/20 bg-red-500/5 p-3">
-          <p className="text-xs font-medium text-red-400">Rejection reason</p>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-300">
-            {request.rejection_reason}
-          </p>
-        </div>
-      )}
-
-      {request.reviewed_at && (
-        <p className="mt-3 text-xs text-zinc-500">
-          Reviewed {formatDate(request.reviewed_at)}
-        </p>
-      )}
-
-      {request.status === "pending" && (
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-zinc-800 pt-4">
+        <div className="flex shrink-0 sm:justify-end">
           <button
             type="button"
-            disabled={isDisabled}
-            onClick={() => onAction(request, "reject")}
-            className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => onViewDetails(request)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-xs font-medium text-zinc-300 transition hover:border-emerald-400/30 hover:bg-emerald-400/5 hover:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 sm:w-auto"
           >
-            <X size={14} aria-hidden="true" />
-            Reject
-          </button>
-
-          <button
-            type="button"
-            disabled={isDisabled}
-            onClick={() => onAction(request, "approve")}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Check size={14} aria-hidden="true" />
-            Approve application
+            <Eye size={14} aria-hidden="true" />
+            View application
           </button>
         </div>
-      )}
+      </div>
     </article>
   );
 }

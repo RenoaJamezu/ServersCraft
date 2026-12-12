@@ -68,7 +68,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   reports: ["reports.view"],
   staff: ["staff.view"],
   memberships: ["membership_administration.view"],
-  offers: ["offers.view", "offers.manage"],
+  offers: ["offers.view"],
   settings: ["server.settings.view"],
 };
 
@@ -91,15 +91,22 @@ export default function AppLayout() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [server, setServer] = useState<ServerSummary | null>(null);
+  const [loadedServerId, setLoadedServerId] = useState<string | null>(null);
   const [serverLoading, setServerLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const [permissions, setPermissions] = useState<string[]>([]);
+  const [permissionsServerId, setPermissionsServerId] = useState<
+    string | null
+  >(null);
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsError, setPermissionsError] = useState<string | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
 
   const [hasPlayerMembership, setHasPlayerMembership] = useState(false);
+  const [playerMembershipServerId, setPlayerMembershipServerId] = useState<
+    string | null
+  >(null);
   const [playerMembershipLoading, setPlayerMembershipLoading] = useState(false);
   const [playerMembershipError, setPlayerMembershipError] = useState<
     string | null
@@ -119,12 +126,17 @@ export default function AppLayout() {
 
     async function loadServer() {
       setServer(null);
+      setLoadedServerId(null);
       setServerError(null);
+
       setPermissions([]);
+      setPermissionsServerId(null);
       setPermissionsError(null);
       setPermissionsLoading(false);
       setIsPlatformAdmin(false);
+
       setHasPlayerMembership(false);
+      setPlayerMembershipServerId(null);
       setPlayerMembershipError(null);
       setPlayerMembershipLoading(false);
 
@@ -158,6 +170,7 @@ export default function AppLayout() {
         }
 
         setServer(data);
+        setLoadedServerId(data.id);
       } catch (error) {
         if (!cancelled) {
           console.error("Unable to load server navigation:", error);
@@ -177,19 +190,23 @@ export default function AppLayout() {
     };
   }, [serverId, user?.id]);
 
+  const isCurrentServerReady = Boolean(
+    serverId && server && server.id === serverId && loadedServerId === serverId,
+  );
+
   const isServerOwner = Boolean(
     user?.id &&
-    server &&
-    server.id === serverId &&
-    server.owner_user_id === user.id,
+    isCurrentServerReady &&
+    server?.owner_user_id === user.id,
   );
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadPlayerMembership() {
-      if (!serverId || !user?.id || !server || server.id !== serverId) {
+      if (!serverId || !user?.id || !isCurrentServerReady || !server) {
         setHasPlayerMembership(false);
+        setPlayerMembershipServerId(null);
         setPlayerMembershipLoading(false);
         setPlayerMembershipError(null);
         return;
@@ -197,12 +214,14 @@ export default function AppLayout() {
 
       if (server.owner_user_id === user.id) {
         setHasPlayerMembership(false);
+        setPlayerMembershipServerId(serverId);
         setPlayerMembershipLoading(false);
         setPlayerMembershipError(null);
         return;
       }
 
       setPlayerMembershipLoading(true);
+      setPlayerMembershipServerId(null);
       setPlayerMembershipError(null);
       setHasPlayerMembership(false);
 
@@ -227,6 +246,7 @@ export default function AppLayout() {
         const player = data as PlayerMembershipRecord | null;
 
         setHasPlayerMembership(Boolean(player && player.status !== "banned"));
+        setPlayerMembershipServerId(serverId);
       } catch (error) {
         if (cancelled) return;
 
@@ -246,10 +266,16 @@ export default function AppLayout() {
     return () => {
       cancelled = true;
     };
-  }, [serverId, server?.id, server?.owner_user_id, user?.id]);
+  }, [
+    serverId,
+    isCurrentServerReady,
+    server?.id,
+    server?.owner_user_id,
+    user?.id,
+  ]);
 
   useEffect(() => {
-    if (!serverId || !user?.id || !server || server.id !== serverId) return;
+    if (!serverId || !user?.id || !isCurrentServerReady) return;
 
     let cancelled = false;
 
@@ -278,6 +304,7 @@ export default function AppLayout() {
           }
 
           setPlayerMembershipLoading(true);
+          setPlayerMembershipServerId(null);
           setPlayerMembershipError(null);
 
           try {
@@ -302,6 +329,7 @@ export default function AppLayout() {
               setHasPlayerMembership(
                 Boolean(player && player.status !== "banned"),
               );
+              setPlayerMembershipServerId(serverId);
             }
           } catch (error) {
             if (cancelled) return;
@@ -328,20 +356,19 @@ export default function AppLayout() {
       cancelled = true;
       void supabase.removeChannel(channel);
     };
-  }, [serverId, server?.id, user?.id]);
+  }, [serverId, isCurrentServerReady, user?.id]);
 
   useEffect(() => {
     let active = true;
     let requestId = 0;
 
     async function refreshPermissions() {
-      if (!serverId || !user?.id || !server || server.id !== serverId) {
-        return;
-      }
+      if (!serverId || !user?.id || !isCurrentServerReady) return;
 
       const currentRequestId = ++requestId;
 
       setPermissionsLoading(true);
+      setPermissionsServerId(null);
       setPermissionsError(null);
 
       try {
@@ -382,6 +409,7 @@ export default function AppLayout() {
         setPermissions(
           rows.map((permission) => permission.permission_key),
         );
+        setPermissionsServerId(serverId);
       } catch (error) {
         if (!active || currentRequestId !== requestId) return;
 
@@ -396,8 +424,9 @@ export default function AppLayout() {
       }
     }
 
-    if (!serverId || !user?.id || !server || server.id !== serverId) {
+    if (!serverId || !user?.id || !isCurrentServerReady) {
       setPermissions([]);
+      setPermissionsServerId(null);
       setPermissionsLoading(false);
       setPermissionsError(null);
       setIsPlatformAdmin(false);
@@ -408,8 +437,9 @@ export default function AppLayout() {
       };
     }
 
-    if (server.owner_user_id === user.id) {
+    if (isServerOwner) {
       setPermissions([]);
+      setPermissionsServerId(null);
       setPermissionsLoading(false);
       setPermissionsError(null);
       setIsPlatformAdmin(false);
@@ -458,14 +488,20 @@ export default function AppLayout() {
       requestId++;
       void supabase.removeChannel(channel);
     };
-  }, [serverId, server?.id, server?.owner_user_id, user?.id]);
+  }, [serverId, user?.id, isCurrentServerReady, isServerOwner]);
 
+  const currentPermissions =
+    permissionsServerId === serverId ? permissions : [];
+
+  const currentIsPlatformAdmin =
+    permissionsServerId === serverId && isPlatformAdmin;
+
+  // get_server_permissions returns effective permissions,
+  // including inherited view permissions.
   const can = (permission: string) =>
     isServerOwner ||
-    (permission === "server.settings.view" && isPlatformAdmin) ||
-    permissions.includes(permission) ||
-    (permission === "server.settings.view" &&
-      permissions.includes("server.settings.manage"));
+    (permission === "server.settings.view" && currentIsPlatformAdmin) ||
+    currentPermissions.includes(permission);
 
   const isDashboard = location.pathname === "/dashboard";
   const isAccountSettings = location.pathname === "/account/settings";
@@ -477,6 +513,7 @@ export default function AppLayout() {
   const isJoinRequestsPage = location.pathname.endsWith("/join-requests");
   const isStaffPage = location.pathname.endsWith("/staff");
   const isOffersPage = location.pathname.endsWith("/offers");
+  const isSettingsPage = location.pathname.endsWith("/settings");
   const isMembershipPage = location.pathname.endsWith("/membership");
   const isMembershipAdministrationPage =
     location.pathname.endsWith("/memberships");
@@ -503,7 +540,14 @@ export default function AppLayout() {
     isServerOwner || can("membership.view") || hasPlayerMembership;
 
   const isMembershipLoading = Boolean(
-    isMembershipPage && serverId && (serverLoading || playerMembershipLoading),
+    isMembershipPage &&
+    serverId &&
+    (!isCurrentServerReady ||
+      serverLoading ||
+      playerMembershipLoading ||
+      (!playerMembershipError &&
+        playerMembershipServerId !== serverId &&
+        !isServerOwner)),
   );
 
   const isMembershipError = Boolean(
@@ -511,7 +555,13 @@ export default function AppLayout() {
   );
 
   const isPlayerPageLoading = Boolean(
-    isPlayerOnlyPage && serverId && (serverLoading || playerMembershipLoading),
+    isPlayerOnlyPage &&
+    serverId &&
+    (!isCurrentServerReady ||
+      serverLoading ||
+      playerMembershipLoading ||
+      (!playerMembershipError &&
+        playerMembershipServerId !== serverId)),
   );
 
   const isPlayerPageError = Boolean(
@@ -656,7 +706,11 @@ export default function AppLayout() {
   const isPermissionProtectedPage = Boolean(serverId && activeProtectedPage);
 
   const isPermissionLoading =
-    isPermissionProtectedPage && (serverLoading || permissionsLoading);
+    isPermissionProtectedPage &&
+    (!isCurrentServerReady ||
+      serverLoading ||
+      (!isServerOwner && !permissionsError && permissionsServerId !== serverId) ||
+      permissionsLoading);
 
   const isPermissionError =
     isPermissionProtectedPage && (serverError || permissionsError);
@@ -681,17 +735,19 @@ export default function AppLayout() {
                     ? "Staff"
                     : isOffersPage
                       ? "Offers"
-                      : isMembershipAdministrationPage
-                        ? "Membership Administration"
-                        : isMembershipPage
-                          ? "Membership"
-                          : activePlayerPage === "available-offers"
-                            ? "Available Offers"
-                            : activePlayerPage === "purchases"
-                              ? "My Purchases"
-                              : activePlayerPage === "payment-history"
-                                ? "Payment History"
-                                : server?.name || "Server workspace";
+                      : isSettingsPage
+                        ? "Server Settings"
+                        : isMembershipAdministrationPage
+                          ? "Membership Administration"
+                          : isMembershipPage
+                            ? "Membership"
+                            : activePlayerPage === "available-offers"
+                              ? "Available Offers"
+                              : activePlayerPage === "purchases"
+                                ? "My Purchases"
+                                : activePlayerPage === "payment-history"
+                                  ? "Payment History"
+                                  : server?.name || "Server workspace";
 
   const subtitle = isDashboard
     ? "Manage your Minecraft communities"
@@ -705,6 +761,7 @@ export default function AppLayout() {
         isJoinRequestsPage ||
         isStaffPage ||
         isOffersPage ||
+        isSettingsPage ||
         isMembershipAdministrationPage
         ? server?.name || "Server management"
         : isMembershipPage || isPlayerOnlyPage
@@ -717,9 +774,11 @@ export default function AppLayout() {
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         isServerOwner={isServerOwner}
-        isPlatformAdmin={isPlatformAdmin}
-        hasPlayerMembership={hasPlayerMembership}
-        permissions={permissions}
+        isPlatformAdmin={currentIsPlatformAdmin}
+        hasPlayerMembership={
+          playerMembershipServerId === serverId && hasPlayerMembership
+        }
+        permissions={currentPermissions}
         showJoinRequestsNotification={showJoinRequestsNotification}
         showPaymentsNotification={showPaymentsNotification}
       />

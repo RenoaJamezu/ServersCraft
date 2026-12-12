@@ -1,8 +1,11 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Wallet,
   XCircle,
@@ -20,23 +23,31 @@ import ReceiptModal from "./components/ReceiptModal";
 import { usePayments } from "./hooks/usePayments";
 import { formatPaymentMoney, type PaymentRecord } from "./utils/paymentHelpers";
 
+const PAGE_SIZE = 8;
+
 function PaymentsPageSkeleton() {
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
-      <div className="flex items-center gap-2">
-        <Skeleton className="h-3 w-16" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-3 w-28" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-3 w-16" />
-      </div>
+    <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
+      <div className="space-y-5">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+        >
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-16" />
+        </nav>
 
-      <section>
-        <div>
-          <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
+        <div className="border-b border-zinc-800 pb-6">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-[18px] w-[18px] rounded" />
+            <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
+          </div>
           <Skeleton className="mt-3 h-4 w-72 max-w-full" />
         </div>
-      </section>
+      </div>
 
       <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5 space-y-2">
@@ -141,7 +152,7 @@ function getApprovalDescription(
 
     case "perk":
     case "product":
-      return `${paymentSummary} for ${offerName}? Approval records the purchase as pending fulfillment.`;
+      return `${paymentSummary} for ${offerName}? Approval confirms the purchase as fulfilled.`;
 
     case "membership":
       return `${paymentSummary} for ${offerName}? Approval updates the player's membership coverage and payment status.`;
@@ -156,13 +167,12 @@ export default function PaymentsPage() {
 
   const [paymentToApprove, setPaymentToApprove] =
     useState<PaymentRecord | null>(null);
-  const [paymentToReject, setPaymentToReject] = useState<PaymentRecord | null>(
-    null,
-  );
-  const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(
-    null,
-  );
+  const [paymentToReject, setPaymentToReject] =
+    useState<PaymentRecord | null>(null);
+  const [selectedPayment, setSelectedPayment] =
+    useState<PaymentRecord | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [page, setPage] = useState(1);
 
   const {
     server,
@@ -186,6 +196,20 @@ export default function PaymentsPage() {
     handleReview,
     handleViewReceipt,
   } = usePayments();
+
+  const totalPages = Math.ceil(filteredPayments.length / PAGE_SIZE);
+  const safePage = Math.min(page, Math.max(totalPages, 1));
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginatedPayments = filteredPayments.slice(
+    startIndex,
+    startIndex + PAGE_SIZE,
+  );
+
+  useEffect(() => {
+    if (page !== safePage) {
+      setPage(safePage);
+    }
+  }, [page, safePage]);
 
   const isApproving = Boolean(
     paymentToApprove && busyPaymentId === paymentToApprove.id,
@@ -271,34 +295,40 @@ export default function PaymentsPage() {
     );
   }
 
+  const firstItem = filteredPayments.length > 0 ? startIndex + 1 : 0;
+  const lastItem = Math.min(startIndex + PAGE_SIZE, filteredPayments.length);
+
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
-      >
-        <Link to="/dashboard" className="transition hover:text-zinc-200">
-          Dashboard
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="text-zinc-300">{server.name}</span>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-zinc-300">
-          Payments
-        </span>
-      </nav>
-
-      <section>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+      <div className="space-y-5">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+        >
+          <Link to="/dashboard" className="transition hover:text-zinc-300">
+            Dashboard
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span className="text-zinc-300">{server.name}</span>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="text-zinc-300">
             Payments
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-zinc-400">
+          </span>
+        </nav>
+
+        <div className="border-b border-zinc-800 pb-6">
+          <div className="flex items-center gap-2">
+            <Wallet size={18} className="shrink-0 text-emerald-400" />
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              Payments
+            </h1>
+          </div>
+          <p className="mt-2 text-sm leading-7 text-zinc-400">
             Review and manage player payments for memberships, subscriptions,
             perks, and products in {server.name}.
           </p>
         </div>
-      </section>
+      </div>
 
       {error && (
         <div>
@@ -377,8 +407,12 @@ export default function PaymentsPage() {
         />
 
         {filteredPayments.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 px-5 py-12 text-center">
-            <Wallet size={28} className="mx-auto text-zinc-600" />
+          <div className="mt-4 rounded-xl border border-dashed border-zinc-800 bg-zinc-900/40 px-5 py-12 text-center">
+            <Wallet
+              size={28}
+              aria-hidden="true"
+              className="mx-auto text-zinc-600"
+            />
             <h3 className="mt-4 text-base font-semibold text-zinc-100">
               No payments found
             </h3>
@@ -392,7 +426,7 @@ export default function PaymentsPage() {
           </div>
         ) : (
           <div className="mt-4 space-y-4">
-            {filteredPayments.map((payment) => (
+            {paginatedPayments.map((payment) => (
               <PaymentRecordCard
                 key={payment.id}
                 payment={payment}
@@ -421,6 +455,57 @@ export default function PaymentsPage() {
                 onViewDetails={openPaymentDetails}
               />
             ))}
+
+            {totalPages > 1 && (
+              <div className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <p className="text-xs text-zinc-500">
+                  Showing{" "}
+                  <span className="font-medium tabular-nums text-zinc-300">
+                    {firstItem}–{lastItem}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-medium tabular-nums text-zinc-300">
+                    {filteredPayments.length}
+                  </span>{" "}
+                  payments
+                </p>
+
+                <div className="flex items-center justify-between gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPage((current) => Math.max(1, current - 1))
+                    }
+                    disabled={safePage === 1}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft size={14} aria-hidden="true" />
+                    Previous
+                  </button>
+
+                  <span
+                    aria-live="polite"
+                    className="min-w-[76px] text-center text-xs tabular-nums text-zinc-500"
+                  >
+                    Page {safePage} of {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPage((current) =>
+                        Math.min(totalPages, current + 1),
+                      )
+                    }
+                    disabled={safePage === totalPages}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Next
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -431,8 +516,8 @@ export default function PaymentsPage() {
           description={getApprovalDescription(
             paymentToApprove,
             getPlayer(paymentToApprove)?.minecraft_username ||
-              paymentToApprove.player_minecraft_username_snapshot ||
-              "this player",
+            paymentToApprove.player_minecraft_username_snapshot ||
+            "this player",
             server.currency_code || "PHP",
           )}
           confirmLabel="Confirm approval"
@@ -447,14 +532,13 @@ export default function PaymentsPage() {
       {paymentToReject && (
         <ConfirmDialog
           title="Reject payment"
-          description={`You're rejecting ${
-            getPlayer(paymentToReject)?.minecraft_username ||
+          description={`You're rejecting ${getPlayer(paymentToReject)?.minecraft_username ||
             paymentToReject.player_minecraft_username_snapshot ||
             "this player"
-          }'s payment of ${formatPaymentMoney(
-            Number(paymentToReject.amount),
-            server.currency_code || "PHP",
-          )}. The player will receive your reason.`}
+            }'s payment of ${formatPaymentMoney(
+              Number(paymentToReject.amount),
+              server.currency_code || "PHP",
+            )}. The player will receive your reason.`}
           confirmLabel="Confirm rejection"
           variant="danger"
           icon={AlertTriangle}

@@ -1,6 +1,15 @@
+
 import { useCallback, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CircleAlert, Plus, Search, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  CircleAlert,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
 
 import { Button, Input } from "../../components/ui";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -20,84 +29,109 @@ import {
 
 function PlayersPageSkeleton() {
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
-      <div className="flex items-center gap-2">
-        <Skeleton className="h-3 w-16" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-3 w-28" />
-        <Skeleton className="h-3 w-2" />
-        <Skeleton className="h-3 w-12" />
+    <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
+      <div className="space-y-5 border-b border-zinc-800 pb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-3 w-2" />
+          <Skeleton className="h-3 w-12" />
+        </div>
+
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-3">
+            <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
+            <Skeleton className="h-4 w-72 max-w-full" />
+          </div>
+          <Skeleton className="h-10 w-32 shrink-0 rounded-lg" />
+        </div>
       </div>
 
-      <section className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Skeleton className="h-8 w-36 sm:h-9 sm:w-44" />
-          <Skeleton className="mt-3 h-4 w-64 max-w-full" />
-        </div>
-
-        <Skeleton className="h-10 w-32 rounded-lg" />
-      </section>
-
-      <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/30">
-        <div className="border-b border-zinc-800 p-4">
-          <Skeleton className="h-10 w-full rounded-lg sm:max-w-xs" />
-        </div>
-
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-zinc-900/70">
-              <tr>
-                {["w-32", "w-32", "w-14", "w-14", "w-20"].map(
-                  (width, index) => (
-                    <th key={index} className="px-5 py-3.5">
-                      <Skeleton className={`h-3 ${width}`} />
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-
-            <tbody>
-              {Array.from({ length: 5 }).map((_, index) => (
-                <tr key={index} className="border-t border-zinc-800">
-                  <td className="px-5 py-4">
-                    <Skeleton className="h-4 w-28" />
-                  </td>
-                  <td className="px-5 py-4">
-                    <Skeleton className="h-3 w-24" />
-                  </td>
-                  <td className="px-5 py-4">
-                    <Skeleton className="h-3 w-20" />
-                  </td>
-                  <td className="px-5 py-4">
-                    <Skeleton className="h-3 w-36" />
-                  </td>
-                  <td className="px-5 py-4 text-right">
-                    <Skeleton className="ml-auto h-8 w-14 rounded-lg" />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="divide-y divide-zinc-800 md:hidden">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="flex items-start gap-3 p-4">
-              <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
-              <div className="min-w-0 flex-1">
+      <section>
+        <Skeleton className="mb-4 h-4 w-32" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <div
+              key={index}
+              className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
+            >
+              <div className="flex items-center justify-between gap-3">
                 <Skeleton className="h-4 w-28" />
-                <Skeleton className="mt-2 h-3 w-32 max-w-full" />
-                <Skeleton className="mt-2 h-3 w-28" />
-                <Skeleton className="mt-3 h-3 w-40 max-w-full" />
-                <Skeleton className="mt-3 h-8 w-20 rounded-lg" />
+                <Skeleton className="h-9 w-9 rounded-lg" />
               </div>
+              <Skeleton className="mt-4 h-8 w-14" />
+              <Skeleton className="mt-3 h-3 w-40 max-w-full" />
             </div>
           ))}
         </div>
+      </section>
 
-        <div className="border-t border-zinc-800 px-4 py-3">
-          <Skeleton className="h-3 w-36" />
+      <section>
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-4 w-52 max-w-full" />
+          </div>
+          <Skeleton className="h-10 w-full rounded-lg sm:max-w-xs" />
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-zinc-900/70">
+                <tr>
+                  {["w-32", "w-32", "w-14", "w-14", "w-20"].map(
+                    (width, index) => (
+                      <th key={index} className="px-5 py-3.5">
+                        <Skeleton className={`h-3 ${width}`} />
+                      </th>
+                    ),
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <tr key={index} className="border-t border-zinc-800/70">
+                    <td className="px-5 py-4">
+                      <Skeleton className="h-4 w-28" />
+                    </td>
+                    <td className="px-5 py-4">
+                      <Skeleton className="h-3 w-24" />
+                    </td>
+                    <td className="px-5 py-4">
+                      <Skeleton className="h-3 w-20" />
+                    </td>
+                    <td className="px-5 py-4">
+                      <Skeleton className="h-3 w-36" />
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <Skeleton className="ml-auto h-8 w-14 rounded-lg" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="divide-y divide-zinc-800/70 md:hidden">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="flex items-start gap-3 p-4">
+                <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="mt-2 h-3 w-32 max-w-full" />
+                  <Skeleton className="mt-2 h-3 w-28" />
+                  <Skeleton className="mt-3 h-3 w-40 max-w-full" />
+                  <Skeleton className="mt-3 h-8 w-20 rounded-lg" />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="border-t border-zinc-800 px-4 py-3">
+            <Skeleton className="h-3 w-36" />
+          </div>
         </div>
       </section>
     </div>
@@ -124,6 +158,8 @@ export default function PlayersPage() {
     server,
     players,
     filteredPlayers,
+    canCreate,
+    canUpdate,
     canDelete,
     loading,
     error,
@@ -133,6 +169,8 @@ export default function PlayersPage() {
   } = usePlayers(serverId, search);
 
   function openCreateModal() {
+    if (!canCreate) return;
+
     setEditingPlayer(null);
     setForm(createInitialFormValues());
     setFormError("");
@@ -140,6 +178,8 @@ export default function PlayersPage() {
   }
 
   function openEditModal(player: PlayerRecord) {
+    if (!canUpdate) return;
+
     setEditingPlayer(player);
     setForm({
       minecraft_username: player.minecraft_username,
@@ -174,6 +214,11 @@ export default function PlayersPage() {
 
     if (!serverId) {
       setFormError("Invalid server address.");
+      return;
+    }
+
+    if (editingPlayer ? !canUpdate : !canCreate) {
+      setFormError("You don't have permission to perform this action.");
       return;
     }
 
@@ -268,7 +313,9 @@ export default function PlayersPage() {
         <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 text-center sm:p-7">
           <CircleAlert className="mx-auto text-red-400" size={28} />
 
-          <h1 className="mt-4 text-lg font-semibold">Unable to load players</h1>
+          <h1 className="mt-4 text-lg font-semibold text-zinc-100">
+            Unable to load players
+          </h1>
 
           <p className="mt-2 text-sm leading-6 text-zinc-400">
             {error || "This server is unavailable."}
@@ -296,68 +343,154 @@ export default function PlayersPage() {
     );
   }
 
+  const hasManagementAccess = canCreate || canUpdate || canDelete;
+
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
-      >
-        <Link to="/dashboard" className="transition hover:text-white">
-          Dashboard
-        </Link>
-        <span aria-hidden="true">/</span>
-        <Link
-          to={`/servers/${serverId}`}
-          className="transition hover:text-white"
-        >
-          {server.name}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-zinc-300">
-          Players
-        </span>
-      </nav>
+    <>
+      <div className={NARROW_PAGE_CLASS_NAME}>
+        <div className="space-y-5 border-b border-zinc-800 pb-6">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+          >
+            <Link
+              to="/dashboard"
+              className="transition hover:text-zinc-300"
+            >
+              Dashboard
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link
+              to={`/servers/${serverId}`}
+              className="max-w-[220px] truncate transition hover:text-zinc-300"
+            >
+              {server.name}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page" className="text-zinc-300">
+              Players
+            </span>
+          </nav>
 
-      <section className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Players
-          </h1>
-          <p className="mt-2 text-sm text-zinc-400">
-            Manage the Minecraft players in your server.
-          </p>
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <Users
+                  size={18}
+                  aria-hidden="true"
+                  className="shrink-0 text-emerald-400"
+                />
+                <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+                  Players
+                </h1>
+              </div>
+
+              <p className="mt-2 text-sm leading-7 text-zinc-400">
+                Manage the Minecraft players registered on {server.name}.
+              </p>
+            </div>
+
+            {canCreate && (
+              <Button
+                type="button"
+                onClick={openCreateModal}
+                leftIcon={<Plus size={17} />}
+                className="shrink-0"
+              >
+                Add player
+              </Button>
+            )}
+          </div>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreateModal}
-          leftIcon={<Plus size={17} />}
-        >
-          Add player
-        </Button>
-      </section>
+        <section>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-zinc-200">
+              Player overview
+            </h2>
+          </div>
 
-      <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/30">
-        <div className="border-b border-zinc-800 p-4">
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search players..."
-            aria-label="Search players"
-            leftIcon={<Search size={17} />}
-            containerClassName="w-full sm:max-w-xs"
-          />
-        </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-zinc-400">
+                  Total players
+                </p>
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-300">
+                  <Users size={17} aria-hidden="true" />
+                </div>
+              </div>
 
-        <PlayerTable
-          players={filteredPlayers}
-          totalPlayers={players.length}
-          canDelete={canDelete}
-          onAdd={openCreateModal}
-          onEdit={openEditModal}
-          onDelete={setDeletingPlayer}
-        />
-      </section>
+              <p className="mt-4 text-2xl font-semibold tabular-nums text-zinc-100">
+                {players.length}
+              </p>
+
+              <p className="mt-2 text-xs text-zinc-500">
+                Registered players on this server
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-zinc-400">
+                  Your access
+                </p>
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-400/20 bg-emerald-400/10 text-emerald-400">
+                  <ShieldCheck size={17} aria-hidden="true" />
+                </div>
+              </div>
+
+              <p className="mt-4 text-lg font-semibold text-zinc-100">
+                {hasManagementAccess ? "Player management" : "View only"}
+              </p>
+
+              <p className="mt-2 text-xs text-zinc-500">
+                {hasManagementAccess
+                  ? "You have access to one or more player actions"
+                  : "You can view the player directory"}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold text-zinc-100">
+                Player directory
+              </h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                {filteredPlayers.length === players.length
+                  ? `${players.length} registered ${players.length === 1 ? "player" : "players"
+                  }`
+                  : `${filteredPlayers.length} of ${players.length} players`}
+              </p>
+            </div>
+
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search players..."
+              aria-label="Search players"
+              leftIcon={<Search size={17} />}
+              containerClassName="w-full sm:max-w-xs"
+            />
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+            <PlayerTable
+              players={filteredPlayers}
+              totalPlayers={players.length}
+              canCreate={canCreate}
+              canUpdate={canUpdate}
+              canDelete={canDelete}
+              onAdd={openCreateModal}
+              onEdit={openEditModal}
+              onDelete={setDeletingPlayer}
+            />
+          </div>
+        </section>
+      </div>
 
       {modalOpen && (
         <PlayerDialog
@@ -386,6 +519,6 @@ export default function PlayersPage() {
           onConfirm={handleDeletePlayer}
         />
       )}
-    </div>
+    </>
   );
 }

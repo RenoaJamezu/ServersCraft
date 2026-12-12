@@ -1,3 +1,4 @@
+
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { Package, Plus } from "lucide-react";
@@ -37,22 +38,33 @@ type AppLayoutContext = {
 
 function OffersPageSkeleton() {
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
-      <div>
-        <div className="mb-3 flex items-center gap-2">
+    <div className={NARROW_PAGE_CLASS_NAME} aria-busy="true">
+      <div className="space-y-5">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+        >
           <Skeleton className="h-3 w-16" />
           <Skeleton className="h-3 w-2" />
           <Skeleton className="h-3 w-28" />
           <Skeleton className="h-3 w-2" />
           <Skeleton className="h-3 w-16" />
-        </div>
+        </nav>
 
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-8 w-40" />
-            <Skeleton className="h-4 w-full max-w-md" />
+        <div className="flex flex-col gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <Package
+                size={18}
+                aria-hidden="true"
+                className="shrink-0 text-emerald-400"
+              />
+              <Skeleton className="h-8 w-32" />
+            </div>
+            <Skeleton className="mt-3 h-4 w-full max-w-lg" />
           </div>
+
+          <Skeleton className="h-10 w-full rounded-lg sm:w-32" />
         </div>
       </div>
 
@@ -60,7 +72,7 @@ function OffersPageSkeleton() {
         {Array.from({ length: 4 }).map((_, index) => (
           <div
             key={index}
-            className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+            className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
           >
             <Skeleton className="h-4 w-24" />
             <Skeleton className="mt-3 h-7 w-16" />
@@ -72,7 +84,7 @@ function OffersPageSkeleton() {
       <section className="space-y-3">
         <Skeleton className="h-4 w-28" />
         <div className="flex flex-col gap-3 sm:flex-row">
-          <Skeleton className="h-10 flex-1 rounded-lg" />
+          <Skeleton className="h-10 min-w-0 flex-1 rounded-lg" />
           <Skeleton className="h-10 w-full rounded-lg sm:w-40" />
           <Skeleton className="h-10 w-full rounded-lg sm:w-40" />
         </div>
@@ -89,9 +101,12 @@ function OffersPageSkeleton() {
 
         <div className="space-y-3 p-5">
           {Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="rounded-xl border border-zinc-800 p-4">
+            <div
+              key={index}
+              className="rounded-xl border border-zinc-800 p-4"
+            >
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex-1 space-y-3">
+                <div className="min-w-0 flex-1 space-y-3">
                   <Skeleton className="h-5 w-40" />
                   <Skeleton className="h-4 w-full max-w-sm" />
                   <Skeleton className="h-4 w-28" />
@@ -302,18 +317,18 @@ export default function OffersPage() {
 
   return (
     <div className={NARROW_PAGE_CLASS_NAME}>
-      <div>
+      <div className="space-y-5">
         <nav
           aria-label="Breadcrumb"
-          className="mb-3 flex items-center gap-2 text-xs text-zinc-500"
+          className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"
         >
-          <Link to="/dashboard" className="transition hover:text-zinc-200">
+          <Link to="/dashboard" className="transition hover:text-zinc-300">
             Dashboard
           </Link>
           <span aria-hidden="true">/</span>
           <Link
             to={`/servers/${server.id}`}
-            className="max-w-[180px] truncate transition hover:text-zinc-200"
+            className="max-w-[180px] truncate transition hover:text-zinc-300"
           >
             {server.name}
           </Link>
@@ -323,25 +338,24 @@ export default function OffersPage() {
           </span>
         </nav>
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div
-              aria-hidden="true"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/10 bg-emerald-400/10 text-emerald-400"
-            >
-              <Package size={21} />
-            </div>
-
-            <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+        <div className="flex flex-col gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Package
+                size={18}
+                aria-hidden="true"
+                className="shrink-0 text-emerald-400"
+              />
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
                 Offers
               </h1>
-              <p className="mt-1 text-sm text-zinc-400">
-                {canManageOffers
-                  ? `Manage membership plans, perks, products, and subscriptions for ${server.name}.`
-                  : `View the membership plans, perks, products, and subscriptions for ${server.name}.`}
-              </p>
             </div>
+
+            <p className="mt-2 text-sm leading-7 text-zinc-400">
+              {canManageOffers
+                ? `Manage membership plans, perks, products, and subscriptions for ${server.name}.`
+                : `View the membership plans, perks, products, and subscriptions for ${server.name}.`}
+            </p>
           </div>
 
           {canManageOffers && (

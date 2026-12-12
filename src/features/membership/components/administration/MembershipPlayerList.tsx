@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import Button from "../../../../components/ui/Button";
 import type {
@@ -55,6 +55,11 @@ export default function MembershipPlayerList({
   const [selectedPlayer, setSelectedPlayer] =
     useState<MembershipAdministrationPlayer | null>(null);
 
+  const playerIds = useMemo(
+    () => players.map((player) => player.id).join(","),
+    [players],
+  );
+
   const pageCount = Math.max(1, Math.ceil(players.length / PAGE_SIZE));
   const startIndex = (currentPage - 1) * PAGE_SIZE;
   const paginatedPlayers = players.slice(
@@ -65,9 +70,37 @@ export default function MembershipPlayerList({
   const firstItem = players.length === 0 ? 0 : startIndex + 1;
   const lastItem = Math.min(startIndex + PAGE_SIZE, players.length);
 
+  const subscriptionsByPlayer = useMemo(() => {
+    const grouped = new Map<
+      string,
+      MembershipAdministrationSubscription[]
+    >();
+
+    for (const subscription of subscriptions) {
+      const existing = grouped.get(subscription.player_id) ?? [];
+      existing.push(subscription);
+      grouped.set(subscription.player_id, existing);
+    }
+
+    return grouped;
+  }, [subscriptions]);
+
+  const warningsByPlayer = useMemo(() => {
+    const grouped = new Map<string, MembershipAdministrationWarning[]>();
+
+    for (const warning of warnings) {
+      const playerId = warning.player_id_snapshot;
+      const existing = grouped.get(playerId) ?? [];
+      existing.push(warning);
+      grouped.set(playerId, existing);
+    }
+
+    return grouped;
+  }, [warnings]);
+
   useEffect(() => {
     setCurrentPage(1);
-  }, [players]);
+  }, [playerIds]);
 
   useEffect(() => {
     if (currentPage > pageCount) {
@@ -76,16 +109,11 @@ export default function MembershipPlayerList({
   }, [currentPage, pageCount]);
 
   const selectedSubscriptions = selectedPlayer
-    ? subscriptions.filter(
-      (subscription) => subscription.player_id === selectedPlayer.id,
-    )
+    ? subscriptionsByPlayer.get(selectedPlayer.id) ?? []
     : [];
 
   const selectedWarnings = selectedPlayer
-    ? warnings.filter(
-      (warning) =>
-        warning.player_id_snapshot === selectedPlayer.id,
-    )
+    ? warningsByPlayer.get(selectedPlayer.id) ?? []
     : [];
 
   return (
@@ -99,8 +127,7 @@ export default function MembershipPlayerList({
             <p className="mt-1 text-xs text-zinc-500">
               Showing {firstItem}–{lastItem} of {players.length} filtered
               players
-              {totalPlayers !== players.length &&
-                ` · ${totalPlayers} total`}
+              {totalPlayers !== players.length && ` · ${totalPlayers} total`}
             </p>
           </div>
         </div>
@@ -117,35 +144,29 @@ export default function MembershipPlayerList({
         ) : (
           <>
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              {paginatedPlayers.map((player) => {
-                const playerSubscriptions = subscriptions.filter(
-                  (subscription) => subscription.player_id === player.id,
-                );
-
-                const playerWarnings = warnings.filter(
-                  (warning) =>
-                    warning.player_id_snapshot === player.id,
-                );
-
-                return (
-                  <MembershipPlayerCard
-                    key={player.id}
-                    player={player}
-                    subscriptions={playerSubscriptions}
-                    warnings={playerWarnings}
-                    canViewWarnings={canViewWarnings}
-                    canManageWarnings={canManageWarnings}
-                    today={today}
-                    onViewDetails={setSelectedPlayer}
-                  />
-                );
-              })}
+              {paginatedPlayers.map((player) => (
+                <MembershipPlayerCard
+                  key={player.id}
+                  player={player}
+                  subscriptions={
+                    subscriptionsByPlayer.get(player.id) ?? []
+                  }
+                  warnings={warningsByPlayer.get(player.id) ?? []}
+                  canViewWarnings={canViewWarnings}
+                  canManageWarnings={canManageWarnings}
+                  today={today}
+                  onViewDetails={setSelectedPlayer}
+                />
+              ))}
             </div>
 
             {pageCount > 1 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-4">
+              <div className="flex flex-col gap-3 border-t border-zinc-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-zinc-500">
-                  Page {currentPage} of {pageCount}
+                  Showing {firstItem}–{lastItem} of {players.length} players
+                  <span className="ml-1 text-zinc-600">
+                    (Page {currentPage} of {pageCount})
+                  </span>
                 </p>
 
                 <div className="flex items-center gap-2">
@@ -208,7 +229,6 @@ export default function MembershipPlayerList({
             setSelectedPlayer(null);
             onDismissWarning(warningId);
           }}
-
         />
       )}
     </>

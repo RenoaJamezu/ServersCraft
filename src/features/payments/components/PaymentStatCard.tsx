@@ -1,3 +1,4 @@
+
 import type { LucideIcon } from "lucide-react";
 
 type PaymentStatCardProps = {
@@ -16,7 +17,7 @@ export default function PaymentStatCard({
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-700 sm:p-5">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-zinc-400">{label}</p>
+        <p className="min-w-0 text-sm font-medium text-zinc-400">{label}</p>
 
         <div
           aria-hidden="true"

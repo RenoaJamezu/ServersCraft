@@ -1,5 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, LoaderCircle, Plus, Shield, Trash2, X } from "lucide-react";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  CheckCheck,
+  LoaderCircle,
+  Plus,
+  Search,
+  Shield,
+  Trash2,
+  X,
+} from "lucide-react";
 
 import Skeleton from "../../../components/ui/Skeleton";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
@@ -125,6 +135,7 @@ export default function RolesPermissions({
 }: RolesPermissionsProps) {
   const [roleToDelete, setRoleToDelete] = useState<ServerRole | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [permissionSearch, setPermissionSearch] = useState("");
 
   const dialogRef = useRef<HTMLElement>(null);
   const closeEditorRef = useRef(onResetRoleForm);
@@ -136,6 +147,34 @@ export default function RolesPermissions({
   useBodyScrollLock(showRoleForm || roleToDelete !== null);
 
   const selectedRole = roles.find((role) => role.id === editingRoleId);
+
+  const filteredGroups = useMemo(() => {
+    const query = permissionSearch.trim().toLowerCase();
+
+    return Object.entries(groupedPermissions)
+      .map(([category, categoryPermissions]) => {
+        const filtered = categoryPermissions.filter((permission) => {
+          if (!query) return true;
+
+          return [
+            permission.label,
+            permission.description,
+            permission.permission_key,
+            category,
+          ]
+            .filter(Boolean)
+            .some((value) => value.toLowerCase().includes(query));
+        });
+
+        return [category, filtered] as const;
+      })
+      .filter(([, categoryPermissions]) => categoryPermissions.length > 0);
+  }, [groupedPermissions, permissionSearch]);
+
+  const filteredPermissionCount = filteredGroups.reduce(
+    (total, [, categoryPermissions]) => total + categoryPermissions.length,
+    0,
+  );
 
   useEffect(() => {
     if (!showRoleForm) return;
@@ -220,7 +259,43 @@ export default function RolesPermissions({
 
   function handleCloseEditor() {
     if (savingRole || loadingRolePermissions) return;
+
+    setPermissionSearch("");
     onResetRoleForm();
+  }
+
+  function handleToggleCategory(categoryPermissions: Permission[]) {
+    const keys = categoryPermissions.map(
+      (permission) => permission.permission_key,
+    );
+
+    const allSelected = keys.every((key) =>
+      selectedPermissions.includes(key),
+    );
+
+    keys.forEach((key) => {
+      const isSelected = selectedPermissions.includes(key);
+
+      if (allSelected && isSelected) {
+        onTogglePermission(key);
+      } else if (!allSelected && !isSelected) {
+        onTogglePermission(key);
+      }
+    });
+  }
+
+  function handleClearPermissions() {
+    selectedPermissions.forEach((key) => onTogglePermission(key));
+  }
+
+  function handleOpenCreateRole() {
+    setPermissionSearch("");
+    onOpenCreateRole();
+  }
+
+  function handleOpenRoleEditor(role: ServerRole) {
+    setPermissionSearch("");
+    onOpenRoleEditor(role);
   }
 
   return (
@@ -247,7 +322,7 @@ export default function RolesPermissions({
 
         <button
           type="button"
-          onClick={onOpenCreateRole}
+          onClick={handleOpenCreateRole}
           disabled={rolesLoading}
           className={`${buttonClassName} bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
         >
@@ -273,21 +348,21 @@ export default function RolesPermissions({
           {roles.map((role) => (
             <article
               key={role.id}
-              className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
+              className="group flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 transition hover:border-zinc-700 hover:bg-zinc-900/70 sm:p-5"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <div
                   aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-400/10 text-emerald-400"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/15 bg-emerald-400/10 text-emerald-400"
                 >
-                  <Shield size={17} />
+                  <Shield size={18} />
                 </div>
 
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <h3 className="truncate text-sm font-semibold text-zinc-100">
                     {role.name}
                   </h3>
-                  <p className="mt-0.5 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     {role.is_system ? "Built-in role" : "Custom role"}
                   </p>
                 </div>
@@ -300,8 +375,8 @@ export default function RolesPermissions({
               <div className="mt-4 flex items-center gap-2 border-t border-zinc-800 pt-3">
                 <button
                   type="button"
-                  onClick={() => onOpenRoleEditor(role)}
-                  className="inline-flex flex-1 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900/50 px-3 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+                  onClick={() => handleOpenRoleEditor(role)}
+                  className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900/50 px-3 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-emerald-400/30 hover:bg-emerald-400/5 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
                 >
                   Edit permissions
                 </button>
@@ -314,7 +389,7 @@ export default function RolesPermissions({
                       deletingRoleId === role.id || roleToDelete !== null
                     }
                     aria-label={`Delete ${role.name}`}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-red-500/20 text-red-300 transition hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 text-zinc-500 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {deletingRoleId === role.id ? (
                       <LoaderCircle
@@ -353,19 +428,26 @@ export default function RolesPermissions({
             aria-modal="true"
             aria-labelledby="role-editor-title"
             tabIndex={-1}
-            className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl outline-none"
+            className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl outline-none"
           >
             <div className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800 p-5 sm:p-6">
-              <div>
-                <h3
-                  id="role-editor-title"
-                  className="text-lg font-semibold text-zinc-100"
-                >
-                  {editingRoleId ? "Edit role" : "Create custom role"}
-                </h3>
-                <p className="mt-1 text-sm text-zinc-500">
-                  Choose a name and configure its permissions.
-                </p>
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-400 sm:flex">
+                  <Shield size={19} />
+                </div>
+
+                <div className="min-w-0">
+                  <h3
+                    id="role-editor-title"
+                    className="text-lg font-semibold text-zinc-100"
+                  >
+                    {editingRoleId ? "Edit role" : "Create custom role"}
+                  </h3>
+                  <p className="mt-1 text-sm text-zinc-500">
+                    Choose a name and configure the actions this role can
+                    perform.
+                  </p>
+                </div>
               </div>
 
               <button
@@ -380,57 +462,113 @@ export default function RolesPermissions({
             </div>
 
             <div className="min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain p-5 sm:p-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-2 block text-sm font-medium text-zinc-300">
-                    Role name
-                  </span>
-                  <input
-                    value={roleName}
-                    onChange={(event) => onRoleNameChange(event.target.value)}
-                    maxLength={40}
-                    placeholder="e.g. Community Manager"
-                    disabled={Boolean(selectedRole?.is_system) || savingRole}
-                    className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
-                  />
-                  {selectedRole?.is_system && (
-                    <span className="mt-1 block text-xs text-zinc-500">
-                      Built-in role names cannot be changed.
-                    </span>
-                  )}
-                </label>
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <span className="h-5 w-1 rounded-full bg-emerald-400" />
+                  <h4 className="text-sm font-semibold text-zinc-100">
+                    Role details
+                  </h4>
+                </div>
 
-                <label className="block">
-                  <span className="mb-2 block text-sm font-medium text-zinc-300">
-                    Description
-                  </span>
-                  <input
-                    value={roleDescription}
-                    onChange={(event) =>
-                      onRoleDescriptionChange(event.target.value)
-                    }
-                    maxLength={500}
-                    placeholder="Describe this role's responsibilities"
-                    disabled={savingRole}
-                    className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
-                  />
-                </label>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-medium text-zinc-300">
+                      Role name
+                    </span>
+                    <input
+                      value={roleName}
+                      onChange={(event) =>
+                        onRoleNameChange(event.target.value)
+                      }
+                      maxLength={40}
+                      placeholder="e.g. Community Manager"
+                      disabled={Boolean(selectedRole?.is_system) || savingRole}
+                      className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
+                    />
+                    {selectedRole?.is_system && (
+                      <span className="mt-1.5 block text-xs text-zinc-500">
+                        Built-in role names cannot be changed.
+                      </span>
+                    )}
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-medium text-zinc-300">
+                      Description
+                    </span>
+                    <input
+                      value={roleDescription}
+                      onChange={(event) =>
+                        onRoleDescriptionChange(event.target.value)
+                      }
+                      maxLength={500}
+                      placeholder="Describe this role's responsibilities"
+                      disabled={savingRole}
+                      className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="space-y-4">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div className="space-y-1">
-                    <h4 className="text-sm font-semibold text-zinc-100">
-                      Permissions
-                    </h4>
+                    <div className="flex items-center gap-2">
+                      <span className="h-5 w-1 rounded-full bg-emerald-400" />
+                      <h4 className="text-sm font-semibold text-zinc-100">
+                        Permissions
+                      </h4>
+                    </div>
                     <p className="text-sm text-zinc-500">
                       Select the actions this role is allowed to perform.
                     </p>
                   </div>
 
-                  <span className="text-xs font-medium tabular-nums text-emerald-300">
-                    {selectedPermissions.length} selected
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-xs font-semibold tabular-nums text-emerald-300">
+                      {selectedPermissions.length} selected
+                    </span>
+
+                    {selectedPermissions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleClearPermissions}
+                        disabled={savingRole || loadingRolePermissions}
+                        className="rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-50"
+                      >
+                        Clear all
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <Search
+                    size={16}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+                  />
+                  <input
+                    type="search"
+                    value={permissionSearch}
+                    onChange={(event) =>
+                      setPermissionSearch(event.target.value)
+                    }
+                    placeholder="Search permissions..."
+                    aria-label="Search permissions"
+                    disabled={permissionsLoading || loadingRolePermissions}
+                    className={`${inputClassName} pl-9 pr-10`}
+                  />
+                  {permissionSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setPermissionSearch("")}
+                      aria-label="Clear permission search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
                 </div>
 
                 {permissionsLoading || loadingRolePermissions ? (
@@ -439,93 +577,172 @@ export default function RolesPermissions({
                   <p className="rounded-xl border border-zinc-800 bg-zinc-950 p-4 text-sm text-zinc-400">
                     No assignable permissions were found.
                   </p>
+                ) : filteredPermissionCount === 0 ? (
+                  <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/60 px-5 py-10 text-center">
+                    <Search
+                      size={22}
+                      aria-hidden="true"
+                      className="mx-auto text-zinc-600"
+                    />
+                    <p className="mt-3 text-sm font-medium text-zinc-300">
+                      No matching permissions
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      Try a different name, description, or permission key.
+                    </p>
+                  </div>
                 ) : (
-                  <div className="space-y-4">
-                    {Object.entries(groupedPermissions).map(
-                      ([category, categoryPermissions]) => (
-                        <div
-                          key={category}
-                          className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4"
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-3 text-xs text-zinc-500">
+                      <span>
+                        Showing {filteredPermissionCount} of{" "}
+                        {permissions.length} permissions
+                      </span>
+                      {permissionSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setPermissionSearch("")}
+                          className="font-medium text-emerald-300 transition hover:text-emerald-200"
                         >
-                          <h5 className="text-sm font-semibold capitalize text-zinc-200">
-                            {category.replaceAll("_", " ")}
-                          </h5>
+                          Show all
+                        </button>
+                      )}
+                    </div>
 
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            {categoryPermissions.map((permission) => {
-                              const checked = selectedPermissions.includes(
-                                permission.permission_key,
-                              );
+                    {filteredGroups.map(
+                      ([category, categoryPermissions]) => {
+                        const selectedCount = categoryPermissions.filter(
+                          (permission) =>
+                            selectedPermissions.includes(
+                              permission.permission_key,
+                            ),
+                        ).length;
 
-                              return (
-                                <label
-                                  key={permission.permission_key}
-                                  className="flex cursor-pointer items-start gap-3 rounded-lg border border-transparent p-3 transition hover:border-zinc-800 hover:bg-zinc-900/70"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() =>
-                                      onTogglePermission(
-                                        permission.permission_key,
-                                      )
-                                    }
-                                    disabled={savingRole}
-                                    className="mt-1 h-4 w-4 shrink-0 accent-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
-                                  />
+                        const allSelected =
+                          selectedCount === categoryPermissions.length;
 
-                                  <span className="min-w-0">
-                                    <span className="block text-sm font-medium text-zinc-200">
-                                      {permission.label}
+                        return (
+                          <section
+                            key={category}
+                            aria-label={`${category} permissions`}
+                            className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/60"
+                          >
+                            <div className="flex flex-col gap-2 border-b border-zinc-800/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <h5 className="text-sm font-semibold capitalize text-zinc-200">
+                                  {category.replaceAll("_", " ")}
+                                </h5>
+                                <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] font-medium tabular-nums text-zinc-400">
+                                  {selectedCount}/{categoryPermissions.length}
+                                </span>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleToggleCategory(categoryPermissions)
+                                }
+                                disabled={savingRole}
+                                className="inline-flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-xs font-medium text-emerald-300 transition hover:bg-emerald-400/10 hover:text-emerald-200 disabled:opacity-50 sm:self-auto"
+                              >
+                                <CheckCheck size={14} aria-hidden="true" />
+                                {allSelected ? "Deselect all" : "Select all"}
+                              </button>
+                            </div>
+
+                            <div className="grid gap-2 p-2 sm:grid-cols-2">
+                              {categoryPermissions.map((permission) => {
+                                const checked = selectedPermissions.includes(
+                                  permission.permission_key,
+                                );
+
+                                return (
+                                  <label
+                                    key={permission.permission_key}
+                                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${checked
+                                        ? "border-emerald-400/25 bg-emerald-400/[0.06]"
+                                        : "border-transparent hover:border-zinc-800 hover:bg-zinc-900/70"
+                                      } ${savingRole ? "cursor-not-allowed opacity-60" : ""}`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() =>
+                                        onTogglePermission(
+                                          permission.permission_key,
+                                        )
+                                      }
+                                      disabled={savingRole}
+                                      className="mt-1 h-4 w-4 shrink-0 accent-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+                                    />
+
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block text-sm font-medium text-zinc-200">
+                                        {permission.label}
+                                      </span>
+                                      <span className="mt-1 block text-xs leading-relaxed text-zinc-500">
+                                        {permission.description}
+                                      </span>
                                     </span>
-                                    <span className="mt-1 block text-xs leading-relaxed text-zinc-500">
-                                      {permission.description}
-                                    </span>
-                                  </span>
-                                </label>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ),
+
+                                    {checked && (
+                                      <Check
+                                        size={15}
+                                        aria-hidden="true"
+                                        className="mt-0.5 shrink-0 text-emerald-400"
+                                      />
+                                    )}
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </section>
+                        );
+                      },
                     )}
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-zinc-800 p-5 sm:flex-row sm:justify-end sm:p-6">
-              <button
-                type="button"
-                onClick={handleCloseEditor}
-                disabled={savingRole || loadingRolePermissions}
-                className={`${buttonClassName} border border-zinc-700 bg-zinc-900/50 text-zinc-300 hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100`}
-              >
-                Cancel
-              </button>
+            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-zinc-800 p-5 sm:flex-row sm:justify-between sm:p-6">
+              <p className="hidden items-center text-xs text-zinc-500 sm:flex">
+                {selectedPermissions.length} permissions selected
+              </p>
 
-              <button
-                type="button"
-                onClick={onSaveRole}
-                disabled={
-                  savingRole ||
-                  permissionsLoading ||
-                  permissions.length === 0 ||
-                  loadingRolePermissions
-                }
-                className={`${buttonClassName} bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
-              >
-                {savingRole ? (
-                  <LoaderCircle
-                    size={16}
-                    aria-hidden="true"
-                    className="animate-spin"
-                  />
-                ) : (
-                  <Check size={16} aria-hidden="true" />
-                )}
-                {editingRoleId ? "Save changes" : "Create role"}
-              </button>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={handleCloseEditor}
+                  disabled={savingRole || loadingRolePermissions}
+                  className={`${buttonClassName} border border-zinc-700 bg-zinc-900/50 text-zinc-300 hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-100`}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onSaveRole}
+                  disabled={
+                    savingRole ||
+                    permissionsLoading ||
+                    permissions.length === 0 ||
+                    loadingRolePermissions
+                  }
+                  className={`${buttonClassName} bg-emerald-400 font-semibold text-zinc-950 hover:bg-emerald-300`}
+                >
+                  {savingRole ? (
+                    <LoaderCircle
+                      size={16}
+                      aria-hidden="true"
+                      className="animate-spin"
+                    />
+                  ) : (
+                    <Check size={16} aria-hidden="true" />
+                  )}
+                  {editingRoleId ? "Save changes" : "Create role"}
+                </button>
+              </div>
             </div>
           </section>
         </div>

@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -488,8 +489,6 @@ export function usePayments() {
           if (reviewError) throw reviewError;
         }
 
-        await queryClient.invalidateQueries({ queryKey });
-
         if (operationContextRef.current !== requestContext) {
           return false;
         }
@@ -506,12 +505,19 @@ export function usePayments() {
               : payment.offer_type_snapshot === "subscription"
                 ? "The player's subscription period is now active."
                 : payment.offer_type_snapshot === "perk" ||
-                    payment.offer_type_snapshot === "product"
-                  ? "The purchase has been approved."
+                  payment.offer_type_snapshot === "product"
+                  ? "The purchase has been approved and marked as fulfilled."
                   : "The player's membership payment status has been updated.";
 
           showSuccess("Payment approved", successMessage);
         }
+
+        // Refresh independently so a refresh failure cannot undo a successful review.
+        void queryClient
+          .invalidateQueries({ queryKey })
+          .catch((refreshError: unknown) => {
+            console.error("Unable to refresh payments after review:", refreshError);
+          });
 
         return true;
       } catch (reviewError) {

@@ -1,3 +1,4 @@
+
 import { Search, X } from "lucide-react";
 
 import { Button, IconButton } from "../../../components/ui";
@@ -16,7 +17,7 @@ type OfferFiltersProps = {
 };
 
 const selectClassName =
-  "w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-200 outline-none transition focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 sm:w-auto";
+  "w-full min-w-0 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-200 outline-none transition hover:border-zinc-700 focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 focus-visible:ring-2 focus-visible:ring-emerald-400/30 lg:w-auto";
 
 export default function OfferFilters({
   search,
@@ -38,9 +39,9 @@ export default function OfferFilters({
   return (
     <section
       aria-label="Filter offers"
-      className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 sm:p-4"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 sm:p-4"
     >
-      <div className="flex flex-col gap-3 lg:flex-row">
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row">
         <div className="relative min-w-0 flex-1">
           <Search
             size={17}
@@ -54,7 +55,7 @@ export default function OfferFilters({
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search offers..."
             aria-label="Search offers"
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-9 pr-9 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10"
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-9 pr-9 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 hover:border-zinc-700 focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 focus-visible:ring-2 focus-visible:ring-emerald-400/30"
           />
 
           {search && (
@@ -70,7 +71,7 @@ export default function OfferFilters({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:flex">
+        <div className="grid min-w-0 grid-cols-2 gap-3 lg:flex">
           <select
             value={typeFilter}
             onChange={(event) =>
@@ -102,7 +103,7 @@ export default function OfferFilters({
       </div>
 
       {hasFilters && (
-        <div className="flex justify-end">
+        <div className="flex justify-end border-t border-zinc-800/70 pt-3">
           <Button
             type="button"
             variant="ghost"

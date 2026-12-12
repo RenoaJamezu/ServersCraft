@@ -1,5 +1,13 @@
+
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, FileImage, LoaderCircle, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  FileImage,
+  LoaderCircle,
+  X,
+} from "lucide-react";
 import type {
   MembershipPayment,
   MembershipPaymentItem,
@@ -15,6 +23,8 @@ type PaymentHistoryProps = {
   openingReceipt: string | null;
   onOpenReceipt: (payment: MembershipPayment) => void;
 };
+
+const PAGE_SIZE = 8;
 
 function formatPaymentDate(value: string, timezone: string) {
   const date = new Date(value);
@@ -96,9 +106,8 @@ function getPaymentOfferLabel(payment: MembershipPayment) {
   }
 
   if (payment.months_purchased) {
-    return `${payment.months_purchased} ${
-      payment.months_purchased === 1 ? "month" : "months"
-    } membership`;
+    return `${payment.months_purchased} ${payment.months_purchased === 1 ? "month" : "months"
+      } membership`;
   }
 
   return "Monthly membership payment";
@@ -113,7 +122,7 @@ function getItemBeneficiary(item: MembershipPaymentItem) {
 function PaymentStatus({ status }: { status: MembershipPayment["status"] }) {
   return (
     <span
-      className={`inline-flex w-fit rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${getStatusStyle(status)}`}
+      className={`inline-flex w-fit shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${getStatusStyle(status)}`}
     >
       {status}
     </span>
@@ -177,7 +186,7 @@ function PaymentOfferList({
         </p>
 
         {(offerType || duration) && (
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 truncate text-xs text-zinc-500">
             {[offerType, duration].filter(Boolean).join(" · ")}
           </p>
         )}
@@ -308,10 +317,26 @@ export default function PaymentHistory({
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(
     null,
   );
+  const [page, setPage] = useState(1);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
+
+  const totalPages = Math.ceil(payments.length / PAGE_SIZE);
+  const safePage = Math.min(page, Math.max(totalPages, 1));
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+
+  const paginatedPayments = payments.slice(
+    startIndex,
+    startIndex + PAGE_SIZE,
+  );
+
+  useEffect(() => {
+    if (page !== safePage) {
+      setPage(safePage);
+    }
+  }, [page, safePage]);
 
   const selectedReceiptUrl = selectedReceiptId
     ? receiptUrls[selectedReceiptId]
@@ -391,6 +416,33 @@ export default function PaymentHistory({
     setSelectedReceiptId(null);
   };
 
+  if (payments.length === 0) {
+    return (
+      <section
+        aria-label="Payment records"
+        className="rounded-xl border border-zinc-800 bg-zinc-900/40 px-5 py-14 text-center"
+      >
+        <div
+          aria-hidden="true"
+          className="mx-auto flex size-12 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/50 text-zinc-500"
+        >
+          <FileImage size={21} />
+        </div>
+
+        <h3 className="mt-4 text-sm font-semibold text-zinc-100">
+          No payment records yet
+        </h3>
+
+        <p className="mt-1 text-sm leading-6 text-zinc-500">
+          Your submitted payments will appear here.
+        </p>
+      </section>
+    );
+  }
+
+  const firstItem = startIndex + 1;
+  const lastItem = Math.min(startIndex + PAGE_SIZE, payments.length);
+
   return (
     <>
       <section aria-label="Payment records">
@@ -408,7 +460,7 @@ export default function PaymentHistory({
           </div>
 
           <div className="divide-y divide-zinc-800 md:hidden">
-            {payments.map((payment) => (
+            {paginatedPayments.map((payment) => (
               <article key={payment.id} className="space-y-3 p-4">
                 <PaymentDetails
                   payment={payment}
@@ -422,53 +474,94 @@ export default function PaymentHistory({
           </div>
 
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[900px] text-left text-sm">
+            <table className="w-full min-w-[1050px] table-fixed text-left text-sm">
               <caption className="sr-only">
                 Your submitted checkouts, including offers, recipients, dates,
                 amounts, payment methods, review statuses, and receipts.
               </caption>
 
-              <thead className="border-b border-zinc-800 bg-zinc-950/50 text-xs uppercase tracking-wide text-zinc-500">
+              <colgroup>
+                <col className="w-[17%]" />
+                <col className="w-[31%]" />
+                <col className="w-[15%]" />
+                <col className="w-[14%]" />
+                <col className="w-[12%]" />
+                <col className="w-[11%]" />
+              </colgroup>
+
+              <thead className="border-b border-zinc-800 bg-zinc-900/70">
                 <tr>
-                  <th scope="col" className="px-5 py-3.5 font-medium">
+                  <th
+                    scope="col"
+                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                  >
                     Date
                   </th>
-                  <th scope="col" className="px-5 py-3.5 font-medium">
+                  <th
+                    scope="col"
+                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                  >
                     Offers and recipients
                   </th>
-                  <th scope="col" className="px-5 py-3.5 font-medium">
-                    Checkout total
+                  <th
+                    scope="col"
+                    className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                  >
+                    Total
                   </th>
-                  <th scope="col" className="px-5 py-3.5 font-medium">
+                  <th
+                    scope="col"
+                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                  >
                     Method
                   </th>
-                  <th scope="col" className="px-5 py-3.5 font-medium">
+                  <th
+                    scope="col"
+                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                  >
                     Status
                   </th>
-                  <th scope="col" className="px-5 py-3.5 font-medium">
+                  <th
+                    scope="col"
+                    className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                  >
                     Receipt
                   </th>
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-zinc-800">
-                {payments.map((payment) => (
-                  <tr key={payment.id} className="text-zinc-300">
-                    <td className="whitespace-nowrap px-5 py-4 text-zinc-400">
+              <tbody className="divide-y divide-zinc-800/70">
+                {paginatedPayments.map((payment) => (
+                  <tr
+                    key={payment.id}
+                    className="transition-colors hover:bg-zinc-800/20"
+                  >
+                    <td
+                      title={formatPaymentDate(payment.created_at, timezone)}
+                      className="truncate whitespace-nowrap px-5 py-4 text-sm text-zinc-400"
+                    >
                       {formatPaymentDate(payment.created_at, timezone)}
                     </td>
 
-                    <td className="max-w-[360px] px-5 py-4">
-                      <PaymentOfferList payment={payment} currency={currency} />
+                    <td className="min-w-0 px-5 py-4">
+                      <PaymentOfferList
+                        payment={payment}
+                        currency={currency}
+                      />
                     </td>
 
-                    <td className="whitespace-nowrap px-5 py-4 font-semibold text-zinc-100">
+                    <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold tabular-nums text-emerald-400">
                       {formatMoney(Number(payment.amount), currency)}
                     </td>
 
-                    <td className="px-5 py-4">{payment.payment_method}</td>
+                    <td
+                      title={payment.payment_method}
+                      className="truncate px-5 py-4 text-sm text-zinc-300"
+                    >
+                      {payment.payment_method}
+                    </td>
 
-                    <td className="px-5 py-4">
+                    <td className="min-w-0 px-5 py-4">
                       <PaymentStatus status={payment.status} />
                     </td>
 
@@ -485,14 +578,54 @@ export default function PaymentHistory({
             </table>
           </div>
 
-          {payments.length === 0 && (
-            <div className="px-4 py-10 text-center">
-              <p className="text-sm font-medium text-zinc-300">
-                No payment records yet
+          {totalPages > 1 && (
+            <div className="flex flex-col gap-3 border-t border-zinc-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <p className="text-xs text-zinc-500">
+                Showing{" "}
+                <span className="font-medium tabular-nums text-zinc-300">
+                  {firstItem}–{lastItem}
+                </span>{" "}
+                of{" "}
+                <span className="font-medium tabular-nums text-zinc-300">
+                  {payments.length}
+                </span>{" "}
+                payments
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
-                Your submitted payments will appear here.
-              </p>
+
+              <div className="flex items-center justify-between gap-2 sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPage((current) => Math.max(1, current - 1))
+                  }
+                  disabled={safePage === 1}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft size={14} aria-hidden="true" />
+                  Previous
+                </button>
+
+                <span
+                  aria-live="polite"
+                  className="min-w-[76px] text-center text-xs tabular-nums text-zinc-500"
+                >
+                  Page {safePage} of {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPage((current) =>
+                      Math.min(totalPages, current + 1),
+                    )
+                  }
+                  disabled={safePage === totalPages}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight size={14} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -1,7 +1,9 @@
+
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import type { ManualIncomeRecord } from "../utils/transactionHelpers";
+
 import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
+import type { ManualIncomeRecord } from "../utils/transactionHelpers";
 
 type ManualIncomeInput = {
   amount: number;
@@ -61,10 +63,26 @@ export default function ManualIncomeDialog({
     setFormError(null);
   }, [open, entry]);
 
+  useEffect(() => {
+    if (!open) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !saving) {
+        onClose();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, saving, onClose]);
+
   if (!open) return null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
+
     setFormError(null);
 
     const parsedAmount = Number(amount);
@@ -161,7 +179,7 @@ export default function ManualIncomeDialog({
             aria-label="Close dialog"
             className="shrink-0 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -181,6 +199,7 @@ export default function ManualIncomeDialog({
                 min="0.01"
                 step="0.01"
                 inputMode="decimal"
+                autoFocus
                 required
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}

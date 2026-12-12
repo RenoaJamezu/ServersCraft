@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { supabase } from "../../../utils/supabase";
 
 export type ServerPaymentMethod = {
@@ -198,12 +199,18 @@ export function useServerPaymentMethods(
       if (!lock) return false;
 
       try {
+        const nextSortOrder =
+          methods.reduce(
+            (highest, method) => Math.max(highest, method.sort_order),
+            -1,
+          ) + 1;
+
         const { data, error: insertError } = await supabase
           .from("server_payment_methods")
           .insert({
             server_id: serverId,
             ...normalizeInput(input),
-            sort_order: methods.length,
+            sort_order: nextSortOrder,
           })
           .select(PAYMENT_METHOD_COLUMNS)
           .single();
@@ -212,7 +219,11 @@ export function useServerPaymentMethods(
 
         queryClient.setQueryData<ServerPaymentMethod[]>(
           queryKey,
-          (current = []) => [...current, data as ServerPaymentMethod],
+          (current = []) => [...current, data as ServerPaymentMethod].sort(
+            (a, b) =>
+              a.sort_order - b.sort_order ||
+              a.created_at.localeCompare(b.created_at),
+          ),
         );
 
         if (isCurrentServer(serverId)) {
@@ -233,7 +244,7 @@ export function useServerPaymentMethods(
     [
       canManage,
       serverId,
-      methods.length,
+      methods,
       queryClient,
       acquireMutation,
       isCurrentServer,
@@ -356,13 +367,19 @@ export function useServerPaymentMethods(
       if (!lock) return false;
 
       try {
-        const { error: deleteError } = await supabase
+        const { count, error: deleteError } = await supabase
           .from("server_payment_methods")
-          .delete()
+          .delete({ count: "exact" })
           .eq("id", methodId)
           .eq("server_id", serverId);
 
         if (deleteError) throw deleteError;
+
+        if (count === 0) {
+          throw new Error(
+            "Payment method was not found or could not be deleted.",
+          );
+        }
 
         queryClient.setQueryData<ServerPaymentMethod[]>(
           queryKey,

@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import {
   Blocks,
+  House,
   CircleAlert,
   CircleCheck,
   Eye,
@@ -138,9 +139,23 @@ export default function AuthPage() {
 
   return (
     <main className="relative flex min-h-screen items-center justify-center bg-zinc-950 px-4 py-10 text-white">
-      <ThemeToggle className="fixed right-4 top-4 z-40" />
+      <div className="fixed right-4 top-4 z-40 flex items-center gap-2">
+        <Link
+          to="/"
+          aria-label="Go to Home"
+          title="Home"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-200 transition-colors outline-none hover:bg-zinc-700 focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+        >
+          <House size={19} aria-hidden />
+        </Link>
+        <ThemeToggle />
+      </div>
       <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
+        <Link
+          to="/"
+          aria-label="ServersCraft home"
+          className="mb-8 block text-center text-inherit no-underline transition hover:opacity-90"
+        >
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/20 bg-emerald-400/10">
             <Blocks className="h-7 w-7 text-emerald-400" />
           </div>
@@ -149,7 +164,7 @@ export default function AuthPage() {
           <p className="mt-2 text-sm text-zinc-500">
             Manage your Minecraft server community.
           </p>
-        </div>
+        </Link>
 
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl shadow-black/40 sm:p-8">
           <div className="mb-6">

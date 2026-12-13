@@ -8,6 +8,7 @@ import { AuthProvider } from "../contexts/AuthContext";
 import { ThemeProvider, useTheme } from "../contexts/ThemeContext";
 import ProtectedRoute from "./ProtectedRoute";
 import GuestRoute from "./GuestRoute";
+import LandingRoute from "./LandingRoute";
 import AppLayout from "../components/layout/AppLayout";
 
 const queryClient = new QueryClient({
@@ -152,7 +153,7 @@ export default function App() {
                 </Route>
               </Route>
 
-                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/" element={<LandingRoute />} />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </Routes>
             </Suspense>

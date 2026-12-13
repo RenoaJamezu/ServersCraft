@@ -31,13 +31,13 @@ const variantClassNames: Record<ButtonVariant, string> = {
     "border border-zinc-700 text-zinc-300 hover:border-zinc-600 hover:bg-zinc-800",
   ghost:
     "border border-transparent text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
-  danger: "border border-transparent bg-red-500 text-white hover:bg-red-400",
+  danger: "border border-transparent bg-red-500 text-fixed-white hover:bg-red-400",
 };
 
 const sizeClassNames: Record<ButtonSize, string> = {
   sm: "h-9 min-h-9 px-3 text-xs",
   md: "h-10 min-h-10 px-4 text-sm",
-  lg: "h-12 min-h-12 px-5 text-sm",
+  lg: "h-11 min-h-11 px-5 text-sm",
 };
 
 export default function Button({

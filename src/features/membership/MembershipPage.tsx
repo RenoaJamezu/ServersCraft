@@ -114,7 +114,7 @@ function SectionHeading({
 }) {
   return (
     <div className="mb-4">
-      <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
+      <h2 className="text-base font-semibold text-zinc-100">{title}</h2>
       {description && (
         <p className="mt-1 text-sm leading-6 text-zinc-400">
           {description}
@@ -149,7 +149,7 @@ function WarningHistory({
               aria-hidden="true"
               className="shrink-0 text-amber-400"
             />
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               Warning history
             </h2>
           </div>
@@ -379,7 +379,7 @@ export default function MembershipPage() {
                 aria-hidden="true"
                 className="shrink-0 text-emerald-400"
               />
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                 Membership
               </h1>
             </div>

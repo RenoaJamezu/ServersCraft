@@ -221,7 +221,7 @@ export default function PaymentMethodsManager({
               className="shrink-0 text-emerald-400"
               aria-hidden="true"
             />
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               Payment methods
             </h2>
           </div>

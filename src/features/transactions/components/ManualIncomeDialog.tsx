@@ -31,7 +31,7 @@ function getTodayDate() {
 }
 
 const inputClassName =
-  "w-full rounded-lg border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 hover:border-zinc-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+  "h-10 w-full rounded-lg border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 hover:border-zinc-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
 
 const labelClassName = "mb-2 block text-sm font-medium text-zinc-300";
 
@@ -153,7 +153,7 @@ export default function ManualIncomeDialog({
         aria-modal="true"
         aria-labelledby="manual-income-title"
         aria-describedby="manual-income-description"
-        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/40"
+        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl shadow-black/40"
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800 px-5 py-5 sm:px-6">
           <div className="min-w-0">

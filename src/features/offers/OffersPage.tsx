@@ -346,7 +346,7 @@ export default function OffersPage() {
                 aria-hidden="true"
                 className="shrink-0 text-emerald-400"
               />
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                 Offers
               </h1>
             </div>
@@ -375,7 +375,7 @@ export default function OffersPage() {
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-5 py-4">
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-base font-semibold text-zinc-100">
             {canManageOffers ? "Offer management" : "Available offers"}
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
@@ -422,7 +422,7 @@ export default function OffersPage() {
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-5 py-4">
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-base font-semibold text-zinc-100">
             About offer types
           </h2>
           <p className="mt-1 text-sm text-zinc-400">

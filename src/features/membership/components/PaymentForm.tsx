@@ -561,7 +561,7 @@ export default function PaymentForm({
                         aria-hidden="true"
                       />
                       <div className="min-w-0">
-                        <p className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">
+                        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
                           Added to account
                         </p>
                         <p className="truncate text-xs font-semibold text-emerald-300">
@@ -749,7 +749,7 @@ export default function PaymentForm({
                               </div>
 
                               <div className="shrink-0 text-right">
-                                <p className="text-base font-bold text-white">
+                                <p className="text-base font-semibold text-white">
                                   {formatMoney(
                                     Number(offer.price),
                                     server.currency_code,
@@ -832,7 +832,7 @@ export default function PaymentForm({
                                       })
                                     }
                                     placeholder="Enter the text you want to purchase..."
-                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                                   />
                                   <div className="mt-2 flex items-center justify-between gap-3 text-xs">
                                     <p className="text-zinc-500">
@@ -1130,7 +1130,7 @@ export default function PaymentForm({
                       onDescriptionChange(event.target.value)
                     }
                     placeholder="Add any details about your payment..."
-                    className="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10"
+                    className="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10"
                   />
                   <p className="mt-1 text-right text-xs text-zinc-600">
                     {description.length}/1000

@@ -311,7 +311,7 @@ export default function AvailableOffersPage() {
               className="shrink-0 text-emerald-400"
               aria-hidden="true"
             />
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
               Available Offers
             </h1>
           </div>
@@ -326,7 +326,7 @@ export default function AvailableOffersPage() {
       <section className="mt-6 space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               Offers from {server.name}
             </h2>
             <p className="mt-1 text-sm leading-6 text-zinc-400">
@@ -351,7 +351,7 @@ export default function AvailableOffersPage() {
             <div className="mx-auto flex size-10 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400">
               <Tag size={18} aria-hidden="true" />
             </div>
-            <h3 className="mt-3 text-sm font-semibold text-zinc-100">
+            <h3 className="mt-3 text-base font-semibold text-zinc-100">
               No offers available
             </h3>
             <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-zinc-400">
@@ -496,7 +496,7 @@ export default function AvailableOffersPage() {
 
       <section className="mt-6 space-y-4 border-t border-zinc-800 pt-6">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-base font-semibold text-zinc-100">
             {cartItems.length > 0 ? "Review your checkout" : "Payment"}
           </h2>
           <p className="mt-1 text-sm leading-6 text-zinc-400">

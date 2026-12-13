@@ -18,8 +18,8 @@ export default function DashboardPage() {
       <section id="overview" className="space-y-2">
         <div>
           <p className="text-sm text-zinc-500">Personal workspace</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-            Welcome back, {username}
+          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+            Welcome Back, {username}
           </h1>
         </div>
 
@@ -32,7 +32,7 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-zinc-100">
-              Your servers
+              Your Servers
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
               Servers you own, manage, or have joined.

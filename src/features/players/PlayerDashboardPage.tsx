@@ -1,4 +1,3 @@
-
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowRight,
@@ -57,7 +56,10 @@ function DashboardSkeleton() {
           </div>
           <div className="space-y-4 p-4 sm:p-5">
             {Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className="flex items-center justify-between gap-4">
+              <div
+                key={index}
+                className="flex items-center justify-between gap-4"
+              >
                 <div className="min-w-0 flex-1">
                   <Skeleton className="h-4 w-40 max-w-full" />
                   <Skeleton className="mt-2 h-3 w-32 max-w-full" />
@@ -161,7 +163,7 @@ function DashboardSectionHeading({
 }) {
   return (
     <div>
-      <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
+      <h2 className="text-base font-semibold text-zinc-100">{title}</h2>
       <p className="mt-1 text-sm leading-6 text-zinc-400">{description}</p>
     </div>
   );
@@ -293,7 +295,7 @@ export default function PlayerDashboardPage() {
         <div>
           <div className="flex items-center gap-2">
             <Gamepad2 size={18} className="shrink-0 text-emerald-400" />
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
               Welcome, {player.minecraft_username}
             </h1>
           </div>
@@ -316,7 +318,7 @@ export default function PlayerDashboardPage() {
               aria-hidden="true"
             />
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-zinc-100">
+              <h2 className="text-base font-semibold text-zinc-100">
                 {notice.title}
               </h2>
               <p className="mt-1 text-sm leading-6 text-zinc-400">

@@ -64,7 +64,7 @@ export default function MembershipAdministrationFilters({
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder="Search Minecraft or Discord username..."
           aria-label="Search players"
-          className="h-11 w-full rounded-lg border border-zinc-800 bg-zinc-900/50 pl-10 pr-4 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
+          className="h-11 w-full rounded-lg border border-zinc-800 bg-zinc-900/50 pl-10 pr-4 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
         />
       </div>
 

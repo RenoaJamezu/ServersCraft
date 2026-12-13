@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "sonner";
 
 import { AuthProvider } from "../contexts/AuthContext";
+import { ThemeProvider, useTheme } from "../contexts/ThemeContext";
 import ProtectedRoute from "./ProtectedRoute";
 import GuestRoute from "./GuestRoute";
 import AppLayout from "../components/layout/AppLayout";
@@ -79,21 +80,30 @@ function PageLoader() {
   );
 }
 
+function ThemedToaster() {
+  const { resolvedTheme } = useTheme();
+
+  return (
+    <Toaster
+      position="top-right"
+      theme={resolvedTheme}
+      richColors
+      closeButton
+      duration={4000}
+    />
+  );
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <Toaster
-            position="top-right"
-            theme="dark"
-            richColors
-            closeButton
-            duration={4000}
-          />
+    <ThemeProvider>
+      <AuthProvider>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <ThemedToaster />
 
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
               {/* Guest-only authentication routes */}
               <Route element={<GuestRoute />}>
                 <Route path="/login" element={<AuthPage />} />
@@ -142,12 +152,13 @@ export default function App() {
                 </Route>
               </Route>
 
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
-      </QueryClientProvider>
-    </AuthProvider>
+                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

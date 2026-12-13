@@ -65,7 +65,7 @@ export default function ServerList({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-zinc-100">
-            Available communities
+            Available Communities
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
             Browse public servers accepting new members.

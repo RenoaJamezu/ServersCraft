@@ -121,7 +121,7 @@ export default function MembershipPlayerList({
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               Players
             </h2>
             <p className="mt-1 text-xs text-zinc-500">

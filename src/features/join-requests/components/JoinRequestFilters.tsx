@@ -40,7 +40,7 @@ export default function JoinRequestFilters({
               className="shrink-0 text-emerald-400"
               aria-hidden="true"
             />
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               Application directory
             </h2>
           </div>
@@ -63,7 +63,7 @@ export default function JoinRequestFilters({
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search applications..."
             aria-label="Search applications"
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-9 pr-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400/50 focus-visible:ring-2 focus-visible:ring-emerald-400/30"
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-9 pr-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-emerald-400/50 focus-visible:ring-2 focus-visible:ring-emerald-400/30"
           />
         </div>
       </div>

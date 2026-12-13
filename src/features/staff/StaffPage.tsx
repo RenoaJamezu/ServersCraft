@@ -33,7 +33,7 @@ const buttonClassName =
   "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50";
 
 const inputClassName =
-  "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-400/20";
+  "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-400/20";
 
 type Confirmation =
   | { type: "remove-staff"; member: StaffMember }
@@ -560,7 +560,7 @@ export default function StaffPage() {
                   aria-hidden="true"
                   className="shrink-0 text-emerald-400"
                 />
-                <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+                <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                   Staff management
                 </h1>
               </div>

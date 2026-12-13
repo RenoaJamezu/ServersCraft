@@ -62,7 +62,7 @@ export default function MembershipAdministrationStats({
               />
             </div>
 
-            <p className="mt-2 text-2xl font-semibold tabular-nums text-zinc-100">
+            <p className="mt-2 text-2xl font-bold tabular-nums text-zinc-100">
               {item.value}
             </p>
           </div>

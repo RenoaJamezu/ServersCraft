@@ -6,18 +6,35 @@ import {
   LoaderCircle,
   LockKeyhole,
   Mail,
+  Monitor,
+  Moon,
   Pencil,
+  Palette,
   Save,
   ShieldCheck,
+  Sun,
   UserRound,
   X,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import { useTheme, type ThemePreference } from "../../contexts/ThemeContext";
 import { supabase } from "../../utils/supabase";
 import Skeleton from "../../components/ui/Skeleton";
+import ToggleButton from "../../components/ui/ToggleButton";
+
+const themeOptions: {
+  value: ThemePreference;
+  label: string;
+  icon: typeof Sun;
+}[] = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
+];
 
 export default function AccountSettingsPage() {
   const { user, updateUsername } = useAuth();
+  const { preference, setPreference } = useTheme();
 
   const [currentUsername, setCurrentUsername] = useState("");
   const [usernameInput, setUsernameInput] = useState("");
@@ -134,12 +151,12 @@ export default function AccountSettingsPage() {
         <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
           <span>Personal workspace</span>
           <ChevronRight size={13} />
-          <span className="text-emerald-400">Account settings</span>
+          <span className="text-emerald-400">Account Settings</span>
         </div>
 
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Account settings
+            Account Settings
           </h1>
           <p className="mt-2 text-sm text-zinc-400">
             Manage your profile and personal account information.
@@ -241,7 +258,7 @@ export default function AccountSettingsPage() {
                         autoFocus
                         disabled={saving}
                         placeholder="Enter a username"
-                        className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 hover:border-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="h-10 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 text-sm text-white outline-none transition placeholder:text-zinc-500 hover:border-zinc-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-50"
                       />
 
                       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs tabular-nums text-zinc-600">
@@ -268,7 +285,7 @@ export default function AccountSettingsPage() {
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {saving ? (
                         <LoaderCircle size={16} className="animate-spin" />
@@ -282,7 +299,7 @@ export default function AccountSettingsPage() {
                       type="button"
                       onClick={cancelEditing}
                       disabled={saving}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-700 px-4 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <X size={16} />
                       Cancel
@@ -304,7 +321,7 @@ export default function AccountSettingsPage() {
                     type="button"
                     onClick={startEditing}
                     disabled={loading || !currentUsername}
-                    className="inline-flex w-fit shrink-0 items-center justify-center gap-2 rounded-xl border border-zinc-700 px-3.5 py-2 text-sm font-medium text-zinc-300 transition hover:border-emerald-400/40 hover:bg-emerald-400/[0.06] hover:text-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-lg border border-zinc-700 px-3.5 text-sm font-medium text-zinc-300 transition hover:border-emerald-400/40 hover:bg-emerald-400/[0.06] hover:text-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Pencil size={14} />
                     Edit username
@@ -343,6 +360,43 @@ export default function AccountSettingsPage() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/30">
+        <div className="border-b border-zinc-800 px-5 py-5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-800 text-zinc-300">
+              <Palette size={19} />
+            </div>
+
+            <div>
+              <h2 className="font-semibold text-white">Appearance</h2>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                System follows your device setting.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-5 py-6 sm:px-6">
+          <p className="text-sm font-medium text-zinc-300">Theme</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+            Choose how ServersCraft looks on this device.
+          </p>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {themeOptions.map(({ value, label, icon: Icon }) => (
+              <ToggleButton
+                key={value}
+                pressed={preference === value}
+                onClick={() => setPreference(value)}
+              >
+                <Icon size={16} />
+                {label}
+              </ToggleButton>
+            ))}
           </div>
         </div>
       </section>

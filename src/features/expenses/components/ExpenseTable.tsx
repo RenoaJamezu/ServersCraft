@@ -64,7 +64,7 @@ export default function ExpenseTable({
           <Receipt size={21} />
         </div>
 
-        <h3 className="mt-4 text-sm font-semibold text-zinc-100">
+        <h3 className="mt-4 text-base font-semibold text-zinc-100">
           No expenses found
         </h3>
 

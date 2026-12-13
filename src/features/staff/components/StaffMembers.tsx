@@ -20,7 +20,7 @@ type StaffMembersProps = {
 };
 
 const inputClassName =
-  "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-400/20";
+  "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-400/20";
 
 function formatDate(value: string) {
   const date = new Date(value);

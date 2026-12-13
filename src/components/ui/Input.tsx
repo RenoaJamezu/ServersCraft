@@ -13,7 +13,7 @@ type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
 const sizeClassNames = {
   sm: "h-9 px-3 text-xs",
   md: "h-10 px-3.5 text-sm",
-  lg: "h-12 px-4 text-sm",
+  lg: "h-11 px-4 text-sm",
 } as const;
 
 export default function Input({

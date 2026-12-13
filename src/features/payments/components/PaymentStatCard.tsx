@@ -27,7 +27,7 @@ export default function PaymentStatCard({
         </div>
       </div>
 
-      <p className="mt-4 text-2xl font-semibold tabular-nums tracking-tight text-zinc-100">
+      <p className="mt-4 text-2xl font-bold tabular-nums tracking-tight text-zinc-100">
         {value.toLocaleString()}
       </p>
     </div>

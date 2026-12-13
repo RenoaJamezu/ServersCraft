@@ -224,8 +224,8 @@ export default function DiscoverServersPage() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm text-zinc-500">Community directory</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-              Discover servers
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Discover Servers
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
               Explore Minecraft communities, find one that fits you, and send an

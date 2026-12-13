@@ -63,7 +63,7 @@ function NotificationItem({
             {notification.message}
           </span>
 
-          <span className="mt-2 block text-[11px] text-zinc-600">
+          <span className="mt-2 block text-xs text-zinc-500">
             {formatNotificationDate(notification.created_at)}
           </span>
         </span>
@@ -187,7 +187,7 @@ export default function NotificationBell() {
         <Bell size={19} />
 
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-zinc-950 bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
+          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-zinc-950 bg-red-500 px-1 text-[10px] font-semibold leading-none text-fixed-white">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
@@ -197,7 +197,7 @@ export default function NotificationBell() {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 top-12 z-50 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/40"
+          className="absolute right-0 top-12 z-50 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl shadow-black/40"
         >
           <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
             <div>

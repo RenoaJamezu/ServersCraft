@@ -105,7 +105,7 @@ function StatusBadge({
 }) {
   return (
     <span
-      className={`inline-flex w-fit items-center rounded-md border px-2 py-1 text-[11px] font-medium ${className}`}
+      className={`inline-flex w-fit items-center rounded-md border px-2 py-1 text-xs font-medium ${className}`}
     >
       {label}
     </span>
@@ -121,7 +121,7 @@ function Detail({
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-800/30 p-3">
-      <p className="mb-1.5 text-[11px] font-medium text-zinc-500">
+      <p className="mb-1.5 text-xs font-medium text-zinc-500">
         {label}
       </p>
       {children}
@@ -283,7 +283,7 @@ export default function MembershipPlayerDetailsDialog({
             >
               {tab.label}
               {tab.count !== undefined && (
-                <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] tabular-nums text-zinc-400">
+                <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-xs tabular-nums text-zinc-400">
                   {tab.count}
                 </span>
               )}

@@ -319,7 +319,7 @@ export default function PaymentsPage() {
         <div className="border-b border-zinc-800 pb-6">
           <div className="flex items-center gap-2">
             <Wallet size={18} className="shrink-0 text-emerald-400" />
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
               Payments
             </h1>
           </div>
@@ -351,7 +351,7 @@ export default function PaymentsPage() {
 
       <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5">
-          <h2 className="text-sm font-semibold text-zinc-200">
+          <h2 className="text-base font-semibold text-zinc-200">
             Payment overview
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
@@ -389,7 +389,7 @@ export default function PaymentsPage() {
 
       <section className="border-t border-zinc-800 pt-6">
         <div className="mb-5">
-          <h2 className="text-sm font-semibold text-zinc-200">
+          <h2 className="text-base font-semibold text-zinc-200">
             Payment records
           </h2>
           <p className="mt-1 text-sm text-zinc-500">

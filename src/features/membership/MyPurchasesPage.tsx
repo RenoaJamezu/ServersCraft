@@ -279,7 +279,7 @@ export default function MyPurchasesPage() {
                 className="shrink-0 text-emerald-400"
                 aria-hidden="true"
               />
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                 My Purchases
               </h1>
             </div>
@@ -294,7 +294,7 @@ export default function MyPurchasesPage() {
       <section className="mt-6">
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               Purchase history
             </h2>
             <p className="mt-1 text-sm leading-6 text-zinc-400">
@@ -315,7 +315,7 @@ export default function MyPurchasesPage() {
               className="mx-auto text-zinc-500"
               aria-hidden="true"
             />
-            <h3 className="mt-3 text-sm font-semibold text-zinc-200">
+            <h3 className="mt-3 text-base font-semibold text-zinc-200">
               No purchases yet
             </h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-400">

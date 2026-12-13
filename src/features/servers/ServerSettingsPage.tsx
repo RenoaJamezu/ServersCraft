@@ -267,7 +267,7 @@ export default function ServerSettingsPage() {
                 aria-hidden="true"
                 className="shrink-0 text-emerald-400"
               />
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                 Server settings
               </h1>
             </div>
@@ -312,7 +312,7 @@ export default function ServerSettingsPage() {
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-base font-semibold text-zinc-100">
             General settings
           </h2>
           <p className="mt-1 text-sm leading-6 text-zinc-400">
@@ -398,7 +398,7 @@ export default function ServerSettingsPage() {
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-base font-semibold text-zinc-100">
             Server visibility
           </h2>
           <p className="mt-1 text-sm leading-6 text-zinc-400">
@@ -468,7 +468,7 @@ export default function ServerSettingsPage() {
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-base font-semibold text-zinc-100">
             Player payments
           </h2>
           <p className="mt-1 text-sm leading-6 text-zinc-400">
@@ -530,7 +530,7 @@ export default function ServerSettingsPage() {
       ) : (
         <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
           <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               Membership fee
             </h2>
             <p className="mt-1 text-sm leading-6 text-zinc-400">
@@ -539,7 +539,7 @@ export default function ServerSettingsPage() {
           </div>
 
           <div className="p-4 sm:p-5">
-            <p className="text-2xl font-semibold tabular-nums text-white">
+            <p className="text-2xl font-bold tabular-nums text-white">
               {new Intl.NumberFormat(undefined, {
                 style: "currency",
                 currency: server.currency_code,
@@ -556,7 +556,7 @@ export default function ServerSettingsPage() {
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-base font-semibold text-zinc-100">
             Important information
           </h2>
           <p className="mt-1 text-sm leading-6 text-zinc-400">

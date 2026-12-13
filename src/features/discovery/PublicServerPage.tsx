@@ -4,6 +4,7 @@ import { ArrowLeft, AlertCircle, Server } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../utils/supabase";
+import { ThemeToggle } from "../../components/ui";
 import {
   formatFee,
   type ServerRecord,
@@ -52,7 +53,8 @@ export default function PublicServerPage() {
 
   if (isPending) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-4">
+      <main className="relative flex min-h-screen items-center justify-center bg-zinc-950 px-4">
+        <ThemeToggle className="fixed right-4 top-4 z-40" />
         <div className="w-full max-w-2xl space-y-4">
           <div className="h-8 w-48 animate-pulse rounded-lg bg-zinc-800" />
           <div className="h-40 animate-pulse rounded-2xl bg-zinc-900" />
@@ -64,7 +66,8 @@ export default function PublicServerPage() {
 
   if (error || !server) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-white">
+      <main className="relative flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-white">
+        <ThemeToggle className="fixed right-4 top-4 z-40" />
         <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-8 text-center">
           <AlertCircle className="mx-auto mb-4 h-10 w-10 text-zinc-500" />
           <h1 className="text-xl font-semibold">
@@ -86,7 +89,8 @@ export default function PublicServerPage() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-950 px-4 py-10 text-white sm:px-6 sm:py-16">
+    <main className="relative min-h-screen bg-zinc-950 px-4 py-10 text-white sm:px-6 sm:py-16">
+      <ThemeToggle className="fixed right-4 top-4 z-40" />
       <div className="mx-auto w-full max-w-3xl">
         <Link
           to="/"
@@ -106,7 +110,7 @@ export default function PublicServerPage() {
               Public Minecraft Server
             </p>
 
-            <h1 className="break-words text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">
               {server.name}
             </h1>
 
@@ -145,7 +149,7 @@ export default function PublicServerPage() {
               <button
                 type="button"
                 onClick={handleApply}
-                className="w-full rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+                className="flex h-11 w-full items-center justify-center rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
               >
                 Apply to Join
               </button>

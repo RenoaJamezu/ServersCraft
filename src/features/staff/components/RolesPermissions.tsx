@@ -41,7 +41,7 @@ type RolesPermissionsProps = {
 };
 
 const inputClassName =
-  "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-400/20";
+  "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-400/20";
 
 const buttonClassName =
   "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-50";
@@ -632,7 +632,7 @@ export default function RolesPermissions({
                                 <h5 className="text-sm font-semibold capitalize text-zinc-200">
                                   {category.replaceAll("_", " ")}
                                 </h5>
-                                <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] font-medium tabular-nums text-zinc-400">
+                                <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-xs font-medium tabular-nums text-zinc-400">
                                   {selectedCount}/{categoryPermissions.length}
                                 </span>
                               </div>

@@ -30,7 +30,7 @@ export default function Switch({
       } ${className}`}
     >
       <span
-        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+        className={`inline-block h-5 w-5 transform rounded-full bg-fixed-white shadow transition-transform ${
           checked ? "translate-x-6" : "translate-x-1"
         }`}
       />

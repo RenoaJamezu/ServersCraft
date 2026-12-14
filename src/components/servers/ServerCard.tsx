@@ -215,7 +215,7 @@ function DiscoverCard({
           <img
             src={server.image_url!}
             alt={`${server.name} banner`}
-            className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+            className="absolute inset-0 h-full w-full object-contain object-center bg-zinc-900/40 transition duration-700"
             onError={() => setBannerFailed(true)}
           />
         )}

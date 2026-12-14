@@ -93,8 +93,8 @@ export default function DiscoverServersPage() {
   return (
     <div className={LEFT_ALIGNED_PAGE_CLASS_NAME}>
       <section>
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between xl:gap-8">
+          <div className="min-w-0">
             <p className="text-sm font-medium text-emerald-400">
               Community directory
             </p>
@@ -109,19 +109,21 @@ export default function DiscoverServersPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-400 sm:self-auto">
-            <Globe size={15} className="text-emerald-400" />
-            Public communities
+          <div className="flex w-full flex-col gap-3 xl:w-72 xl:shrink-0 xl:items-end">
+            <ServerSearch
+              search={search}
+              onSearchChange={setSearch}
+              onSubmit={handleSearch}
+              refreshing={refreshing}
+            />
+
+            <div className="flex items-center gap-2 self-start rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-400 xl:self-end">
+              <Globe size={15} className="text-emerald-400" />
+              Public communities
+            </div>
           </div>
         </div>
       </section>
-
-      <ServerSearch
-        search={search}
-        onSearchChange={setSearch}
-        onSubmit={handleSearch}
-        refreshing={refreshing}
-      />
 
       {pageError && (
         <div

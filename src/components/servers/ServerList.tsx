@@ -38,7 +38,7 @@ type ServerListProps = DashboardProps | DiscoverProps;
 
 function DashboardCardSkeleton() {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
+    <div className="dash-skeleton">
       <div className="flex items-start justify-between gap-3">
         <Skeleton className="h-11 w-11 rounded-xl" />
         <Skeleton className="h-6 w-20 rounded-full" />
@@ -64,7 +64,7 @@ function DashboardCardSkeleton() {
 
 function DiscoverCardSkeleton() {
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+    <div className="discover-skeleton">
       <Skeleton className="h-32 w-full rounded-none" />
 
       <div className="flex flex-1 flex-col p-5">
@@ -99,12 +99,12 @@ function DiscoverCardSkeleton() {
 
 function DashboardEmptyState() {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 px-6 py-16 text-center sm:py-20">
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-emerald-400">
+    <div className="dash-empty flex flex-col items-center px-6 py-16 text-center sm:py-20">
+      <div className="dash-card-icon flex h-16 w-16 items-center justify-center">
         <Server size={29} aria-hidden="true" />
       </div>
 
-      <h3 className="mt-6 text-lg font-semibold">
+      <h3 className="dash-section-title mt-6 text-zinc-100">
         Your server workspace starts here
       </h3>
 
@@ -124,10 +124,7 @@ function DashboardEmptyState() {
           Create your first server
         </Button>
 
-        <a
-          href="/discover"
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
-        >
+        <a href="/discover" className="dash-btn-primary">
           <Compass size={17} aria-hidden="true" />
           Discover Servers
         </a>
@@ -149,7 +146,7 @@ function DashboardServerList({
   if (loading) {
     return (
       <div
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid gap-5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3 xl:gap-6"
         aria-label="Loading servers"
         aria-busy="true"
       >
@@ -197,7 +194,7 @@ function DashboardServerList({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3 xl:gap-6">
       {servers.map((server) => (
         <ServerCard key={server.id} variant="dashboard" server={server} />
       ))}
@@ -213,12 +210,12 @@ function DiscoverEmptyState({
   onClearSearch: () => void;
 }) {
   return (
-    <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 px-6 py-16 text-center sm:py-20">
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-emerald-400">
+    <div className="dash-empty mt-6 flex flex-col items-center px-6 py-16 text-center sm:py-20">
+      <div className="dash-card-icon flex h-16 w-16 items-center justify-center">
         <Server size={29} />
       </div>
 
-      <h3 className="mt-6 text-lg font-semibold text-zinc-100">
+      <h3 className="dash-section-title mt-6 text-zinc-100">
         {search.trim() ? "No matching servers" : "No public servers yet"}
       </h3>
 
@@ -232,7 +229,7 @@ function DiscoverEmptyState({
         <button
           type="button"
           onClick={onClearSearch}
-          className="mt-6 rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-400"
+          className="dash-btn-secondary mt-6"
         >
           Clear search
         </button>
@@ -254,7 +251,7 @@ function DiscoverServerList({
     <section className="mt-9">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-100">
+          <h2 className="dash-section-title text-zinc-100">
             Available Communities
           </h2>
 
@@ -273,7 +270,7 @@ function DiscoverServerList({
 
       {loading ? (
         <div
-          className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          className="discover-grid mt-6"
           aria-label="Loading public servers"
           aria-busy="true"
         >
@@ -284,7 +281,7 @@ function DiscoverServerList({
       ) : servers.length === 0 ? (
         <DiscoverEmptyState search={search} onClearSearch={onClearSearch} />
       ) : (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="discover-grid mt-6">
           {servers.map((server) => (
             <ServerCard
               key={server.server_id}

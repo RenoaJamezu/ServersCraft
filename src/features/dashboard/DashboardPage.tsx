@@ -12,7 +12,9 @@ import { Link } from "react-router-dom";
 import { Button, Skeleton } from "../../components/ui";
 import ServerList from "../../components/servers/ServerList";
 import { useAuth } from "../../contexts/AuthContext";
-import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+import { LEFT_ALIGNED_PAGE_CLASS_NAME } from "../../constants/layout";
+import "../landing/landing.css";
+import "./dashboard.css";
 import { useServers } from "./hooks/useServers";
 
 export default function DashboardPage() {
@@ -61,18 +63,22 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className={`${NARROW_PAGE_CLASS_NAME} space-y-8`}>
+    <div
+      className={`dash-root dash-page-shell ${LEFT_ALIGNED_PAGE_CLASS_NAME} space-y-8`}
+    >
       {/* Welcome */}
-      <section id="overview" className="space-y-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <section id="overview" className="space-y-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
           <div>
             <p className="text-sm font-medium text-emerald-400">
               Personal workspace
             </p>
 
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
+            <h1 className="dash-title mt-1 text-2xl tracking-tight text-zinc-100 sm:text-3xl">
               Welcome back, {username}
             </h1>
+
+            <div className="dash-pixel-strip" aria-hidden="true" />
 
             <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
               Keep track of your Minecraft communities and manage your server
@@ -80,32 +86,26 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <Link
-            to="/discover"
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
-          >
+          <Link to="/discover" className="dash-btn-primary shrink-0">
             <Compass size={17} aria-hidden="true" />
             Discover servers
           </Link>
         </div>
 
         {/* Activity summary */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5">
           {stats.map((stat) => {
             const Icon = stat.icon;
 
             return (
-              <div
-                key={stat.label}
-                className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4"
-              >
+              <div key={stat.label} className="dash-stat">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-zinc-500">
                     {stat.label}
                   </span>
 
                   <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${stat.background} ${stat.color}`}
+                    className={`dash-stat-icon ${stat.background} ${stat.color}`}
                   >
                     <Icon size={16} aria-hidden="true" />
                   </div>
@@ -114,7 +114,7 @@ export default function DashboardPage() {
                 {loadingServers ? (
                   <Skeleton className="mt-3 h-7 w-10" />
                 ) : (
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-zinc-100">
+                  <p className="dash-stat-value mt-2 text-zinc-100">
                     {stat.value}
                   </p>
                 )}
@@ -125,12 +125,10 @@ export default function DashboardPage() {
       </section>
 
       {/* Server workspace */}
-      <section id="servers" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <section id="servers" className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-5 sm:gap-8">
           <div>
-            <h2 className="text-lg font-semibold text-zinc-100">
-              Your Servers
-            </h2>
+            <h2 className="dash-section-title text-zinc-100">Your Servers</h2>
 
             <p className="mt-1 text-sm text-zinc-500">
               Servers you own, manage, or have joined.
@@ -163,7 +161,7 @@ export default function DashboardPage() {
         />
       </section>
 
-      <footer className="border-t border-zinc-800 pt-6">
+      <footer className="dash-footer-line pt-6">
         <p className="text-center text-xs text-zinc-600">
           ServersCraft · Minecraft community management
         </p>

@@ -15,39 +15,37 @@ export default function ServerSearch({
   refreshing,
 }: ServerSearchProps) {
   return (
-    <section className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4 sm:p-5">
-      <form onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative min-w-0 flex-1">
-          <Search
-            size={18}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"
-          />
-          <input
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search by server name or URL..."
-            aria-label="Search public servers"
-            className="h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-          />
-        </div>
+    <form
+      onSubmit={onSubmit}
+      role="search"
+      className="flex w-full items-center gap-2"
+    >
+      <div className="relative min-w-0 flex-1">
+        <Search
+          size={14}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500"
+        />
+        <input
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="Search servers..."
+          aria-label="Search public servers by name or URL"
+          title="Search by server name or URL"
+          className="dash-search-input"
+        />
+      </div>
 
-        <button
-          type="submit"
-          disabled={refreshing}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {refreshing ? (
-            <LoaderCircle size={17} className="animate-spin" />
-          ) : (
-            <Search size={17} />
-          )}
-          Search servers
-        </button>
-      </form>
-
-      <p className="mt-3 text-xs text-zinc-600">
-        Search for a community by its name or server URL.
-      </p>
-    </section>
+      <button
+        type="submit"
+        disabled={refreshing}
+        className="dash-search-submit"
+      >
+        {refreshing && (
+          <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+        )}
+        Search
+      </button>
+    </form>
   );
 }

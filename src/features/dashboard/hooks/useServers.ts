@@ -17,6 +17,8 @@ export type ServerRecord = {
   created_at: string;
   owner_username: string;
   access_type: ServerAccessType;
+  /** Optional banner; loaded separately so the list never depends on it. */
+  image_url?: string | null;
 };
 
 export type CreateServerInput = {
@@ -100,7 +102,35 @@ export function useServers() {
 
       if (error) throw error;
 
-      return (data ?? []) as ServerRecord[];
+      const accessibleServers = (data ?? []) as ServerRecord[];
+
+      if (accessibleServers.length === 0) return accessibleServers;
+
+      // Banner images are decorative: if this lookup fails, the list still loads.
+      const { data: imageRows, error: imageError } = await supabase
+        .from("servers")
+        .select("id, image_url")
+        .in(
+          "id",
+          accessibleServers.map((server) => server.id),
+        );
+
+      if (imageError) {
+        console.error("Unable to load server banners:", imageError);
+        return accessibleServers;
+      }
+
+      const imageById = new Map(
+        (imageRows ?? []).map((row) => [
+          row.id as string,
+          (row.image_url as string | null) ?? null,
+        ]),
+      );
+
+      return accessibleServers.map((server) => ({
+        ...server,
+        image_url: imageById.get(server.id) ?? null,
+      }));
     },
   });
 

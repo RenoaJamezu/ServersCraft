@@ -7,7 +7,9 @@ import ServerSearch from "./components/ServerSearch";
 import ServerList from "../../components/servers/ServerList";
 import { useDiscoverServers } from "./hooks/useDiscoverServers";
 import { type ServerRecord } from "./utils/discoveryHelpers";
-import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+import { LEFT_ALIGNED_PAGE_CLASS_NAME } from "../../constants/layout";
+import "../landing/landing.css";
+import "./discover.css";
 
 export default function DiscoverServersPage() {
   const navigate = useNavigate();
@@ -91,17 +93,21 @@ export default function DiscoverServersPage() {
   }
 
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
+    <div
+      className={`dash-root discover-page-shell ${LEFT_ALIGNED_PAGE_CLASS_NAME}`}
+    >
       <section>
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between xl:gap-8">
+          <div className="min-w-0">
             <p className="text-sm font-medium text-emerald-400">
               Community directory
             </p>
 
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            <h1 className="dash-title mt-1 text-2xl tracking-tight text-white sm:text-3xl">
               Discover Servers
             </h1>
+
+            <div className="dash-pixel-strip" aria-hidden="true" />
 
             <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
               Explore Minecraft communities, find one that fits you, and
@@ -109,19 +115,21 @@ export default function DiscoverServersPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-400 sm:self-auto">
-            <Globe size={15} className="text-emerald-400" />
-            Public communities
+          <div className="flex w-full flex-col gap-3 xl:w-72 xl:shrink-0 xl:items-end">
+            <ServerSearch
+              search={search}
+              onSearchChange={setSearch}
+              onSubmit={handleSearch}
+              refreshing={refreshing}
+            />
+
+            <div className="dash-chip self-start xl:self-end">
+              <Globe size={15} className="text-emerald-400" />
+              Public communities
+            </div>
           </div>
         </div>
       </section>
-
-      <ServerSearch
-        search={search}
-        onSearchChange={setSearch}
-        onSubmit={handleSearch}
-        refreshing={refreshing}
-      />
 
       {pageError && (
         <div
@@ -165,7 +173,7 @@ export default function DiscoverServersPage() {
         }}
       />
 
-      <footer className="mt-12 border-t border-zinc-800 pt-6">
+      <footer className="dash-footer-line mt-12 pt-6">
         <p className="text-center text-xs text-zinc-600">
           ServersCraft · Find your Minecraft community
         </p>

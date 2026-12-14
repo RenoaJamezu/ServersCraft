@@ -1,0 +1,264 @@
+@import "../dashboard/dashboard.css";
+
+/* Discover-only surface (scoped under dash-root) */
+
+/*
+ * Wider content area on large screens only (left indent unchanged).
+ * Cards keep their exact size: tracks are capped at 19.3125rem, which is the
+ * width they already had at the old 67rem page width.
+ */
+@media (min-width: 1280px) {
+  .dash-root.discover-page-shell {
+    max-width: 90rem;
+  }
+}
+
+.dash-root .discover-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .dash-root .discover-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .dash-root .discover-grid {
+    grid-template-columns: repeat(3, minmax(0, 19.3125rem));
+    justify-content: start;
+    column-gap: 1.25rem;
+    row-gap: 1.25rem;
+  }
+}
+
+@media (min-width: 1660px) {
+  .dash-root .discover-grid {
+    grid-template-columns: repeat(4, minmax(0, 19.3125rem));
+  }
+}
+
+.dash-root .dash-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  border: 2px solid var(--dash-border);
+  background: var(--dash-card);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: #a1a1aa;
+  box-shadow: 0 2px 0 var(--dash-shadow);
+}
+
+.dash-root .dash-search-input {
+  box-sizing: border-box;
+  height: 2rem;
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 2px solid var(--dash-border);
+  background: rgb(9 9 11);
+  padding: 0 0.625rem 0 2rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: #fafafa;
+  outline: none;
+  box-shadow: 0 2px 0 var(--dash-shadow);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+html[data-theme="light"] .dash-root .dash-search-input {
+  background: var(--dash-card);
+  color: var(--dash-cta-text);
+}
+
+.dash-root .dash-search-input::placeholder {
+  color: #71717a;
+}
+
+.dash-root .dash-search-input:focus {
+  border-color: var(--dash-accent-bright);
+  box-shadow:
+    0 2px 0 var(--dash-shadow),
+    0 0 0 2px rgb(52 211 153 / 0.2);
+}
+
+.dash-root .dash-search-submit {
+  display: inline-flex;
+  height: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: 0.5rem;
+  border: 2px solid var(--dash-border);
+  background: var(--dash-accent-bright);
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--dash-cta-text);
+  box-shadow: 0 3px 0 var(--dash-border);
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s,
+    background 0.15s;
+}
+
+.dash-root .dash-search-submit:hover:not(:disabled) {
+  background: var(--dash-accent);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 var(--dash-border);
+}
+
+.dash-root .dash-search-submit:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 2px 0 var(--dash-border);
+}
+
+.dash-root .dash-search-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.dash-root .dash-search-submit:focus-visible {
+  outline: none;
+  box-shadow:
+    0 3px 0 var(--dash-border),
+    0 0 0 2px rgb(52 211 153 / 0.35);
+}
+
+.dash-root .discover-card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 2px solid var(--dash-border);
+  background: var(--dash-card);
+  box-shadow: 0 3px 0 var(--dash-shadow);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    border-color 0.15s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dash-root .discover-card:hover {
+    transform: translateY(-2px);
+    border-color: rgb(52 211 153 / 0.45);
+    box-shadow: 0 5px 0 var(--dash-shadow);
+  }
+}
+
+.dash-root .discover-card-action {
+  margin-top: 1.25rem;
+  display: inline-flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  border: 2px solid var(--dash-border);
+  background: rgb(39 39 42 / 0.7);
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: #e4e4e7;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--dash-shadow);
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+}
+
+html[data-theme="light"] .dash-root .discover-card-action {
+  background: rgb(255 254 248 / 0.95);
+  color: #1a1f24;
+}
+
+.dash-root .discover-card-action:hover {
+  border-color: rgb(52 211 153 / 0.45);
+  background: var(--dash-accent-glow);
+  color: var(--dash-accent-bright);
+}
+
+.dash-root .discover-card-action:focus-visible {
+  outline: none;
+  border-color: var(--dash-accent-bright);
+  box-shadow:
+    0 2px 0 var(--dash-shadow),
+    0 0 0 2px rgb(52 211 153 / 0.35);
+}
+
+.dash-root .discover-skeleton {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 2px solid var(--dash-border);
+  background: var(--dash-card);
+  box-shadow: 0 3px 0 var(--dash-shadow);
+}
+
+.dash-root .dash-btn-secondary {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  border: 2px solid var(--dash-border);
+  background: var(--dash-card);
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: #d4d4d8;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--dash-shadow);
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+
+html[data-theme="light"] .dash-root .dash-btn-secondary {
+  color: #3f3f46;
+}
+
+.dash-root .dash-btn-secondary:hover {
+  border-color: rgb(52 211 153 / 0.45);
+  background: var(--dash-accent-glow);
+  color: var(--dash-accent-bright);
+}
+
+.dash-root .dash-btn-secondary:focus-visible {
+  outline: none;
+  box-shadow:
+    0 3px 0 var(--dash-shadow),
+    0 0 0 2px rgb(52 211 153 / 0.35);
+}
+/*
+ * Large screens only: use the empty right side without changing card size.
+ * Original card width = (67rem - 5rem left - 2rem right - 2 * 1rem gap) / 3
+ * = 309.333px. Four columns of 309.333px with 1.5rem gaps need a 1421.333px
+ * shell (80px left indent + 32px right padding unchanged).
+ */
+@media (min-width: 1760px) {
+  .dash-root.discover-page-shell {
+    max-width: calc(80px + (4 * 309.3333px) + (3 * 1.5rem) + 32px);
+  }
+
+  .dash-root .discover-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+}

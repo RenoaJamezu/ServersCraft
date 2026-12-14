@@ -1,4 +1,3 @@
-
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -72,6 +71,9 @@ const TransactionsPage = lazy(
 const ExpensesPage = lazy(() => import("../features/expenses/ExpensesPage"));
 const ReportsPage = lazy(() => import("../features/reports/ReportsPage"));
 const StaffPage = lazy(() => import("../features/staff/StaffPage"));
+const AuditLogsPage = lazy(
+  () => import("../features/audit-logs/AuditLogsPage"),
+);
 
 function PageLoader() {
   return (
@@ -105,56 +107,63 @@ export default function App() {
 
             <Suspense fallback={<PageLoader />}>
               <Routes>
-              {/* Guest-only authentication routes */}
-              <Route element={<GuestRoute />}>
-                <Route path="/login" element={<AuthPage />} />
-                <Route path="/register" element={<AuthPage />} />
-              </Route>
-
-              {/* Public shareable server pages */}
-              <Route path="/s/:slug" element={<PublicServerPage />} />
-
-              {/* Protected application routes */}
-              <Route element={<ProtectedRoute />}>
-                <Route element={<AppLayout />}>
-                  <Route path="dashboard" element={<DashboardPage />} />
-                  <Route
-                    path="account/settings"
-                    element={<AccountSettingsPage />}
-                  />
-                  <Route path="discover" element={<DiscoverServersPage />} />
+                {/* Guest-only authentication routes */}
+                <Route element={<GuestRoute />}>
+                  <Route path="/login" element={<AuthPage />} />
+                  <Route path="/register" element={<AuthPage />} />
                 </Route>
 
-                <Route path="servers/:serverId" element={<AppLayout />}>
-                  <Route index element={<ServerWorkspacePage />} />
-                  <Route path="membership" element={<MembershipPage />} />
-                  <Route
-                    path="available-offers"
-                    element={<AvailableOffersPage />}
-                  />
-                  <Route path="purchases" element={<MyPurchasesPage />} />
-                  <Route
-                    path="payment-history"
-                    element={<PaymentHistoryPage />}
-                  />
-                  <Route
-                    path="memberships"
-                    element={<MembershipAdministrationPage />}
-                  />
-                  <Route path="players" element={<PlayersPage />} />
-                  <Route path="join-requests" element={<JoinRequestsPage />} />
-                  <Route path="payments" element={<PaymentsPage />} />
-                  <Route path="offers" element={<OffersPage />} />
-                  <Route path="transactions" element={<TransactionsPage />} />
-                  <Route path="expenses" element={<ExpensesPage />} />
-                  <Route path="reports" element={<ReportsPage />} />
-                  <Route path="staff" element={<StaffPage />} />
-                  <Route path="settings" element={<ServerSettingsPage />} />
+                {/* Public shareable server pages */}
+                <Route path="/s/:slug" element={<PublicServerPage />} />
+
+                {/* Protected application routes */}
+                <Route element={<ProtectedRoute />}>
+                  <Route element={<AppLayout />}>
+                    <Route path="dashboard" element={<DashboardPage />} />
+                    <Route
+                      path="account/settings"
+                      element={<AccountSettingsPage />}
+                    />
+                    <Route path="discover" element={<DiscoverServersPage />} />
+                  </Route>
+
+                  <Route path="servers/:serverId" element={<AppLayout />}>
+                    <Route index element={<ServerWorkspacePage />} />
+                    <Route path="membership" element={<MembershipPage />} />
+                    <Route
+                      path="available-offers"
+                      element={<AvailableOffersPage />}
+                    />
+                    <Route path="purchases" element={<MyPurchasesPage />} />
+                    <Route
+                      path="payment-history"
+                      element={<PaymentHistoryPage />}
+                    />
+                    <Route
+                      path="memberships"
+                      element={<MembershipAdministrationPage />}
+                    />
+                    <Route path="players" element={<PlayersPage />} />
+                    <Route
+                      path="join-requests"
+                      element={<JoinRequestsPage />}
+                    />
+                    <Route path="payments" element={<PaymentsPage />} />
+                    <Route path="offers" element={<OffersPage />} />
+                    <Route path="transactions" element={<TransactionsPage />} />
+                    <Route path="expenses" element={<ExpensesPage />} />
+                    <Route path="reports" element={<ReportsPage />} />
+                    <Route path="staff" element={<StaffPage />} />
+                    <Route path="audit-logs" element={<AuditLogsPage />} />
+                    <Route path="settings" element={<ServerSettingsPage />} />
+                  </Route>
                 </Route>
-              </Route>
 
                 <Route path="/" element={<LandingRoute />} />
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                <Route
+                  path="*"
+                  element={<Navigate to="/dashboard" replace />}
+                />
               </Routes>
             </Suspense>
           </BrowserRouter>

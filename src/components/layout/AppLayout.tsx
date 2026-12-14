@@ -68,6 +68,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   staff: ["staff.view"],
   memberships: ["membership_administration.view"],
   offers: ["offers.view"],
+  "audit-logs": ["audit_logs.view"],
   settings: ["server.settings.view"],
 };
 
@@ -97,6 +98,8 @@ export default function AppLayout() {
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsError, setPermissionsError] = useState<string | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [hasPlatformAuditPermission, setHasPlatformAuditPermission] =
+    useState(false);
 
   const [hasPlayerMembership, setHasPlayerMembership] = useState(false);
   const [playerMembershipServerId, setPlayerMembershipServerId] = useState<
@@ -129,6 +132,7 @@ export default function AppLayout() {
       setPermissionsError(null);
       setPermissionsLoading(false);
       setIsPlatformAdmin(false);
+      setHasPlatformAuditPermission(false);
 
       setHasPlayerMembership(false);
       setPlayerMembershipServerId(null);
@@ -365,10 +369,17 @@ export default function AppLayout() {
       setPermissionsError(null);
 
       try {
-        const [platformAdminResult, permissionsResult] = await Promise.all([
+        const [
+          platformAdminResult,
+          permissionsResult,
+          platformAuditPermissionResult,
+        ] = await Promise.all([
           supabase.rpc("is_platform_admin"),
           supabase.rpc("get_server_permissions", {
             p_server_id: serverId,
+          }),
+          supabase.rpc("has_platform_permission", {
+            p_permission: "audit_logs.view",
           }),
         ]);
 
@@ -396,9 +407,21 @@ export default function AppLayout() {
           return;
         }
 
+        if (platformAuditPermissionResult.error) {
+          console.error(
+            "Unable to verify platform audit permission:",
+            platformAuditPermissionResult.error,
+          );
+        }
+
         const rows = (permissionsResult.data ?? []) as ServerPermission[];
 
         setIsPlatformAdmin(platformAdminResult.data === true);
+        setHasPlatformAuditPermission(
+          platformAuditPermissionResult.error
+            ? false
+            : platformAuditPermissionResult.data === true,
+        );
         setPermissions(rows.map((permission) => permission.permission_key));
         setPermissionsServerId(serverId);
       } catch (error) {
@@ -421,6 +444,7 @@ export default function AppLayout() {
       setPermissionsLoading(false);
       setPermissionsError(null);
       setIsPlatformAdmin(false);
+      setHasPlatformAuditPermission(false);
 
       return () => {
         active = false;
@@ -430,10 +454,11 @@ export default function AppLayout() {
 
     if (isServerOwner) {
       setPermissions([]);
-      setPermissionsServerId(null);
+      setPermissionsServerId(serverId);
       setPermissionsLoading(false);
       setPermissionsError(null);
       setIsPlatformAdmin(false);
+      setHasPlatformAuditPermission(false);
 
       return () => {
         active = false;
@@ -487,11 +512,19 @@ export default function AppLayout() {
   const currentIsPlatformAdmin =
     permissionsServerId === serverId && isPlatformAdmin;
 
-  // get_server_permissions returns effective permissions,
-  // including inherited view permissions.
+  const currentHasPlatformAuditPermission =
+    permissionsServerId === serverId && hasPlatformAuditPermission;
+
+  const sidebarPermissions = currentHasPlatformAuditPermission
+    ? [...currentPermissions, "audit_logs.view"]
+    : currentPermissions;
+
+  // get_server_permissions returns effective server permissions.
+  // Platform audit access is checked separately and requires an explicit grant.
   const can = (permission: string) =>
     isServerOwner ||
     (permission === "server.settings.view" && currentIsPlatformAdmin) ||
+    (permission === "audit_logs.view" && currentHasPlatformAuditPermission) ||
     currentPermissions.includes(permission);
 
   const isDashboard = location.pathname === "/dashboard";
@@ -504,6 +537,7 @@ export default function AppLayout() {
   const isJoinRequestsPage = location.pathname.endsWith("/join-requests");
   const isStaffPage = location.pathname.endsWith("/staff");
   const isOffersPage = location.pathname.endsWith("/offers");
+  const isAuditLogsPage = location.pathname.endsWith("/audit-logs");
   const isSettingsPage = location.pathname.endsWith("/settings");
   const isMembershipPage = location.pathname.endsWith("/membership");
   const isMembershipAdministrationPage =
@@ -727,19 +761,21 @@ export default function AppLayout() {
                     ? "Staff"
                     : isOffersPage
                       ? "Offers"
-                      : isSettingsPage
-                        ? "Server Settings"
-                        : isMembershipAdministrationPage
-                          ? "Membership Administration"
-                          : isMembershipPage
-                            ? "Membership"
-                            : activePlayerPage === "available-offers"
-                              ? "Available Offers"
-                              : activePlayerPage === "purchases"
-                                ? "My Purchases"
-                                : activePlayerPage === "payment-history"
-                                  ? "Payment History"
-                                  : server?.name || "Server Workspace";
+                      : isAuditLogsPage
+                        ? "Audit Logs"
+                        : isSettingsPage
+                          ? "Server Settings"
+                          : isMembershipAdministrationPage
+                            ? "Membership Administration"
+                            : isMembershipPage
+                              ? "Membership"
+                              : activePlayerPage === "available-offers"
+                                ? "Available Offers"
+                                : activePlayerPage === "purchases"
+                                  ? "My Purchases"
+                                  : activePlayerPage === "payment-history"
+                                    ? "Payment History"
+                                    : server?.name || "Server Workspace";
 
   const subtitle = isDashboard
     ? "Manage your Minecraft communities"
@@ -753,6 +789,7 @@ export default function AppLayout() {
           isJoinRequestsPage ||
           isStaffPage ||
           isOffersPage ||
+          isAuditLogsPage ||
           isSettingsPage ||
           isMembershipAdministrationPage
         ? server?.name || "Server management"
@@ -770,7 +807,7 @@ export default function AppLayout() {
         hasPlayerMembership={
           playerMembershipServerId === serverId && hasPlayerMembership
         }
-        permissions={currentPermissions}
+        permissions={sidebarPermissions}
         showJoinRequestsNotification={showJoinRequestsNotification}
         showPaymentsNotification={showPaymentsNotification}
       />

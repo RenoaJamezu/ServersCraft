@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Compass,
   CreditCard,
+  FileClock,
   History,
   LayoutDashboard,
   LogOut,
@@ -67,7 +68,9 @@ export default function AppSidebar({
     permissions.includes(permission);
 
   const hasConfigurationAccess =
-    can("staff.view") || can("server.settings.view");
+    can("audit_logs.view") ||
+    can("staff.view") ||
+    can("server.settings.view");
 
   async function handleSignOut() {
     try {
@@ -78,7 +81,8 @@ export default function AppSidebar({
   }
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${isActive ? activeLinkClass : inactiveLinkClass
+    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
+      isActive ? activeLinkClass : inactiveLinkClass
     }`;
 
   const notificationLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -96,8 +100,9 @@ export default function AppSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-zinc-800 bg-zinc-950 transition-transform duration-200 lg:sticky lg:top-0 lg:z-20 lg:h-screen lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"
-          }`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-zinc-800 bg-zinc-950 transition-transform duration-200 lg:sticky lg:top-0 lg:z-20 lg:h-screen lg:translate-x-0 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-zinc-800 px-5">
           <NavLink
@@ -319,8 +324,9 @@ export default function AppSidebar({
               {hasConfigurationAccess && (
                 <>
                   <div
-                    className={`border-t border-zinc-800 ${hasManagementAccess ? "my-6" : "mb-6"
-                      }`}
+                    className={`border-t border-zinc-800 ${
+                      hasManagementAccess ? "my-6" : "mb-6"
+                    }`}
                   />
 
                   <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
@@ -328,6 +334,17 @@ export default function AppSidebar({
                   </p>
 
                   <nav className="space-y-1">
+                    {can("audit_logs.view") && (
+                      <NavLink
+                        to={`/servers/${serverId}/audit-logs`}
+                        onClick={onClose}
+                        className={linkClass}
+                      >
+                        <FileClock size={18} />
+                        Audit Logs
+                      </NavLink>
+                    )}
+
                     {can("staff.view") && (
                       <NavLink
                         to={`/servers/${serverId}/staff`}
@@ -406,9 +423,7 @@ export default function AppSidebar({
               <p className="truncate text-sm font-medium text-zinc-200">
                 {username}
               </p>
-              <p className="truncate text-xs text-zinc-500">
-                Personal account
-              </p>
+              <p className="truncate text-xs text-zinc-500">Personal account</p>
             </div>
 
             <IconButton

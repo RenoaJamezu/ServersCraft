@@ -18,6 +18,7 @@ type DashboardServer = SharedServer & {
   currency_code: string;
   timezone: string;
   payment_enabled: boolean;
+  image_url?: string | null;
 };
 
 type DiscoverServer = SharedServer & {
@@ -102,79 +103,100 @@ function getAccessVariant(
 
 function DashboardCard({ server }: { server: DashboardServer }) {
   const isBanned = server.access_type === "banned";
+  const [bannerFailed, setBannerFailed] = useState(false);
+  const showBanner = Boolean(server.image_url) && !bannerFailed;
 
   const content = (
-    <div className="flex h-full flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
-        <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
-            isBanned
-              ? "border-red-500/20 bg-red-500/10 text-red-400"
-              : "border-emerald-400/20 bg-emerald-400/10 text-emerald-400"
-          }`}
-        >
-          {isBanned ? (
-            <ShieldAlert size={21} aria-hidden="true" />
-          ) : (
-            <Server size={21} aria-hidden="true" />
-          )}
-        </div>
+    <>
+      {showBanner && (
+        <>
+          <img
+            src={server.image_url!}
+            alt=""
+            aria-hidden="true"
+            className={
+              isBanned ? "dash-card-bg dash-card-bg--muted" : "dash-card-bg"
+            }
+            onError={() => setBannerFailed(true)}
+          />
+          <div className="dash-card-bg-overlay" aria-hidden="true" />
+        </>
+      )}
 
-        <div className="flex flex-wrap justify-end gap-2">
-          <Badge
-            variant={getAccessVariant(server.access_type)}
-            className="capitalize"
-          >
-            {getAccessLabel(server.access_type)}
-          </Badge>
-
-          <Badge
-            variant={getServerStatusVariant(server.status)}
-            className="capitalize"
-            icon={
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-current"
-                aria-hidden="true"
-              />
+      <div className="dash-card-content flex h-full flex-col gap-4">
+        <div className="flex items-start justify-between gap-3">
+          <div
+            className={
+              isBanned
+                ? "dash-card-icon dash-card-icon--danger"
+                : "dash-card-icon"
             }
           >
-            {server.status}
-          </Badge>
+            {isBanned ? (
+              <ShieldAlert size={21} aria-hidden="true" />
+            ) : (
+              <Server size={21} aria-hidden="true" />
+            )}
+          </div>
+
+          <div className="flex flex-wrap justify-end gap-2">
+            <Badge
+              variant={getAccessVariant(server.access_type)}
+              className="capitalize"
+            >
+              {getAccessLabel(server.access_type)}
+            </Badge>
+
+            <Badge
+              variant={getServerStatusVariant(server.status)}
+              className="capitalize"
+              icon={
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-current"
+                  aria-hidden="true"
+                />
+              }
+            >
+              {server.status}
+            </Badge>
+          </div>
+        </div>
+
+        <div className="min-w-0 space-y-1">
+          <h3 className="dash-card-name truncate text-zinc-100">
+            {server.name}
+          </h3>
+
+          <p className="truncate text-xs text-zinc-500">
+            Owner{" "}
+            <span className="font-medium text-zinc-300">
+              {server.owner_username}
+            </span>
+          </p>
+        </div>
+
+        <p className="line-clamp-2 min-h-10 text-sm leading-5 text-zinc-400">
+          {server.description || "No description provided."}
+        </p>
+
+        <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-zinc-800 pt-4 text-xs text-zinc-500">
+          <span>{server.currency_code}</span>
+          <span aria-hidden="true">·</span>
+          <span>{server.timezone}</span>
+          <span aria-hidden="true">·</span>
+          <span>
+            Payments {server.payment_enabled ? "enabled" : "disabled"}
+          </span>
         </div>
       </div>
-
-      <div className="min-w-0 space-y-1">
-        <h3 className="truncate text-base font-semibold text-zinc-100">
-          {server.name}
-        </h3>
-
-        <p className="truncate text-xs text-zinc-500">
-          Owner{" "}
-          <span className="font-medium text-zinc-300">
-            {server.owner_username}
-          </span>
-        </p>
-      </div>
-
-      <p className="line-clamp-2 min-h-10 text-sm leading-5 text-zinc-400">
-        {server.description || "No description provided."}
-      </p>
-
-      <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-zinc-800 pt-4 text-xs text-zinc-500">
-        <span>{server.currency_code}</span>
-        <span aria-hidden="true">·</span>
-        <span>{server.timezone}</span>
-        <span aria-hidden="true">·</span>
-        <span>Payments {server.payment_enabled ? "enabled" : "disabled"}</span>
-      </div>
-    </div>
+    </>
   );
 
   if (isBanned) {
     return (
       <div
         aria-label={`${server.name}. You are banned from this server.`}
-        className="block h-full cursor-not-allowed rounded-xl border border-red-500/20 bg-zinc-900/40 p-5 opacity-90"
+        className="dash-card dash-card--banned"
       >
         {content}
       </div>
@@ -182,10 +204,7 @@ function DashboardCard({ server }: { server: DashboardServer }) {
   }
 
   return (
-    <Link
-      to={`/servers/${server.id}`}
-      className="block h-full rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 transition hover:border-emerald-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
-    >
+    <Link to={`/servers/${server.id}`} className="dash-card">
       {content}
     </Link>
   );
@@ -208,7 +227,7 @@ function DiscoverCard({
   const showLogo = Boolean(server.logo_url) && !logoFailed;
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-900 transition duration-300 hover:-translate-y-1 hover:border-emerald-500/30 hover:shadow-xl hover:shadow-black/20">
+    <article className="group discover-card">
       {/* Banner and status */}
       <div className="relative h-40 shrink-0 overflow-hidden bg-gradient-to-br from-zinc-800 via-zinc-900 to-emerald-950/50">
         {showBanner && (
@@ -245,7 +264,7 @@ function DiscoverCard({
       <div className="relative -mt-10 flex flex-1 flex-col px-5 pb-5">
         {/* Server identity */}
         <div className="flex min-w-0 items-end gap-3">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-zinc-900 bg-zinc-800 text-emerald-400 shadow-lg">
+          <div className="dash-card-icon flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-zinc-900 shadow-lg">
             {showLogo ? (
               <img
                 src={server.logo_url!}
@@ -259,7 +278,7 @@ function DiscoverCard({
           </div>
 
           <div className="min-w-0 flex-1 pb-1">
-            <h3 className="truncate text-base font-bold text-white drop-shadow-md">
+            <h3 className="dash-card-name truncate text-white drop-shadow-md">
               {server.name}
             </h3>
 
@@ -301,7 +320,7 @@ function DiscoverCard({
         <button
           type="button"
           onClick={() => onViewDetails(server.id)}
-          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-700/80 bg-zinc-800/70 px-4 py-3 text-sm font-semibold text-zinc-200 transition hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+          className="discover-card-action"
         >
           View server
           <ArrowRight

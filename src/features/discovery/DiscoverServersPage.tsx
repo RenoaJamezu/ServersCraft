@@ -7,7 +7,7 @@ import ServerSearch from "./components/ServerSearch";
 import ServerList from "../../components/servers/ServerList";
 import { useDiscoverServers } from "./hooks/useDiscoverServers";
 import { type ServerRecord } from "./utils/discoveryHelpers";
-import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
+import { LEFT_ALIGNED_PAGE_CLASS_NAME } from "../../constants/layout";
 
 export default function DiscoverServersPage() {
   const navigate = useNavigate();
@@ -91,7 +91,7 @@ export default function DiscoverServersPage() {
   }
 
   return (
-    <div className={NARROW_PAGE_CLASS_NAME}>
+    <div className={LEFT_ALIGNED_PAGE_CLASS_NAME}>
       <section>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>

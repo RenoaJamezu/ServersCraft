@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -46,7 +45,7 @@ const INITIAL_FORM: ApplicationForm = {
 async function fetchDiscoverServers(
   searchTerm: string,
 ): Promise<ServerRecord[]> {
-  const { data, error } = await supabase.rpc("discover_servers", {
+  const { data, error } = await supabase.rpc("discover_servers_v2", {
     p_search: searchTerm.trim() || null,
   });
 
@@ -206,10 +205,10 @@ export function useDiscoverServers() {
           loadServers(normalizedSearch),
           userId
             ? queryClient.fetchQuery({
-              queryKey: ["discover-applicant-data", userId],
-              queryFn: () => fetchApplicantData(userId),
-              staleTime: 0,
-            })
+                queryKey: ["discover-applicant-data", userId],
+                queryFn: () => fetchApplicantData(userId),
+                staleTime: 0,
+              })
             : Promise.resolve(),
         ]);
 
@@ -319,7 +318,7 @@ export function useDiscoverServers() {
       if (
         !existing ||
         new Date(application.created_at).getTime() >
-        new Date(existing.created_at).getTime()
+          new Date(existing.created_at).getTime()
       ) {
         result.set(application.server_id, application);
       }
@@ -523,19 +522,10 @@ export function useDiscoverServers() {
       };
     }
 
-    if (application?.status === "approved") {
-      return {
-        label: "Application approved",
-        buttonLabel: "Application approved",
-        disabled: true,
-        icon: CheckCircle2,
-        style: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
-        buttonStyle: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
-      };
-    }
-
     const label =
-      application?.status === "rejected" ? "Apply again" : "Apply to join";
+      application?.status === "approved" || application?.status === "rejected"
+        ? "Apply again"
+        : "Apply to join";
 
     return {
       label,

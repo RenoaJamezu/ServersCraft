@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,7 +39,7 @@ type PermissionRecord = {
   permission_key: string;
 };
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 8;
 
 const AUDIT_LOG_COLUMNS = [
   "id",

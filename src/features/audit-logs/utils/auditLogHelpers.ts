@@ -1,9 +1,10 @@
-import type { AuditLogRecord } from "../hooks/useAuditLogs";
 
 export const AUDIT_ACTION_OPTIONS = [
   { value: "all", label: "All actions" },
   { value: "payment.approved", label: "Payment approved" },
   { value: "payment.rejected", label: "Payment rejected" },
+  { value: "join_request.approved", label: "Application approved" },
+  { value: "join_request.rejected", label: "Application rejected" },
   { value: "player.banned", label: "Player banned" },
   { value: "player.unbanned", label: "Player unbanned" },
   { value: "membership.granted", label: "Membership granted" },
@@ -43,20 +44,4 @@ export function formatAuditDate(value: string) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
-}
-
-export function formatAuditJson(value: Record<string, unknown> | null) {
-  if (!value || Object.keys(value).length === 0) {
-    return null;
-  }
-
-  return JSON.stringify(value, null, 2);
-}
-
-export function hasAuditDetails(log: AuditLogRecord) {
-  return Boolean(
-    (log.old_data && Object.keys(log.old_data).length > 0) ||
-    (log.new_data && Object.keys(log.new_data).length > 0) ||
-    (log.metadata && Object.keys(log.metadata).length > 0),
-  );
 }

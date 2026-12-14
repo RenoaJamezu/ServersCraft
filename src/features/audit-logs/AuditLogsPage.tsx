@@ -1,14 +1,19 @@
+
 import { useState } from "react";
-import { FileClock } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileClock,
+  Search,
+} from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
 import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 import PageError from "../../components/ui/PageError";
 import Skeleton from "../../components/ui/Skeleton";
-import AuditLogFilters from "./components/AuditLogFilters";
 import AuditLogItem from "./components/AuditLogItem";
-import AuditLogPagination from "./components/AuditLogPagination";
 import { useAuditLogs } from "./hooks/useAuditLogs";
+import { AUDIT_ACTION_OPTIONS } from "./utils/auditLogHelpers";
 
 function AuditLogsPageSkeleton() {
   return (
@@ -47,7 +52,7 @@ function AuditLogsPageSkeleton() {
           <Skeleton className="h-4 w-32" />
         </div>
 
-        {Array.from({ length: 6 }).map((_, index) => (
+        {Array.from({ length: 8 }).map((_, index) => (
           <div
             key={index}
             className="space-y-3 border-b border-zinc-800 p-5 last:border-b-0"
@@ -75,6 +80,7 @@ export default function AuditLogsPage() {
     total,
     page,
     setPage,
+    pageSize,
     totalPages,
     search,
     setSearch,
@@ -98,6 +104,14 @@ export default function AuditLogsPage() {
       />
     );
   }
+
+  const firstRecord = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const lastRecord = Math.min(page * pageSize, total);
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(Math.max(1, Math.min(totalPages, nextPage)));
+    setExpandedLogId(null);
+  };
 
   return (
     <div className={`${NARROW_PAGE_CLASS_NAME} space-y-6`}>
@@ -137,9 +151,8 @@ export default function AuditLogsPage() {
 
           <div className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
             <span
-              className={`h-2 w-2 rounded-full ${
-                fetching ? "bg-amber-400" : "bg-emerald-400"
-              }`}
+              className={`h-2 w-2 rounded-full ${fetching ? "bg-amber-400" : "bg-emerald-400"
+                }`}
               aria-hidden="true"
             />
             {fetching ? "Updating..." : "Read-only history"}
@@ -148,18 +161,47 @@ export default function AuditLogsPage() {
       </div>
 
       <section className="space-y-4">
-        <AuditLogFilters
-          search={search}
-          onSearchChange={(value) => {
-            setSearch(value);
-            setExpandedLogId(null);
-          }}
-          action={action}
-          onActionChange={(value) => {
-            setAction(value);
-            setExpandedLogId(null);
-          }}
-        />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">Search audit logs</span>
+
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+              aria-hidden="true"
+            />
+
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setExpandedLogId(null);
+              }}
+              placeholder="Search actor, player, action, or record..."
+              className="h-10 w-full rounded-lg border border-zinc-800 bg-zinc-900/60 pl-9 pr-3 text-sm text-zinc-200 outline-none transition placeholder:text-zinc-600 focus:border-emerald-500/50 focus:ring-2 focus:ring-emerald-500/10"
+            />
+          </label>
+
+          <label className="w-full sm:w-56">
+            <span className="sr-only">Filter by action</span>
+
+            <select
+              value={action}
+              onChange={(event) => {
+                setAction(event.target.value);
+                setExpandedLogId(null);
+              }}
+              className="h-10 w-full rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 text-sm text-zinc-300 outline-none transition focus:border-emerald-500/50 focus:ring-2 focus:ring-emerald-500/10"
+            >
+              {AUDIT_ACTION_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-zinc-500">
@@ -169,7 +211,10 @@ export default function AuditLogsPage() {
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+      <section
+        className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40"
+        aria-busy={fetching}
+      >
         {logs.length > 0 ? (
           logs.map((log) => (
             <AuditLogItem
@@ -206,14 +251,53 @@ export default function AuditLogsPage() {
         )}
       </section>
 
-      <AuditLogPagination
-        page={page}
-        totalPages={totalPages}
-        onPageChange={(nextPage) => {
-          setPage(nextPage);
-          setExpandedLogId(null);
-        }}
-      />
+      {totalPages > 1 && (
+        <nav
+          aria-label="Audit log pagination"
+          className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-xs text-zinc-500">
+            Showing{" "}
+            <span className="font-medium text-zinc-300">
+              {firstRecord}–{lastRecord}
+            </span>{" "}
+            of{" "}
+            <span className="font-medium text-zinc-300">
+              {total.toLocaleString()}
+            </span>{" "}
+            events
+          </p>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handlePageChange(page - 1)}
+              disabled={page <= 1 || fetching}
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-zinc-800 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+              Previous
+            </button>
+
+            <span
+              className="min-w-[90px] text-center text-xs tabular-nums text-zinc-400"
+              aria-live="polite"
+            >
+              Page {page} of {totalPages}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => handlePageChange(page + 1)}
+              disabled={page >= totalPages || fetching}
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-zinc-800 px-3 text-sm text-zinc-300 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

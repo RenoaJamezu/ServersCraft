@@ -1,15 +1,24 @@
-
-import { useEffect } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   AlertCircle,
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
+  ExternalLink,
   Eye,
   EyeOff,
+  Image as ImageIcon,
+  Link2,
+  Pencil,
+  Plus,
   Save,
   Settings,
   Share2,
   ShieldCheck,
+  Trash2,
+  Upload,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -19,7 +28,24 @@ import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 import ApplicationQuestionsEditor from "./components/ApplicationQuestionsEditor";
 import MembershipFeeForm from "./components/MembershipFeeForm";
 import PaymentMethodsManager from "./components/PaymentMethodsManager";
-import { useServerSettings } from "./hooks/useServerSettings";
+import {
+  useServerSettings,
+  type ServerContactPlatform,
+} from "./hooks/useServerSettings";
+
+const CONTACT_PLATFORMS: {
+  value: ServerContactPlatform;
+  label: string;
+}[] = [
+  { value: "discord", label: "Discord" },
+  { value: "facebook", label: "Facebook" },
+  { value: "instagram", label: "Instagram" },
+  { value: "youtube", label: "YouTube" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "website", label: "Website" },
+  { value: "other", label: "Other" },
+  { value: "custom", label: "Custom" },
+];
 
 function SettingsSkeleton() {
   return (
@@ -104,19 +130,28 @@ function SettingsAccessError({
   );
 }
 
-function ReadOnlyValue({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
+function ReadOnlyValue({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 space-y-1.5">
       <p className="text-sm font-medium text-zinc-300">{label}</p>
       <div className="break-words rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2.5 text-sm leading-6 text-zinc-300">
         {value || "Not provided"}
       </div>
+    </div>
+  );
+}
+
+function SectionHeader({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
+      <h2 className="text-base font-semibold text-zinc-100">{title}</h2>
+      <p className="mt-1 text-sm leading-6 text-zinc-400">{description}</p>
     </div>
   );
 }
@@ -144,6 +179,7 @@ export default function ServerSettingsPage() {
     visibilitySuccess,
     canViewSettings,
     canManageSettings,
+    isOwner,
     hasChanges,
     hasGeneralSettingsChanges,
     updateServerName,
@@ -153,7 +189,28 @@ export default function ServerSettingsPage() {
     saveMonthlyFee,
     updatePaymentEnabled,
     updateServerVisibility,
+    savingBanner,
+    savingLogo,
+    brandingError,
+    brandingSuccess,
+    saveBrandingImage,
+    removeBrandingImage,
+    contactLinks,
+    contactLinksPending,
+    contactLinksError,
+    contactLinksSuccess,
+    savingContactLinks,
+    addContactLink,
+    updateContactLink,
+    removeContactLink,
+    reorderContactLinks,
   } = useServerSettings(serverId);
+
+  const [contactLabel, setContactLabel] = useState("");
+  const [contactUrl, setContactUrl] = useState("");
+  const [contactPlatform, setContactPlatform] =
+    useState<ServerContactPlatform>("discord");
+  const [editingContactId, setEditingContactId] = useState<string | null>(null);
 
   useEffect(() => {
     if (generalSettingsError) toast.error(generalSettingsError);
@@ -178,6 +235,22 @@ export default function ServerSettingsPage() {
   useEffect(() => {
     if (visibilitySuccess) toast.success(visibilitySuccess);
   }, [visibilitySuccess]);
+
+  useEffect(() => {
+    if (brandingError) toast.error(brandingError);
+  }, [brandingError]);
+
+  useEffect(() => {
+    if (brandingSuccess) toast.success(brandingSuccess);
+  }, [brandingSuccess]);
+
+  useEffect(() => {
+    if (contactLinksError) toast.error(contactLinksError);
+  }, [contactLinksError]);
+
+  useEffect(() => {
+    if (contactLinksSuccess) toast.success(contactLinksSuccess);
+  }, [contactLinksSuccess]);
 
   useEffect(() => {
     if (error) toast.error(error);
@@ -230,6 +303,68 @@ export default function ServerSettingsPage() {
     } catch {
       toast.error("Failed to copy server link.");
     }
+  };
+
+  const handleBrandingUpload = (
+    kind: "banner" | "logo",
+    file: File | undefined,
+    input: HTMLInputElement,
+  ) => {
+    if (!file) return;
+
+    void saveBrandingImage(kind, file);
+    input.value = "";
+  };
+
+  const resetContactForm = () => {
+    setContactLabel("");
+    setContactUrl("");
+    setContactPlatform("discord");
+    setEditingContactId(null);
+  };
+
+  const handleContactSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const input = {
+      label: contactLabel.trim(),
+      url: contactUrl.trim(),
+      platform: contactPlatform,
+    };
+
+    if (editingContactId) {
+      void updateContactLink(editingContactId, input);
+    } else {
+      void addContactLink(input);
+    }
+
+    resetContactForm();
+  };
+
+  const handleEditContact = (link: {
+    id: string;
+    label: string;
+    url: string;
+    platform: ServerContactPlatform;
+  }) => {
+    setEditingContactId(link.id);
+    setContactLabel(link.label);
+    setContactUrl(link.url);
+    setContactPlatform(link.platform);
+  };
+
+  const handleReorderContact = (index: number, direction: -1 | 1) => {
+    const nextIndex = index + direction;
+
+    if (nextIndex < 0 || nextIndex >= contactLinks.length) return;
+
+    const nextLinks = [...contactLinks];
+    [nextLinks[index], nextLinks[nextIndex]] = [
+      nextLinks[nextIndex],
+      nextLinks[index],
+    ];
+
+    void reorderContactLinks(nextLinks.map((link) => link.id));
   };
 
   return (
@@ -311,14 +446,10 @@ export default function ServerSettingsPage() {
       </header>
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-        <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-          <h2 className="text-base font-semibold text-zinc-100">
-            General settings
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-zinc-400">
-            Update your server's name and description.
-          </p>
-        </div>
+        <SectionHeader
+          title="General settings"
+          description="Update your server's name and description."
+        />
 
         <div className="space-y-6 p-4 sm:p-5">
           {canManageSettings ? (
@@ -396,15 +527,375 @@ export default function ServerSettingsPage() {
         </div>
       </section>
 
+      {isOwner && (
+        <>
+          <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+            <SectionHeader
+              title="Server branding"
+              description="Customize the banner and logo displayed on your server's public presence."
+            />
+
+            <div className="space-y-6 p-4 sm:p-5">
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-sm font-medium text-zinc-200">
+                    Server banner
+                  </h3>
+                  <p className="mt-1 text-xs leading-5 text-zinc-500">
+                    A wide image works best. Recommended ratio: 16:9.
+                  </p>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
+                  {server.image_url ? (
+                    <img
+                      src={server.image_url}
+                      alt={`${server.name} banner`}
+                      className="aspect-video w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex aspect-video flex-col items-center justify-center gap-2 text-zinc-600">
+                      <ImageIcon size={28} aria-hidden="true" />
+                      <span className="text-sm">No banner uploaded</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-emerald-500 px-3.5 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+                    <Upload size={16} aria-hidden="true" />
+                    {savingBanner
+                      ? "Uploading..."
+                      : server.image_url
+                        ? "Replace banner"
+                        : "Upload banner"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      disabled={savingBanner}
+                      onChange={(event) =>
+                        handleBrandingUpload(
+                          "banner",
+                          event.target.files?.[0],
+                          event.currentTarget,
+                        )
+                      }
+                    />
+                  </label>
+
+                  {server.image_url && (
+                    <Button
+                      type="button"
+                      disabled={savingBanner}
+                      onClick={() => void removeBrandingImage("banner")}
+                      leftIcon={<Trash2 size={16} aria-hidden="true" />}
+                    >
+                      Remove banner
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <div className="border-t border-zinc-800 pt-6">
+                <div className="space-y-3">
+                  <div>
+                    <h3 className="text-sm font-medium text-zinc-200">
+                      Server logo
+                    </h3>
+                    <p className="mt-1 text-xs leading-5 text-zinc-500">
+                      A square image with a transparent background works well.
+                    </p>
+                  </div>
+
+                  <div className="flex min-h-36 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 p-5">
+                    {server.logo_url ? (
+                      <img
+                        src={server.logo_url}
+                        alt={`${server.name} logo`}
+                        className="h-32 w-32 rounded-xl object-cover"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-2 text-zinc-600">
+                        <ImageIcon size={28} aria-hidden="true" />
+                        <span className="text-sm">No logo uploaded</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-emerald-500 px-3.5 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+                      <Upload size={16} aria-hidden="true" />
+                      {savingLogo
+                        ? "Uploading..."
+                        : server.logo_url
+                          ? "Replace logo"
+                          : "Upload logo"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        disabled={savingLogo}
+                        onChange={(event) =>
+                          handleBrandingUpload(
+                            "logo",
+                            event.target.files?.[0],
+                            event.currentTarget,
+                          )
+                        }
+                      />
+                    </label>
+
+                    {server.logo_url && (
+                      <Button
+                        type="button"
+                        disabled={savingLogo}
+                        onClick={() => void removeBrandingImage("logo")}
+                        leftIcon={<Trash2 size={16} aria-hidden="true" />}
+                      >
+                        Remove logo
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <p className="border-t border-zinc-800 pt-4 text-xs leading-5 text-zinc-500">
+                Supported formats: JPEG, PNG and WebP. Maximum file size: 5 MB
+                per image.
+              </p>
+            </div>
+          </section>
+
+          <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+            <SectionHeader
+              title="Contact & community links"
+              description="Add the places where players can contact you or join your community."
+            />
+
+            <div className="space-y-5 p-4 sm:p-5">
+              <form onSubmit={handleContactSubmit} className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Input
+                    id="contact-link-label"
+                    label="Link label"
+                    value={contactLabel}
+                    onChange={(event) => setContactLabel(event.target.value)}
+                    maxLength={60}
+                    placeholder="e.g. Official Discord"
+                    disabled={savingContactLinks}
+                  />
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="contact-link-platform"
+                      className="block text-sm font-medium text-zinc-300"
+                    >
+                      Platform
+                    </label>
+                    <select
+                      id="contact-link-platform"
+                      value={contactPlatform}
+                      onChange={(event) =>
+                        setContactPlatform(
+                          event.target.value as ServerContactPlatform,
+                        )
+                      }
+                      disabled={savingContactLinks}
+                      className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-200 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {CONTACT_PLATFORMS.map((platform) => (
+                        <option key={platform.value} value={platform.value}>
+                          {platform.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <Input
+                  id="contact-link-url"
+                  label="URL"
+                  type="url"
+                  value={contactUrl}
+                  onChange={(event) => setContactUrl(event.target.value)}
+                  maxLength={2048}
+                  placeholder="https://..."
+                  disabled={savingContactLinks}
+                  helperText="Include the full URL, starting with https://"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="submit"
+                    disabled={
+                      savingContactLinks ||
+                      !contactLabel.trim() ||
+                      !contactUrl.trim()
+                    }
+                    loading={savingContactLinks}
+                    leftIcon={
+                      editingContactId ? (
+                        <Save size={16} aria-hidden="true" />
+                      ) : (
+                        <Plus size={16} aria-hidden="true" />
+                      )
+                    }
+                  >
+                    {editingContactId ? "Save link" : "Add link"}
+                  </Button>
+
+                  {editingContactId && (
+                    <Button
+                      type="button"
+                      disabled={savingContactLinks}
+                      onClick={resetContactForm}
+                      leftIcon={<X size={16} aria-hidden="true" />}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </div>
+              </form>
+
+              <div className="border-t border-zinc-800 pt-5">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-medium text-zinc-200">
+                    Your links
+                  </h3>
+                  <span className="text-xs tabular-nums text-zinc-500">
+                    {contactLinks.length}{" "}
+                    {contactLinks.length === 1 ? "link" : "links"}
+                  </span>
+                </div>
+
+                {contactLinksPending ? (
+                  <div className="space-y-3">
+                    <Skeleton className="h-16 w-full rounded-lg" />
+                    <Skeleton className="h-16 w-full rounded-lg" />
+                  </div>
+                ) : contactLinks.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-zinc-800 bg-zinc-950/40 px-4 py-8 text-center">
+                    <Link2
+                      size={24}
+                      aria-hidden="true"
+                      className="mx-auto text-zinc-600"
+                    />
+                    <p className="mt-2 text-sm font-medium text-zinc-300">
+                      No contact links yet
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-500">
+                      Add your Discord, website or other community links above.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {contactLinks.map((link, index) => (
+                      <div
+                        key={link.id}
+                        className="flex flex-col gap-3 rounded-lg border border-zinc-800 bg-zinc-950/40 p-3 sm:flex-row sm:items-center"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+                            <Link2 size={16} aria-hidden="true" />
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-zinc-200">
+                              {link.label}
+                            </p>
+                            <a
+                              href={link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate text-xs text-zinc-500 transition hover:text-emerald-400"
+                            >
+                              <span className="truncate">{link.url}</span>
+                              <ExternalLink
+                                size={12}
+                                aria-hidden="true"
+                                className="shrink-0"
+                              />
+                            </a>
+                            <p className="mt-1 text-[11px] capitalize text-zinc-600">
+                              {link.platform}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Move ${link.label} up`}
+                            title="Move up"
+                            disabled={savingContactLinks || index === 0}
+                            onClick={() => handleReorderContact(index, -1)}
+                            className="rounded-md p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                          >
+                            <ArrowUp size={16} aria-hidden="true" />
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-label={`Move ${link.label} down`}
+                            title="Move down"
+                            disabled={
+                              savingContactLinks ||
+                              index === contactLinks.length - 1
+                            }
+                            onClick={() => handleReorderContact(index, 1)}
+                            className="rounded-md p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                          >
+                            <ArrowDown size={16} aria-hidden="true" />
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-label={`Edit ${link.label}`}
+                            title="Edit link"
+                            disabled={savingContactLinks}
+                            onClick={() => handleEditContact(link)}
+                            className="rounded-md p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Pencil size={16} aria-hidden="true" />
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-label={`Delete ${link.label}`}
+                            title="Delete link"
+                            disabled={savingContactLinks}
+                            onClick={() => {
+                              void removeContactLink(link.id);
+                              if (editingContactId === link.id) {
+                                resetContactForm();
+                              }
+                            }}
+                            className="rounded-md p-2 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <p className="border-t border-zinc-800 pt-4 text-xs leading-5 text-zinc-500">
+                Links are managed independently from your server description.
+                They can be displayed on your public server details page.
+              </p>
+            </div>
+          </section>
+        </>
+      )}
+
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-        <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-          <h2 className="text-base font-semibold text-zinc-100">
-            Server visibility
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-zinc-400">
-            Control whether new players can discover your server.
-          </p>
-        </div>
+        <SectionHeader
+          title="Server visibility"
+          description="Control whether new players can discover your server."
+        />
 
         <div className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -467,14 +958,10 @@ export default function ServerSettingsPage() {
       />
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-        <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-          <h2 className="text-base font-semibold text-zinc-100">
-            Player payments
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-zinc-400">
-            Control whether players can submit payments for available offers.
-          </p>
-        </div>
+        <SectionHeader
+          title="Player payments"
+          description="Control whether players can submit payments for available offers."
+        />
 
         <div className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -482,8 +969,9 @@ export default function ServerSettingsPage() {
               <div className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full ${server.payment_enabled ? "bg-emerald-400" : "bg-zinc-500"
-                    }`}
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    server.payment_enabled ? "bg-emerald-400" : "bg-zinc-500"
+                  }`}
                 />
 
                 <span className="text-sm font-medium text-zinc-200">
@@ -529,14 +1017,10 @@ export default function ServerSettingsPage() {
         />
       ) : (
         <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-          <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-            <h2 className="text-base font-semibold text-zinc-100">
-              Membership fee
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-zinc-400">
-              Current monthly membership fee.
-            </p>
-          </div>
+          <SectionHeader
+            title="Membership fee"
+            description="Current monthly membership fee."
+          />
 
           <div className="p-4 sm:p-5">
             <p className="text-2xl font-bold tabular-nums text-white">
@@ -555,14 +1039,10 @@ export default function ServerSettingsPage() {
       />
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
-        <div className="border-b border-zinc-800 px-4 py-4 sm:px-5">
-          <h2 className="text-base font-semibold text-zinc-100">
-            Important information
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-zinc-400">
-            Things to know before changing your server configuration.
-          </p>
-        </div>
+        <SectionHeader
+          title="Important information"
+          description="Things to know before changing your server configuration."
+        />
 
         <div className="p-4 sm:p-5">
           <ul className="list-inside list-disc space-y-3 text-sm leading-6 text-zinc-400 marker:text-zinc-600">

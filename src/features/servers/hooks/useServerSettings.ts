@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../utils/supabase";
@@ -13,6 +12,28 @@ export type ServerSettingsRecord = {
   currency_code: string;
   payment_enabled: boolean;
   is_public: boolean;
+  image_url: string | null;
+  logo_url: string | null;
+};
+
+export type ServerContactPlatform =
+  | "discord"
+  | "facebook"
+  | "instagram"
+  | "youtube"
+  | "tiktok"
+  | "website"
+  | "other"
+  | "custom";
+
+export type ServerContactLink = {
+  id: string;
+  server_id: string;
+  label: string;
+  url: string;
+  platform: ServerContactPlatform;
+  display_order: number;
+  created_at: string;
 };
 
 type ServerSettingsPermissions = {
@@ -22,8 +43,21 @@ type ServerSettingsPermissions = {
   staffPermissions: string[];
 };
 
+type ContactLinkInput = {
+  label: string;
+  url: string;
+  platform: ServerContactPlatform;
+};
+
 const SERVER_SETTINGS_COLUMNS =
-  "id, owner_user_id, name, slug, description, monthly_fee, currency_code, payment_enabled, is_public";
+  "id, owner_user_id, name, slug, description, monthly_fee, currency_code, payment_enabled, is_public, image_url, logo_url";
+
+const CONTACT_LINK_COLUMNS =
+  "id, server_id, label, url, platform, display_order, created_at";
+
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function getErrorMessage(error: unknown): string {
   if (
@@ -38,13 +72,89 @@ function getErrorMessage(error: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
+function getStoragePathFromPublicUrl(
+  url: string | null,
+  serverId: string,
+  folder: "banners" | "logos",
+): string | null {
+  if (!url) return null;
+
+  try {
+    const pathname = new URL(url).pathname;
+    const marker = "/storage/v1/object/public/server-images/";
+
+    const markerIndex = pathname.indexOf(marker);
+
+    if (markerIndex === -1) return null;
+
+    const path = decodeURIComponent(
+      pathname.slice(markerIndex + marker.length),
+    );
+
+    if (!path.startsWith(`${serverId}/${folder}/`)) {
+      return null;
+    }
+
+    return path;
+  } catch {
+    return null;
+  }
+}
+
+function validateImage(file: File): string | null {
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    return "Choose a JPEG, PNG, or WebP image.";
+  }
+
+  if (file.size > MAX_IMAGE_SIZE) {
+    return "Image size must not exceed 5 MB.";
+  }
+
+  if (file.size === 0) {
+    return "The selected image is empty.";
+  }
+
+  return null;
+}
+
+function validateContactLink(input: ContactLinkInput): string | null {
+  const label = input.label.trim();
+  const url = input.url.trim();
+
+  if (!label || label.length > 60) {
+    return "Link label must be between 1 and 60 characters.";
+  }
+
+  if (url.length < 8 || url.length > 2048) {
+    return "Enter a valid URL.";
+  }
+
+  try {
+    const parsed = new URL(url);
+
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return "Only HTTP and HTTPS links are allowed.";
+    }
+
+    if (!parsed.hostname.includes(".")) {
+      return "Enter a valid URL.";
+    }
+  } catch {
+    return "Enter a valid URL beginning with https:// or http://.";
+  }
+
+  return null;
+}
+
 export function useServerSettings(serverId: string | undefined) {
   const queryClient = useQueryClient();
+
   const queryKey = ["server-settings", serverId] as const;
   const permissionsQueryKey = [
     "server-settings-permissions",
     serverId,
   ] as const;
+  const contactLinksQueryKey = ["server-contact-links", serverId] as const;
 
   const currentServerIdRef = useRef(serverId);
   currentServerIdRef.current = serverId;
@@ -65,6 +175,12 @@ export function useServerSettings(serverId: string | undefined) {
   const [savingPaymentEnabled, setSavingPaymentEnabled] = useState(false);
   const [savingVisibility, setSavingVisibility] = useState(false);
 
+  const [savingBanner, setSavingBanner] = useState(false);
+  const [savingLogo, setSavingLogo] = useState(false);
+  const savingBranding = savingBanner || savingLogo;
+
+  const [savingContactLinks, setSavingContactLinks] = useState(false);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [generalSettingsError, setGeneralSettingsError] = useState("");
@@ -73,6 +189,10 @@ export function useServerSettings(serverId: string | undefined) {
   const [paymentEnabledSuccess, setPaymentEnabledSuccess] = useState("");
   const [visibilityError, setVisibilityError] = useState("");
   const [visibilitySuccess, setVisibilitySuccess] = useState("");
+  const [brandingError, setBrandingError] = useState("");
+  const [brandingSuccess, setBrandingSuccess] = useState("");
+  const [contactLinksError, setContactLinksError] = useState("");
+  const [contactLinksSuccess, setContactLinksSuccess] = useState("");
 
   const {
     data: server = null,
@@ -139,7 +259,6 @@ export function useServerSettings(serverId: string | undefined) {
 
       let staffPermissions: string[] = [];
 
-      // Owners already have full access and do not need the staff permissions RPC.
       if (!isOwner && userId) {
         const { data: staffData, error: staffError } = await supabase.rpc(
           "get_server_permissions",
@@ -161,6 +280,31 @@ export function useServerSettings(serverId: string | undefined) {
         canManage: manageData === true,
         staffPermissions,
       };
+    },
+  });
+
+  const {
+    data: contactLinks = [],
+    isPending: contactLinksPending,
+    error: contactLinksQueryError,
+  } = useQuery({
+    queryKey: contactLinksQueryKey,
+    enabled: Boolean(serverId && server),
+    queryFn: async (): Promise<ServerContactLink[]> => {
+      if (!serverId) {
+        throw new Error("Invalid server address.");
+      }
+
+      const { data, error: linksError } = await supabase
+        .from("server_contact_links")
+        .select(CONTACT_LINK_COLUMNS)
+        .eq("server_id", serverId)
+        .order("display_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
+      if (linksError) throw linksError;
+
+      return (data ?? []) as ServerContactLink[];
     },
   });
 
@@ -202,6 +346,18 @@ export function useServerSettings(serverId: string | undefined) {
     }
   }
 
+  function updateServerCache(
+    targetServerId: string,
+    updated: ServerSettingsRecord,
+  ) {
+    serverRef.current = updated;
+
+    queryClient.setQueryData<ServerSettingsRecord>(
+      ["server-settings", targetServerId],
+      updated,
+    );
+  }
+
   // Reset form state when switching workspaces.
   useEffect(() => {
     mutationLockRef.current = null;
@@ -222,11 +378,18 @@ export function useServerSettings(serverId: string | undefined) {
     setPaymentEnabledSuccess("");
     setVisibilityError("");
     setVisibilitySuccess("");
+    setBrandingError("");
+    setBrandingSuccess("");
+    setContactLinksError("");
+    setContactLinksSuccess("");
 
     setSaving(false);
     setSavingGeneralSettings(false);
     setSavingPaymentEnabled(false);
     setSavingVisibility(false);
+    setSavingBanner(false);
+    setSavingLogo(false);
+    setSavingContactLinks(false);
   }, [serverId]);
 
   // Synchronize fetched data without overwriting unsaved form edits.
@@ -235,8 +398,6 @@ export function useServerSettings(serverId: string | undefined) {
 
     const previousServer = serverRef.current;
     const isDifferentServer = previousServer?.id !== server.id;
-
-    serverRef.current = server;
 
     if (isDifferentServer || serverNameRef.current === previousServer?.name) {
       serverNameRef.current = server.name;
@@ -258,6 +419,8 @@ export function useServerSettings(serverId: string | undefined) {
       monthlyFeeRef.current = String(server.monthly_fee);
       setMonthlyFee(String(server.monthly_fee));
     }
+
+    serverRef.current = server;
   }, [server, serverId]);
 
   // Keep server settings synchronized across pages and accounts.
@@ -308,6 +471,9 @@ export function useServerSettings(serverId: string | undefined) {
         void queryClient.invalidateQueries({ queryKey });
         void queryClient.invalidateQueries({
           queryKey: permissionsQueryKey,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: contactLinksQueryKey,
         });
       }
     }
@@ -396,17 +562,13 @@ export function useServerSettings(serverId: string | undefined) {
         description: savedDetails.description,
       };
 
-      serverRef.current = updated;
+      updateServerCache(targetServerId, updated);
+
       serverNameRef.current = savedDetails.name;
       serverDescriptionRef.current = savedDetails.description ?? "";
 
       setServerName(savedDetails.name);
       setServerDescription(savedDetails.description ?? "");
-
-      queryClient.setQueryData<ServerSettingsRecord>(
-        ["server-settings", targetServerId],
-        updated,
-      );
 
       setGeneralSettingsSuccess("Server details updated successfully.");
     } catch (err) {
@@ -479,14 +641,10 @@ export function useServerSettings(serverId: string | undefined) {
       const savedFee = Number(data);
       const updated = { ...currentServer, monthly_fee: savedFee };
 
-      serverRef.current = updated;
+      updateServerCache(targetServerId, updated);
+
       monthlyFeeRef.current = String(savedFee);
       setMonthlyFee(String(savedFee));
-
-      queryClient.setQueryData<ServerSettingsRecord>(
-        ["server-settings", targetServerId],
-        updated,
-      );
 
       setSuccess("Monthly membership fee updated successfully.");
     } catch (err) {
@@ -532,12 +690,7 @@ export function useServerSettings(serverId: string | undefined) {
 
       const updated = { ...currentServer, payment_enabled: data };
 
-      serverRef.current = updated;
-
-      queryClient.setQueryData<ServerSettingsRecord>(
-        ["server-settings", targetServerId],
-        updated,
-      );
+      updateServerCache(targetServerId, updated);
 
       setPaymentEnabledSuccess(
         data
@@ -587,12 +740,7 @@ export function useServerSettings(serverId: string | undefined) {
 
       const updated = { ...currentServer, is_public: data };
 
-      serverRef.current = updated;
-
-      queryClient.setQueryData<ServerSettingsRecord>(
-        ["server-settings", targetServerId],
-        updated,
-      );
+      updateServerCache(targetServerId, updated);
 
       setVisibilitySuccess(
         data
@@ -612,22 +760,483 @@ export function useServerSettings(serverId: string | undefined) {
     }
   }
 
+  async function saveBrandingImage(
+    kind: "banner" | "logo",
+    file: File,
+  ): Promise<void> {
+    if (!isOwner) {
+      setBrandingError("Only the server owner can manage server images.");
+      return;
+    }
+
+    const targetServerId = serverId;
+    const currentServer = serverRef.current;
+
+    if (!targetServerId || !currentServer) return;
+
+    const validationError = validateImage(file);
+
+    if (validationError) {
+      setBrandingError(validationError);
+      setBrandingSuccess("");
+      return;
+    }
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
+
+    const setKindSaving = kind === "banner" ? setSavingBanner : setSavingLogo;
+
+    setKindSaving(true);
+    setBrandingError("");
+    setBrandingSuccess("");
+
+    const folder = kind === "banner" ? "banners" : "logos";
+    const column = kind === "banner" ? "image_url" : "logo_url";
+    const previousUrl = currentServer[column];
+
+    const extension =
+      file.type === "image/jpeg"
+        ? "jpg"
+        : file.type === "image/png"
+          ? "png"
+          : "webp";
+
+    const path = `${targetServerId}/${folder}/${crypto.randomUUID()}.${extension}`;
+
+    let uploadedPath: string | null = null;
+
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from("server-images")
+        .upload(path, file, {
+          contentType: file.type,
+          upsert: false,
+          cacheControl: "3600",
+        });
+
+      if (uploadError) throw uploadError;
+
+      uploadedPath = path;
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("server-images").getPublicUrl(path);
+
+      const nextImageUrl =
+        kind === "banner" ? publicUrl : currentServer.image_url;
+      const nextLogoUrl = kind === "logo" ? publicUrl : currentServer.logo_url;
+
+      const { data, error: rpcError } = await supabase.rpc(
+        "update_server_branding",
+        {
+          p_server_id: targetServerId,
+          p_image_url: nextImageUrl,
+          p_logo_url: nextLogoUrl,
+        },
+      );
+
+      if (rpcError) throw rpcError;
+
+      if (currentServerIdRef.current !== targetServerId) return;
+
+      const saved = data as {
+        image_url: string | null;
+        logo_url: string | null;
+      };
+
+      const updated = {
+        ...currentServer,
+        image_url: saved.image_url,
+        logo_url: saved.logo_url,
+      };
+
+      updateServerCache(targetServerId, updated);
+
+      // Delete the previous object only after the database update succeeds.
+      const oldPath = getStoragePathFromPublicUrl(
+        previousUrl,
+        targetServerId,
+        folder,
+      );
+
+      if (oldPath && oldPath !== uploadedPath) {
+        const { error: removeError } = await supabase.storage
+          .from("server-images")
+          .remove([oldPath]);
+
+        if (removeError) {
+          console.error("Previous server image cleanup failed:", removeError);
+        }
+      }
+
+      setBrandingSuccess(
+        `${kind === "banner" ? "Banner" : "Logo"} updated successfully.`,
+      );
+    } catch (err) {
+      if (uploadedPath) {
+        const { error: cleanupError } = await supabase.storage
+          .from("server-images")
+          .remove([uploadedPath]);
+
+        if (cleanupError) {
+          console.error("Failed to clean up uploaded image:", cleanupError);
+        }
+      }
+
+      if (currentServerIdRef.current === targetServerId) {
+        setBrandingError(getErrorMessage(err));
+      }
+    } finally {
+      releaseMutation(lock);
+
+      if (currentServerIdRef.current === targetServerId) {
+        setKindSaving(false);
+      }
+    }
+  }
+
+  async function removeBrandingImage(kind: "banner" | "logo"): Promise<void> {
+    if (!isOwner) {
+      setBrandingError("Only the server owner can manage server images.");
+      return;
+    }
+
+    const targetServerId = serverId;
+    const currentServer = serverRef.current;
+
+    if (!targetServerId || !currentServer) return;
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
+
+    const setKindSaving = kind === "banner" ? setSavingBanner : setSavingLogo;
+
+    setKindSaving(true);
+    setBrandingError("");
+    setBrandingSuccess("");
+
+    const folder = kind === "banner" ? "banners" : "logos";
+    const previousUrl =
+      currentServer[kind === "banner" ? "image_url" : "logo_url"];
+
+    try {
+      const nextImageUrl = kind === "banner" ? null : currentServer.image_url;
+      const nextLogoUrl = kind === "logo" ? null : currentServer.logo_url;
+
+      const { data, error: rpcError } = await supabase.rpc(
+        "update_server_branding",
+        {
+          p_server_id: targetServerId,
+          p_image_url: nextImageUrl,
+          p_logo_url: nextLogoUrl,
+        },
+      );
+
+      if (rpcError) throw rpcError;
+
+      if (currentServerIdRef.current !== targetServerId) return;
+
+      const saved = data as {
+        image_url: string | null;
+        logo_url: string | null;
+      };
+
+      const updated = {
+        ...currentServer,
+        image_url: saved.image_url,
+        logo_url: saved.logo_url,
+      };
+
+      updateServerCache(targetServerId, updated);
+
+      const oldPath = getStoragePathFromPublicUrl(
+        previousUrl,
+        targetServerId,
+        folder,
+      );
+
+      if (oldPath) {
+        const { error: removeError } = await supabase.storage
+          .from("server-images")
+          .remove([oldPath]);
+
+        if (removeError) {
+          console.error("Removed image cleanup failed:", removeError);
+        }
+      }
+
+      setBrandingSuccess(
+        `${kind === "banner" ? "Banner" : "Logo"} removed successfully.`,
+      );
+    } catch (err) {
+      if (currentServerIdRef.current === targetServerId) {
+        setBrandingError(getErrorMessage(err));
+      }
+    } finally {
+      releaseMutation(lock);
+
+      if (currentServerIdRef.current === targetServerId) {
+        setKindSaving(false);
+      }
+    }
+  }
+
+  async function addContactLink(input: ContactLinkInput): Promise<void> {
+    if (!isOwner) {
+      setContactLinksError("Only the server owner can manage contact links.");
+      return;
+    }
+
+    const targetServerId = serverId;
+
+    if (!targetServerId) return;
+
+    const validationError = validateContactLink(input);
+
+    if (validationError) {
+      setContactLinksError(validationError);
+      setContactLinksSuccess("");
+      return;
+    }
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
+
+    setSavingContactLinks(true);
+    setContactLinksError("");
+    setContactLinksSuccess("");
+
+    try {
+      const nextOrder =
+        contactLinks.reduce(
+          (maximum, link) => Math.max(maximum, link.display_order),
+          -1,
+        ) + 1;
+
+      const { error: insertError } = await supabase
+        .from("server_contact_links")
+        .insert({
+          server_id: targetServerId,
+          label: input.label.trim(),
+          url: input.url.trim(),
+          platform: input.platform,
+          display_order: nextOrder,
+        });
+
+      if (insertError) throw insertError;
+
+      if (currentServerIdRef.current !== targetServerId) return;
+
+      await queryClient.invalidateQueries({
+        queryKey: contactLinksQueryKey,
+      });
+
+      setContactLinksSuccess("Contact link added successfully.");
+    } catch (err) {
+      if (currentServerIdRef.current === targetServerId) {
+        setContactLinksError(getErrorMessage(err));
+      }
+    } finally {
+      releaseMutation(lock);
+
+      if (currentServerIdRef.current === targetServerId) {
+        setSavingContactLinks(false);
+      }
+    }
+  }
+
+  async function updateContactLink(
+    linkId: string,
+    input: ContactLinkInput,
+  ): Promise<void> {
+    if (!isOwner) {
+      setContactLinksError("Only the server owner can manage contact links.");
+      return;
+    }
+
+    const targetServerId = serverId;
+
+    if (!targetServerId || !linkId) return;
+
+    const validationError = validateContactLink(input);
+
+    if (validationError) {
+      setContactLinksError(validationError);
+      setContactLinksSuccess("");
+      return;
+    }
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
+
+    setSavingContactLinks(true);
+    setContactLinksError("");
+    setContactLinksSuccess("");
+
+    try {
+      const { error: updateError } = await supabase
+        .from("server_contact_links")
+        .update({
+          label: input.label.trim(),
+          url: input.url.trim(),
+          platform: input.platform,
+        })
+        .eq("id", linkId)
+        .eq("server_id", targetServerId);
+
+      if (updateError) throw updateError;
+
+      if (currentServerIdRef.current !== targetServerId) return;
+
+      await queryClient.invalidateQueries({
+        queryKey: contactLinksQueryKey,
+      });
+
+      setContactLinksSuccess("Contact link updated successfully.");
+    } catch (err) {
+      if (currentServerIdRef.current === targetServerId) {
+        setContactLinksError(getErrorMessage(err));
+      }
+    } finally {
+      releaseMutation(lock);
+
+      if (currentServerIdRef.current === targetServerId) {
+        setSavingContactLinks(false);
+      }
+    }
+  }
+
+  async function removeContactLink(linkId: string): Promise<void> {
+    if (!isOwner) {
+      setContactLinksError("Only the server owner can manage contact links.");
+      return;
+    }
+
+    const targetServerId = serverId;
+
+    if (!targetServerId || !linkId) return;
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
+
+    setSavingContactLinks(true);
+    setContactLinksError("");
+    setContactLinksSuccess("");
+
+    try {
+      const { error: deleteError } = await supabase
+        .from("server_contact_links")
+        .delete()
+        .eq("id", linkId)
+        .eq("server_id", targetServerId);
+
+      if (deleteError) throw deleteError;
+
+      if (currentServerIdRef.current !== targetServerId) return;
+
+      await queryClient.invalidateQueries({
+        queryKey: contactLinksQueryKey,
+      });
+
+      setContactLinksSuccess("Contact link removed successfully.");
+    } catch (err) {
+      if (currentServerIdRef.current === targetServerId) {
+        setContactLinksError(getErrorMessage(err));
+      }
+    } finally {
+      releaseMutation(lock);
+
+      if (currentServerIdRef.current === targetServerId) {
+        setSavingContactLinks(false);
+      }
+    }
+  }
+
+  async function reorderContactLinks(orderedIds: string[]): Promise<void> {
+    if (!isOwner) {
+      setContactLinksError("Only the server owner can manage contact links.");
+      return;
+    }
+
+    const targetServerId = serverId;
+
+    if (!targetServerId) return;
+
+    if (
+      orderedIds.length !== contactLinks.length ||
+      new Set(orderedIds).size !== contactLinks.length ||
+      !orderedIds.every((id) => contactLinks.some((link) => link.id === id))
+    ) {
+      setContactLinksError("Invalid contact link ordering.");
+      return;
+    }
+
+    const lock = acquireMutation(targetServerId);
+    if (!lock) return;
+
+    setSavingContactLinks(true);
+    setContactLinksError("");
+    setContactLinksSuccess("");
+
+    try {
+      for (const [index, id] of orderedIds.entries()) {
+        const { error: updateError } = await supabase
+          .from("server_contact_links")
+          .update({ display_order: index })
+          .eq("id", id)
+          .eq("server_id", targetServerId);
+
+        if (updateError) throw updateError;
+      }
+
+      if (currentServerIdRef.current !== targetServerId) return;
+
+      await queryClient.invalidateQueries({
+        queryKey: contactLinksQueryKey,
+      });
+
+      setContactLinksSuccess("Contact link order updated.");
+    } catch (err) {
+      if (currentServerIdRef.current === targetServerId) {
+        setContactLinksError(getErrorMessage(err));
+        void queryClient.invalidateQueries({
+          queryKey: contactLinksQueryKey,
+        });
+      }
+    } finally {
+      releaseMutation(lock);
+
+      if (currentServerIdRef.current === targetServerId) {
+        setSavingContactLinks(false);
+      }
+    }
+  }
+
   return {
     server,
     serverName,
     serverDescription,
     monthlyFee,
-    loading: Boolean(
-      serverId && (isPending || (server && permissionsPending)),
-    ),
+
+    loading: Boolean(serverId && (isPending || (server && permissionsPending))),
+
     saving,
     savingGeneralSettings,
     savingPaymentEnabled,
     savingVisibility,
+
+    savingBanner,
+    savingLogo,
+    savingBranding,
+
+    savingContactLinks,
+
     error:
       error ||
       (queryError ? getErrorMessage(queryError) : "") ||
       (permissionsError ? getErrorMessage(permissionsError) : ""),
+
     success,
     generalSettingsError,
     generalSettingsSuccess,
@@ -635,14 +1244,28 @@ export function useServerSettings(serverId: string | undefined) {
     paymentEnabledSuccess,
     visibilityError,
     visibilitySuccess,
+
+    brandingError,
+    brandingSuccess,
+    contactLinksError:
+      contactLinksError ||
+      (contactLinksQueryError ? getErrorMessage(contactLinksQueryError) : ""),
+    contactLinksSuccess,
+
+    contactLinks,
+    contactLinksPending,
+
     isOwner,
     isPlatformAdmin,
     canViewSettings,
     canManageSettings,
+
     hasChanges: Number(monthlyFee) !== (server?.monthly_fee ?? 0),
+
     hasGeneralSettingsChanges:
       serverName.trim() !== (server?.name ?? "") ||
       serverDescription.trim() !== (server?.description ?? ""),
+
     updateServerName,
     updateServerDescription,
     saveGeneralSettings,
@@ -650,5 +1273,13 @@ export function useServerSettings(serverId: string | undefined) {
     saveMonthlyFee,
     updatePaymentEnabled,
     updateServerVisibility,
+
+    saveBrandingImage,
+    removeBrandingImage,
+
+    addContactLink,
+    updateContactLink,
+    removeContactLink,
+    reorderContactLinks,
   };
 }

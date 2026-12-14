@@ -1,4 +1,3 @@
-
 export type MinecraftEdition = "java" | "bedrock";
 
 export type ServerRecord = {
@@ -8,7 +7,10 @@ export type ServerRecord = {
   description: string | null;
   currency_code: string;
   monthly_fee: number;
+  image_url: string | null;
+  logo_url: string | null;
   owner_username: string;
+  is_owner: boolean;
 };
 
 export type ApplicationRecord = {

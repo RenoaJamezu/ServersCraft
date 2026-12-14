@@ -1,9 +1,19 @@
+
+export type GameAccessStatus = "blocked" | "whitelisted" | "revoked";
+
+export type GameAccessReason =
+  | "membership_expired"
+  | "owner_revoked"
+  | "player_banned"
+  | "legacy_revoked";
+
 export type PlayerMembership = {
   id: string;
   minecraft_username: string;
   status: "active" | "inactive" | "banned";
   payment_status: "unpaid" | "pending" | "paid" | "rejected" | "comped";
-  game_access_status: "blocked" | "granted" | "revoked";
+  game_access_status: GameAccessStatus;
+  game_access_reason: GameAccessReason | null;
   membership_started_at: string | null;
   paid_through: string | null;
   membership_is_lifetime: boolean;

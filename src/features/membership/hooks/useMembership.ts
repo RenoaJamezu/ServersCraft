@@ -1,3 +1,4 @@
+
 import {
   useCallback,
   useEffect,
@@ -126,7 +127,7 @@ export function useMembership(serverId: string | undefined) {
       const { data: playerData, error: playerError } = await supabase
         .from("players")
         .select(
-          "id, minecraft_username, status, payment_status, game_access_status, membership_started_at, paid_through, membership_is_lifetime",
+          "id, minecraft_username, status, payment_status, game_access_status, game_access_reason, membership_started_at, paid_through, membership_is_lifetime",
         )
         .eq("server_id", serverId)
         .eq("user_id", userId)
@@ -764,19 +765,19 @@ export function useMembership(serverId: string | undefined) {
 
         const rpcArgs = hasOffers
           ? {
-              p_player_id: player.id,
-              p_items: checkoutItems,
-              p_payment_method: selectedMethod.name,
-              p_receipt_path: receiptPath,
-              p_description: description.trim() || null,
-            }
+            p_player_id: player.id,
+            p_items: checkoutItems,
+            p_payment_method: selectedMethod.name,
+            p_receipt_path: receiptPath,
+            p_description: description.trim() || null,
+          }
           : {
-              p_player_id: player.id,
-              p_amount: amount,
-              p_payment_method: selectedMethod.name,
-              p_receipt_path: receiptPath,
-              p_description: description.trim() || null,
-            };
+            p_player_id: player.id,
+            p_amount: amount,
+            p_payment_method: selectedMethod.name,
+            p_receipt_path: receiptPath,
+            p_description: description.trim() || null,
+          };
 
         const { error: paymentError } = await supabase.rpc(
           rpcName,

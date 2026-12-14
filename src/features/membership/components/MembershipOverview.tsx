@@ -109,23 +109,25 @@ export default function MembershipOverview({
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
   const gameAccess = {
-    granted: {
-      label: "Granted",
-      description: "You can access the Minecraft server.",
+    whitelisted: {
+      label: "Whitelisted",
+      description: "You are whitelisted and can access the Minecraft server.",
       style: "text-emerald-300",
       badgeStyle: "border-emerald-500/20 bg-emerald-500/10 text-emerald-300",
       iconStyle: "text-emerald-400",
     },
     blocked: {
       label: "Blocked",
-      description: "Game access has not been granted yet.",
+      description:
+        "You do not currently have Minecraft server access.",
       style: "text-amber-300",
       badgeStyle: "border-amber-500/20 bg-amber-500/10 text-amber-300",
       iconStyle: "text-amber-400",
     },
     revoked: {
       label: "Revoked",
-      description: "Your game access has been revoked.",
+      description:
+        "Your Minecraft server access has been revoked. Contact the server owner if you think this is a mistake.",
       style: "text-red-300",
       badgeStyle: "border-red-500/20 bg-red-500/10 text-red-300",
       iconStyle: "text-red-400",

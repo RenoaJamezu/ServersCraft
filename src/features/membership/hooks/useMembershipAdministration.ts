@@ -109,6 +109,7 @@ export function useMembershipAdministration(
               status,
               payment_status,
               game_access_status,
+              game_access_reason,
               membership_started_at,
               paid_through,
               membership_is_lifetime

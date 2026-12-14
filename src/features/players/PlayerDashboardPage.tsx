@@ -1,3 +1,4 @@
+
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowRight,
@@ -221,18 +222,41 @@ export default function PlayerDashboardPage() {
     player.status.charAt(0).toUpperCase() + player.status.slice(1);
 
   const gameAccessLabel =
-    player.game_access_status === "granted"
-      ? "Access granted"
+    player.game_access_status === "whitelisted"
+      ? "Whitelisted"
       : player.game_access_status === "revoked"
-        ? "Access revoked"
-        : "Access blocked";
+        ? "Revoked"
+        : "Blocked";
 
   const gameAccessStyle =
-    player.game_access_status === "granted"
+    player.game_access_status === "whitelisted"
       ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-400"
       : player.game_access_status === "revoked"
         ? "border-red-400/20 bg-red-400/10 text-red-400"
         : "border-amber-400/20 bg-amber-400/10 text-amber-400";
+
+  const gameAccessDescription = (() => {
+    switch (player.game_access_reason) {
+      case "membership_expired":
+        return "Your membership has expired. Renew it to restore Minecraft access.";
+      case "owner_revoked":
+        return "The server owner has manually removed your Minecraft access.";
+      case "player_banned":
+        return "Your Minecraft access is revoked because your account is banned.";
+      case "legacy_revoked":
+        return "Your Minecraft access was previously revoked.";
+      default:
+        if (player.game_access_status === "whitelisted") {
+          return "You can access the Minecraft server.";
+        }
+
+        if (player.game_access_status === "revoked") {
+          return "Your Minecraft access has been revoked.";
+        }
+
+        return "Game access has not been granted yet.";
+    }
+  })();
 
   let notice: { title: string; message: string; style: string } | null = null;
 
@@ -420,7 +444,7 @@ export default function PlayerDashboardPage() {
           </div>
 
           <p className="mt-3 text-xs leading-5 text-zinc-500">
-            Managed separately by the server owner.
+            {gameAccessDescription}
           </p>
         </div>
       </section>

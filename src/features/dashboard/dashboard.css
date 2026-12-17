@@ -273,3 +273,370 @@ html[data-theme="light"] .dash-root {
     gap: 1.5rem;
   }
 }
+
+/* --- Playful dashboard decor (add-on only; no layout impact) --- */
+
+.dash-hero-row {
+  position: relative;
+  isolation: isolate;
+}
+
+.dash-decor {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  pointer-events: none;
+  overflow: hidden;
+  top: 0;
+  right: 0;
+  width: min(42vw, 9.5rem);
+  height: 9rem;
+  opacity: 0.85;
+}
+
+.dash-hero-row > :not(.dash-decor) {
+  position: relative;
+  z-index: 1;
+}
+
+.dash-decor .dash-float svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+@media (min-width: 640px) and (max-width: 1535px) {
+  .dash-decor {
+    top: 0;
+    right: auto;
+    left: 52%;
+    width: 13rem;
+    height: 11rem;
+    transform: translateX(-8%);
+  }
+
+  .dash-decor .dash-float svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  .dash-decor {
+    top: 0;
+    right: auto;
+    left: max(44rem, 45%);
+    width: 18rem;
+    height: 14rem;
+    transform: none;
+    opacity: 1;
+  }
+
+  .dash-decor .dash-float svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+.dash-float,
+.dash-pixel {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  opacity: 0.45;
+}
+
+.dash-float {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dash-float-icon--emerald {
+  color: #34d399;
+}
+
+.dash-float-icon--sky {
+  color: #38bdf8;
+}
+
+.dash-float-icon--amber {
+  color: #fbbf24;
+}
+
+.dash-float-icon--violet {
+  color: #a78bfa;
+}
+
+.dash-float-icon--accent {
+  color: var(--dash-accent-bright);
+}
+
+html[data-theme="light"] .dash-float-icon--emerald {
+  color: #047857;
+}
+
+html[data-theme="light"] .dash-float-icon--sky {
+  color: #0369a1;
+}
+
+html[data-theme="light"] .dash-float-icon--amber {
+  color: #b45309;
+}
+
+html[data-theme="light"] .dash-float-icon--violet {
+  color: #7e22ce;
+}
+
+.dash-pixel {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--dash-accent-bright);
+  image-rendering: pixelated;
+  box-shadow: 0 0 8px rgb(52 211 153 / 0.35);
+}
+
+.dash-pixel--sm {
+  width: 4px;
+  height: 4px;
+}
+
+@keyframes dash-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+
+  50% {
+    transform: translateY(-10px) rotate(5deg);
+  }
+}
+
+@keyframes dash-rise-pixel {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 0.55;
+  }
+
+  88% {
+    opacity: 0.35;
+  }
+
+  100% {
+    transform: translateY(-5.5rem);
+    opacity: 0;
+  }
+}
+
+@keyframes dash-twinkle {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.25;
+  }
+
+  50% {
+    transform: scale(1.15);
+    opacity: 0.65;
+  }
+}
+
+@keyframes dash-march {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: 16px 0;
+  }
+}
+
+@keyframes dash-swing {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+
+  50% {
+    transform: rotate(10deg);
+  }
+}
+
+@keyframes dash-swing-hover {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dash-enter {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes dash-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  25% {
+    transform: rotate(-6deg);
+  }
+
+  75% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes dash-icon-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes dash-shine-sweep {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+
+  to {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dash-float {
+    animation: dash-bob var(--t, 4s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .dash-pixel--rise {
+    animation: dash-rise-pixel var(--t, 5.5s) linear infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .dash-pixel--twinkle {
+    animation: dash-twinkle var(--t, 2.4s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .dash-pixel-strip {
+    animation: dash-march 2.5s steps(2) infinite;
+  }
+
+  .dash-btn-primary svg {
+    display: block;
+    animation: dash-swing 2.8s ease-in-out infinite;
+    transform-origin: 50% 90%;
+  }
+
+  .dash-btn-primary:hover svg {
+    animation: dash-swing-hover 0.55s ease-out;
+  }
+
+  .dash-root .dash-stat-grid > * {
+    animation: dash-enter 0.45s ease-out backwards;
+  }
+
+  .dash-root .dash-stat-grid > :nth-child(1) {
+    animation-delay: 0.05s;
+  }
+
+  .dash-root .dash-stat-grid > :nth-child(2) {
+    animation-delay: 0.1s;
+  }
+
+  .dash-root .dash-stat-grid > :nth-child(3) {
+    animation-delay: 0.15s;
+  }
+
+  .dash-root .dash-stat-grid > :nth-child(4) {
+    animation-delay: 0.2s;
+  }
+
+  .dash-root .dash-stat-grid > :nth-child(5) {
+    animation-delay: 0.25s;
+  }
+
+  .dash-root .dash-card-grid > * {
+    animation: dash-enter 0.5s ease-out backwards;
+  }
+
+  .dash-root .dash-card-grid > :nth-child(1) {
+    animation-delay: 0.08s;
+  }
+
+  .dash-root .dash-card-grid > :nth-child(2) {
+    animation-delay: 0.14s;
+  }
+
+  .dash-root .dash-card-grid > :nth-child(3) {
+    animation-delay: 0.2s;
+  }
+
+  .dash-root .dash-card-grid > :nth-child(4) {
+    animation-delay: 0.26s;
+  }
+
+  .dash-root .dash-card-grid > :nth-child(5) {
+    animation-delay: 0.32s;
+  }
+
+  .dash-root .dash-card-grid > :nth-child(6) {
+    animation-delay: 0.38s;
+  }
+
+  .dash-stat:hover .dash-stat-icon {
+    animation: dash-wiggle 0.45s ease-in-out;
+  }
+
+  .dash-card:hover .dash-card-icon {
+    animation: dash-icon-bob 0.55s ease-in-out;
+  }
+
+  .dash-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 35%,
+      rgb(255 255 255 / 0.07) 48%,
+      transparent 62%
+    );
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+
+  .dash-card:hover::after {
+    opacity: 1;
+    animation: dash-shine-sweep 0.75s ease-out;
+  }
+
+  .dash-card--banned:hover::after {
+    animation: none;
+    opacity: 0;
+  }
+}

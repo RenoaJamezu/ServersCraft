@@ -15,6 +15,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { LEFT_ALIGNED_PAGE_CLASS_NAME } from "../../constants/layout";
 import "../landing/landing.css";
 import "./dashboard.css";
+import DashboardDecor from "./components/DashboardDecor";
 import { useServers } from "./hooks/useServers";
 
 export default function DashboardPage() {
@@ -68,7 +69,8 @@ export default function DashboardPage() {
     >
       {/* Welcome */}
       <section id="overview" className="space-y-6">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+        <div className="dash-hero-row flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+          <DashboardDecor />
           <div>
             <p className="text-sm font-medium text-emerald-400">
               Personal workspace

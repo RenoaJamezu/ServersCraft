@@ -3,6 +3,17 @@
   box-sizing: border-box;
   max-width: 88rem;
   padding-right: clamp(1.5rem, 4vw, 3rem);
+  --hero-bleed-right: clamp(1.5rem, 4vw, 3rem);
+}
+
+.dash-root.discover-page-shell {
+  --hero-bleed-right: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .dash-root.discover-page-shell {
+    --hero-bleed-right: 2rem;
+  }
 }
 
 .dash-root {
@@ -274,6 +285,152 @@ html[data-theme="light"] .dash-root {
   }
 }
 
+/* --- Header castle art (short band, same height as the header copy) --- */
+
+.dash-hero-frame {
+  --hero-bleed-top: 1.5rem;
+  --hero-bleed-left: 1.25rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  aspect-ratio: 1024 / 195;
+  margin-top: calc(-1 * var(--hero-bleed-top));
+  margin-left: calc(-1 * var(--hero-bleed-left));
+  margin-right: calc(-1 * var(--hero-bleed-right, 1.25rem));
+  padding-right: var(--hero-bleed-right, 1.25rem);
+  padding-left: var(--hero-bleed-left);
+}
+
+@media (min-width: 640px) {
+  .dash-hero-frame {
+    --hero-bleed-top: 2rem;
+    --hero-bleed-left: 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dash-hero-frame {
+    --hero-bleed-left: 5rem;
+  }
+}
+
+.dash-hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  pointer-events: none;
+  user-select: none;
+  image-rendering: auto;
+}
+
+.dash-hero-frame::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: -0.65rem;
+  left: 0;
+  height: 10%;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgb(9 9 11 / 0.45) 45%,
+    rgb(9 9 11) 100%
+  );
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%);
+  mask-image: linear-gradient(to bottom, transparent, #000 70%);
+}
+
+html[data-theme="light"] .dash-hero-frame::before {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgb(244 244 245 / 0.5) 45%,
+    rgb(244 244 245) 100%
+  );
+}
+
+.dash-hero-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    rgb(9 9 11 / 0.62) 0%,
+    rgb(9 9 11 / 0.34) 34%,
+    rgb(9 9 11 / 0.08) 58%,
+    transparent 78%
+  );
+}
+
+@media (max-width: 639px) {
+  .dash-hero-frame::after {
+    background: linear-gradient(
+      180deg,
+      rgb(9 9 11 / 0.55) 0%,
+      rgb(9 9 11 / 0.28) 46%,
+      rgb(9 9 11 / 0.08) 100%
+    );
+  }
+}
+
+html[data-theme="light"] .dash-hero-frame::after {
+  background: linear-gradient(
+    105deg,
+    rgb(244 244 245 / 0.78) 0%,
+    rgb(244 244 245 / 0.4) 36%,
+    rgb(244 244 245 / 0.12) 62%,
+    transparent 80%
+  );
+}
+
+@media (max-width: 639px) {
+  html[data-theme="light"] .dash-hero-frame::after {
+    background: linear-gradient(
+      180deg,
+      rgb(244 244 245 / 0.72) 0%,
+      rgb(244 244 245 / 0.36) 50%,
+      rgb(244 244 245 / 0.12) 100%
+    );
+  }
+}
+
+.dash-hero-frame > .dash-hero-row,
+.dash-hero-frame > .discover-hero-overlay {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+}
+
+.dash-hero-frame :is(h1, p) {
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.55);
+}
+
+html[data-theme="light"] .dash-hero-frame :is(h1, p) {
+  text-shadow: 0 1px 10px rgb(255 254 248 / 0.9);
+}
+
+.dash-hero-row.dash-hero-backdrop > :not(.dash-decor) {
+  position: relative;
+  z-index: 1;
+}
+
+.dash-root .dash-stat-grid,
+.dash-root #servers {
+  position: relative;
+  z-index: 1;
+}
+
 /* --- Playful dashboard decor (add-on only; no layout impact) --- */
 
 .dash-hero-row {
@@ -542,16 +699,6 @@ html[data-theme="light"] .dash-float-icon--violet {
 
   .dash-pixel-strip {
     animation: dash-march 2.5s steps(2) infinite;
-  }
-
-  .dash-btn-primary svg {
-    display: block;
-    animation: dash-swing 2.8s ease-in-out infinite;
-    transform-origin: 50% 90%;
-  }
-
-  .dash-btn-primary:hover svg {
-    animation: dash-swing-hover 0.55s ease-out;
   }
 
   .dash-root .dash-stat-grid > * {

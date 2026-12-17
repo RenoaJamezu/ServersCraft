@@ -69,7 +69,16 @@ export default function DashboardPage() {
     >
       {/* Welcome */}
       <section id="overview" className="space-y-6">
-        <div className="dash-hero-row flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+        <div className="dash-hero-frame">
+          <img
+            className="dash-hero-art"
+            src="/backgrounds/enchanted-voxel-castle.png?v=4"
+            alt=""
+            width={1672}
+            height={941}
+            decoding="async"
+          />
+        <div className="dash-hero-row dash-hero-backdrop flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
           <DashboardDecor />
           <div>
             <p className="text-sm font-medium text-emerald-400">
@@ -92,6 +101,7 @@ export default function DashboardPage() {
             <Compass size={17} aria-hidden="true" />
             Discover servers
           </Link>
+        </div>
         </div>
 
         {/* Activity summary */}

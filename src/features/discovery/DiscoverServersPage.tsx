@@ -97,7 +97,16 @@ export default function DiscoverServersPage() {
       className={`dash-root discover-page-shell ${LEFT_ALIGNED_PAGE_CLASS_NAME}`}
     >
       <section>
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between xl:gap-8">
+        <div className="dash-hero-frame">
+          <img
+            className="dash-hero-art"
+            src="/backgrounds/enchanted-voxel-castle.png?v=4"
+            alt=""
+            width={1672}
+            height={941}
+            decoding="async"
+          />
+        <div className="discover-hero-overlay flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between xl:gap-8">
           <div className="min-w-0">
             <p className="text-sm font-medium text-emerald-400">
               Community directory
@@ -128,6 +137,7 @@ export default function DiscoverServersPage() {
               Public communities
             </div>
           </div>
+        </div>
         </div>
       </section>
 

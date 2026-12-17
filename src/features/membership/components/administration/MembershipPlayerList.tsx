@@ -32,6 +32,7 @@ type MembershipPlayerListProps = {
   ) => void;
   onIssueWarning: (player: MembershipAdministrationPlayer) => void;
   onDismissWarning: (warningId: string) => void;
+  onRemoveWarningEvidence: (evidenceId: string) => Promise<void>;
 };
 
 export default function MembershipPlayerList({
@@ -50,6 +51,7 @@ export default function MembershipPlayerList({
   onPlayerAction,
   onIssueWarning,
   onDismissWarning,
+  onRemoveWarningEvidence,
 }: MembershipPlayerListProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedPlayer, setSelectedPlayer] =
@@ -62,19 +64,13 @@ export default function MembershipPlayerList({
 
   const pageCount = Math.max(1, Math.ceil(players.length / PAGE_SIZE));
   const startIndex = (currentPage - 1) * PAGE_SIZE;
-  const paginatedPlayers = players.slice(
-    startIndex,
-    startIndex + PAGE_SIZE,
-  );
+  const paginatedPlayers = players.slice(startIndex, startIndex + PAGE_SIZE);
 
   const firstItem = players.length === 0 ? 0 : startIndex + 1;
   const lastItem = Math.min(startIndex + PAGE_SIZE, players.length);
 
   const subscriptionsByPlayer = useMemo(() => {
-    const grouped = new Map<
-      string,
-      MembershipAdministrationSubscription[]
-    >();
+    const grouped = new Map<string, MembershipAdministrationSubscription[]>();
 
     for (const subscription of subscriptions) {
       const existing = grouped.get(subscription.player_id) ?? [];
@@ -109,11 +105,11 @@ export default function MembershipPlayerList({
   }, [currentPage, pageCount]);
 
   const selectedSubscriptions = selectedPlayer
-    ? subscriptionsByPlayer.get(selectedPlayer.id) ?? []
+    ? (subscriptionsByPlayer.get(selectedPlayer.id) ?? [])
     : [];
 
   const selectedWarnings = selectedPlayer
-    ? warningsByPlayer.get(selectedPlayer.id) ?? []
+    ? (warningsByPlayer.get(selectedPlayer.id) ?? [])
     : [];
 
   return (
@@ -121,9 +117,7 @@ export default function MembershipPlayerList({
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-zinc-100">
-              Players
-            </h2>
+            <h2 className="text-base font-semibold text-zinc-100">Players</h2>
             <p className="mt-1 text-xs text-zinc-500">
               Showing {firstItem}–{lastItem} of {players.length} filtered
               players
@@ -148,9 +142,7 @@ export default function MembershipPlayerList({
                 <MembershipPlayerCard
                   key={player.id}
                   player={player}
-                  subscriptions={
-                    subscriptionsByPlayer.get(player.id) ?? []
-                  }
+                  subscriptions={subscriptionsByPlayer.get(player.id) ?? []}
                   warnings={warningsByPlayer.get(player.id) ?? []}
                   canViewWarnings={canViewWarnings}
                   canManageWarnings={canManageWarnings}
@@ -185,9 +177,7 @@ export default function MembershipPlayerList({
                     size="sm"
                     variant="outline"
                     onClick={() =>
-                      setCurrentPage((page) =>
-                        Math.min(pageCount, page + 1),
-                      )
+                      setCurrentPage((page) => Math.min(pageCount, page + 1))
                     }
                     disabled={currentPage === pageCount}
                   >
@@ -229,6 +219,7 @@ export default function MembershipPlayerList({
             setSelectedPlayer(null);
             onDismissWarning(warningId);
           }}
+          onRemoveWarningEvidence={onRemoveWarningEvidence}
         />
       )}
     </>

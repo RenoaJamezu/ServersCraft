@@ -797,8 +797,13 @@ export default function AppLayout() {
           ? server?.name || "Your player workspace"
           : "Server overview";
 
+  const isPersonalWorkspace =
+    isDashboard ||
+    isAccountSettings ||
+    location.pathname === "/discover";
+
   return (
-    <div className="flex min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="flex min-h-screen w-full min-w-0 bg-zinc-950 text-zinc-100">
       <AppSidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -812,11 +817,12 @@ export default function AppLayout() {
         showPaymentsNotification={showPaymentsNotification}
       />
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 w-full flex-1 overflow-x-clip">
         <AppHeader
           title={title}
           subtitle={subtitle}
           onMenuClick={() => setSidebarOpen(true)}
+          alignWithPersonalWorkspace={isPersonalWorkspace}
         />
 
         {isMembershipLoading || isPlayerPageLoading ? (

@@ -257,3 +257,19 @@ html[data-theme="light"] .dash-root {
 .dash-footer-line {
   border-top: 2px solid var(--dash-border);
 }
+
+@media (min-width: 1760px) {
+  .dash-root.dash-page-shell {
+    max-width: none;
+  }
+
+  .dash-root .dash-stat-grid {
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1.5rem;
+  }
+
+  .dash-root .dash-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 1.5rem;
+  }
+}

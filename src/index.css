@@ -87,6 +87,11 @@ body {
   font-family: var(--font-sans);
 }
 
+#root {
+  width: 100%;
+  min-height: 100dvh;
+}
+
 button,
 input,
 select,

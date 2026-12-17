@@ -146,7 +146,7 @@ function DashboardServerList({
   if (loading) {
     return (
       <div
-        className="grid gap-5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3 xl:gap-6"
+        className="dash-card-grid grid gap-5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3 xl:gap-6"
         aria-label="Loading servers"
         aria-busy="true"
       >
@@ -194,7 +194,7 @@ function DashboardServerList({
   }
 
   return (
-    <div className="grid gap-5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3 xl:gap-6">
+    <div className="dash-card-grid grid gap-5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3 xl:gap-6">
       {servers.map((server) => (
         <ServerCard key={server.id} variant="dashboard" server={server} />
       ))}

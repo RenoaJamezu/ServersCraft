@@ -93,7 +93,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Activity summary */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5">
+        <div className="dash-stat-grid grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5">
           {stats.map((stat) => {
             const Icon = stat.icon;
 

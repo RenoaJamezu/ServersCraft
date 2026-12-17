@@ -1,0 +1,253 @@
+@import "../landing/landing.css";
+@import "../dashboard/dashboard.css";
+
+/* Server routes: Minecraft-inspired surfaces (no castle hero band) */
+
+.dash-root.server-workspace-shell {
+  min-height: calc(100dvh - 4rem);
+  background:
+    radial-gradient(
+      120% 80% at 0% 0%,
+      rgb(52 211 153 / 0.07) 0%,
+      transparent 55%
+    ),
+    radial-gradient(
+      80% 60% at 100% 0%,
+      rgb(52 211 153 / 0.04) 0%,
+      transparent 45%
+    ),
+    rgb(9 9 11);
+}
+
+html[data-theme="light"] .dash-root.server-workspace-shell {
+  background:
+    radial-gradient(
+      120% 80% at 0% 0%,
+      rgb(46 158 91 / 0.08) 0%,
+      transparent 55%
+    ),
+    rgb(255 254 248);
+}
+
+/* —— Top app bar (distinct from dashboard castle header) —— */
+
+.server-workspace-header {
+  border-bottom: 2px solid var(--dash-border) !important;
+  background:
+    linear-gradient(
+      105deg,
+      rgb(52 211 153 / 0.1) 0%,
+      rgb(52 211 153 / 0.02) 28%,
+      transparent 52%
+    ),
+    rgb(9 9 11 / 0.94) !important;
+}
+
+html[data-theme="light"] .server-workspace-header {
+  background:
+    linear-gradient(
+      105deg,
+      rgb(46 158 91 / 0.12) 0%,
+      rgb(46 158 91 / 0.03) 32%,
+      transparent 58%
+    ),
+    rgb(255 254 248 / 0.96) !important;
+}
+
+.server-workspace-header__title {
+  font-family: var(--dash-font-pixel);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.server-workspace-header__subtitle {
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* —— In-page intros (breadcrumb + title blocks) —— */
+
+.dash-root.server-workspace-shell > div > :is(
+    .space-y-5.border-b.border-zinc-800.pb-6,
+    .border-b.border-zinc-800.pb-6:has(nav[aria-label="Breadcrumb"]),
+    header.flex.flex-col.gap-5.border-b.border-zinc-800.pb-6,
+    header.border-b.border-zinc-800.pb-6:has(nav[aria-label="Breadcrumb"])
+  ) {
+  margin-bottom: 0.25rem;
+  padding: 1.15rem 1.25rem 1.35rem;
+  border: 2px solid var(--dash-border) !important;
+  border-radius: 0.75rem;
+  background: var(--dash-card);
+  box-shadow: 0 4px 0 var(--dash-shadow);
+}
+
+.dash-root.server-workspace-shell nav[aria-label="Breadcrumb"] {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.dash-root.server-workspace-shell
+  nav[aria-label="Breadcrumb"]
+  [aria-current="page"] {
+  color: var(--dash-accent-bright);
+}
+
+.dash-root.server-workspace-shell > div h1 {
+  font-family: var(--dash-font-pixel);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.dash-root.server-workspace-shell
+  > div
+  > :is(
+    .space-y-5.border-b.border-zinc-800.pb-6,
+    .border-b.border-zinc-800.pb-6:has(nav[aria-label="Breadcrumb"]),
+    header.flex.flex-col.gap-5.border-b.border-zinc-800.pb-6,
+    header.border-b.border-zinc-800.pb-6:has(nav[aria-label="Breadcrumb"])
+  )
+  h1::after {
+  content: "";
+  display: block;
+  height: 6px;
+  margin-top: 0.4rem;
+  max-width: 11rem;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--dash-grass) 0,
+    var(--dash-grass) 8px,
+    var(--dash-dirt) 8px,
+    var(--dash-dirt) 16px
+  );
+  image-rendering: pixelated;
+  border-radius: 1px;
+}
+
+.dash-root.server-workspace-shell .sw-overview-header {
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 2px solid var(--dash-border);
+  background: var(--dash-card);
+  box-shadow: 0 4px 0 var(--dash-shadow);
+}
+
+.dash-root.server-workspace-shell .sw-overview-header__band {
+  border-bottom: 2px solid var(--dash-border);
+  background:
+    linear-gradient(
+      120deg,
+      rgb(52 211 153 / 0.14) 0%,
+      rgb(52 211 153 / 0.03) 40%,
+      transparent 70%
+    ),
+    var(--dash-card);
+}
+
+/* —— Section headings —— */
+
+.dash-root.server-workspace-shell > div section > div > h2.text-base.font-semibold,
+.dash-root.server-workspace-shell > div section h2.text-base.font-semibold,
+.dash-root.server-workspace-shell > div > section > h2 {
+  font-family: var(--dash-font-pixel);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* —— Cards / panels / tables —— */
+
+.dash-root.server-workspace-shell :where(.rounded-xl, .rounded-2xl).border.border-zinc-800 {
+  border-width: 2px !important;
+  border-color: var(--dash-border) !important;
+  border-radius: 0.75rem !important;
+  background: var(--dash-card) !important;
+  box-shadow: 0 3px 0 var(--dash-shadow);
+}
+
+.dash-root.server-workspace-shell [class*="bg-zinc-950"].border.border-zinc-800 {
+  background: rgb(var(--dash-overlay) / 0.55) !important;
+}
+
+.dash-root.server-workspace-shell .border-zinc-800,
+.dash-root.server-workspace-shell .divide-zinc-800 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--dash-border) !important;
+}
+
+.dash-root.server-workspace-shell
+  [class*="bg-zinc-900"].border-b.border-zinc-800,
+.dash-root.server-workspace-shell
+  [class*="bg-zinc-950"].border-b.border-zinc-800 {
+  background: rgb(var(--dash-overlay) / 0.72) !important;
+}
+
+/* —— Primary actions —— */
+
+.dash-root.server-workspace-shell
+  :is(a, button).rounded-lg.bg-emerald-400:not(:disabled),
+.dash-root.server-workspace-shell
+  :is(a, button).rounded-lg.bg-emerald-500:not(:disabled) {
+  border: 3px solid var(--dash-border);
+  border-radius: 0.75rem;
+  background: var(--dash-accent-bright) !important;
+  color: var(--dash-cta-text) !important;
+  box-shadow: 0 4px 0 var(--dash-border);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s,
+    background 0.15s;
+}
+
+.dash-root.server-workspace-shell
+  :is(a, button).rounded-lg.bg-emerald-400:not(:disabled):hover,
+.dash-root.server-workspace-shell
+  :is(a, button).rounded-lg.bg-emerald-500:not(:disabled):hover {
+  background: var(--dash-accent) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--dash-border);
+}
+
+.dash-root.server-workspace-shell
+  :is(a, button).rounded-lg.bg-emerald-400:not(:disabled):active,
+.dash-root.server-workspace-shell
+  :is(a, button).rounded-lg.bg-emerald-500:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--dash-border);
+}
+
+/* Secondary / outline buttons */
+
+.dash-root.server-workspace-shell
+  :is(a, button).rounded-lg.border.border-zinc-700 {
+  border-width: 2px !important;
+  border-color: var(--dash-border) !important;
+  box-shadow: 0 3px 0 var(--dash-shadow);
+}
+
+/* Icon wells */
+
+.dash-root.server-workspace-shell
+  :is(
+    [class*="border-emerald-400/20"].rounded-xl,
+    .rounded-lg.border.border-zinc-800.bg-zinc-950,
+    .rounded-lg.border.border-zinc-800[class*="bg-zinc-950"]
+  ) {
+  border-width: 2px !important;
+  border-color: var(--dash-border) !important;
+}
+
+.dash-root.server-workspace-shell .dash-card-icon,
+.dash-root.server-workspace-shell .sw-icon-well {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  border: 2px solid var(--dash-border);
+  background: var(--dash-accent-glow);
+  color: var(--dash-accent-bright);
+}
+
+.dash-root.server-workspace-shell a.dash-btn-primary {
+  text-decoration: none;
+}

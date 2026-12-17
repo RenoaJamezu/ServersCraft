@@ -78,7 +78,7 @@ export default function DashboardPage() {
             height={941}
             decoding="async"
           />
-        <div className="dash-hero-row dash-hero-backdrop flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+        <div className="dash-hero-row dash-hero-backdrop flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
           <DashboardDecor />
           <div>
             <p className="text-sm font-medium text-emerald-400">

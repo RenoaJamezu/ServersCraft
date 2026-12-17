@@ -27,8 +27,6 @@ const STATUS_STYLES: Record<string, string> = {
   deleted: "border-zinc-700 bg-zinc-800/50 text-zinc-400",
 };
 
-const PRIMARY_LINK_CLASS_NAME =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950";
 
 function formatCreatedDate(date: string, timezone: string): string {
   try {
@@ -110,7 +108,7 @@ export default function ServerWorkspacePage() {
             {error || "This server is unavailable."}
           </p>
 
-          <Link to="/dashboard" className={`${PRIMARY_LINK_CLASS_NAME} mt-5`}>
+          <Link to="/dashboard" className="dash-btn-primary mt-5">
             <ArrowLeft size={15} />
             Back to dashboard
           </Link>
@@ -285,12 +283,12 @@ export default function ServerWorkspacePage() {
         </span>
       </nav>
 
-      <header className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
-        <div className="border-b border-zinc-800 bg-gradient-to-r from-emerald-400/[0.07] via-transparent to-transparent p-5 sm:p-7">
+      <header className="sw-overview-header">
+        <div className="sw-overview-header__band p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-3">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-400">
-                <Server size={21} />
+              <div className="sw-icon-well size-11 shrink-0">
+                <Server size={21} aria-hidden="true" />
               </div>
 
               <div className="min-w-0">
@@ -298,9 +296,11 @@ export default function ServerWorkspacePage() {
                   Server workspace
                 </p>
 
-                <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
+                <h1 className="dash-title mt-1 break-words text-2xl tracking-tight text-zinc-100 sm:text-3xl">
                   {server.name}
                 </h1>
+
+                <div className="dash-pixel-strip" aria-hidden="true" />
 
                 <p className="mt-2 text-xs text-zinc-500">
                   Your role: <span className="text-zinc-300">{role}</span>
@@ -330,7 +330,7 @@ export default function ServerWorkspacePage() {
 
       <section className="space-y-4">
         <div>
-          <h2 className="text-base font-semibold text-zinc-100">
+          <h2 className="dash-section-title text-zinc-100">
             Server information
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
@@ -390,7 +390,7 @@ export default function ServerWorkspacePage() {
               </div>
             </div>
 
-            <Link to={action.path} className={PRIMARY_LINK_CLASS_NAME}>
+            <Link to={action.path} className="dash-btn-primary shrink-0">
               {action.label}
               <ArrowRight size={15} />
             </Link>

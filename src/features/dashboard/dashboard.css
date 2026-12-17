@@ -290,9 +290,11 @@ html[data-theme="light"] .dash-root {
 .dash-hero-frame {
   --hero-bleed-top: 1.5rem;
   --hero-bleed-left: 1.25rem;
+  --hero-copy-top: 2.5625rem;
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  padding-top: var(--hero-copy-top);
   aspect-ratio: 1024 / 195;
   margin-top: calc(-1 * var(--hero-bleed-top));
   margin-left: calc(-1 * var(--hero-bleed-left));

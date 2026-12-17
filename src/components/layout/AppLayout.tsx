@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Outlet, useLocation, useParams } from "react-router-dom";
 import AppHeader from "./AppHeader";
 import AppSidebar from "./AppSidebar";
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../utils/supabase";
+import "../../features/servers/server-workspace.css";
 
 type ServerSummary = {
   id: string;
@@ -802,6 +803,20 @@ export default function AppLayout() {
     isAccountSettings ||
     location.pathname === "/discover";
 
+  const isServerWorkspaceRoute = Boolean(serverId);
+
+  function wrapServerWorkspace(content: ReactNode) {
+    if (!isServerWorkspaceRoute) {
+      return content;
+    }
+
+    return (
+      <div className="dash-root server-workspace-shell min-w-0">
+        {content}
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen w-full min-w-0 bg-zinc-950 text-zinc-100">
       <AppSidebar
@@ -823,9 +838,11 @@ export default function AppLayout() {
           subtitle={subtitle}
           onMenuClick={() => setSidebarOpen(true)}
           alignWithPersonalWorkspace={isPersonalWorkspace}
+          variant={isServerWorkspaceRoute ? "server-workspace" : "default"}
         />
 
-        {isMembershipLoading || isPlayerPageLoading ? (
+        {wrapServerWorkspace(
+          isMembershipLoading || isPlayerPageLoading ? (
           <div className="flex min-h-[60vh] items-center justify-center">
             <div className="text-sm text-zinc-400">
               Verifying membership access...
@@ -915,12 +932,13 @@ export default function AppLayout() {
               </p>
             </div>
           </div>
-        ) : isAccountSettings ? (
-          <main className="w-full py-6 sm:py-8">
-            <Outlet />
-          </main>
-        ) : (
-          <Outlet context={{ can }} />
+          ) : isAccountSettings ? (
+            <main className="w-full py-6 sm:py-8">
+              <Outlet />
+            </main>
+          ) : (
+            <Outlet context={{ can }} />
+          ),
         )}
       </div>
     </div>

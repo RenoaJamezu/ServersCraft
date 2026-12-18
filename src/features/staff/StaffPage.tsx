@@ -784,7 +784,7 @@ export default function StaffPage() {
                             {account.username}
                           </span>
                           <span className="mt-1 block text-xs text-zinc-500">
-                            Registered ServersCraft account
+                            Matching username · linked ServersCraft account
                           </span>
                         </span>
                         <span

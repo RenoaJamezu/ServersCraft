@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../../utils/supabase";
 import type { AccountResult } from "../types";
@@ -25,14 +26,15 @@ export function useStaffAccountSearch({
   const [searching, setSearching] = useState(false);
 
   const requestId = useRef(0);
-  const contextRef = useRef({ serverId, enabled });
+  const previousContext = useRef({ serverId, enabled });
 
   useEffect(() => {
-    if (
-      contextRef.current.serverId !== serverId ||
-      contextRef.current.enabled !== enabled
-    ) {
-      contextRef.current = { serverId, enabled };
+    const contextChanged =
+      previousContext.current.serverId !== serverId ||
+      previousContext.current.enabled !== enabled;
+
+    if (contextChanged) {
+      previousContext.current = { serverId, enabled };
       requestId.current += 1;
 
       setAccountQuery("");
@@ -45,8 +47,8 @@ export function useStaffAccountSearch({
       return;
     }
 
-    const currentRequestId = ++requestId.current;
     const query = accountQuery.trim();
+    const currentRequestId = ++requestId.current;
 
     if (!serverId || !enabled || !query || accountResult) {
       setAccountResults([]);
@@ -54,28 +56,25 @@ export function useStaffAccountSearch({
       setAccountSearchComplete(false);
       setSearching(false);
 
-      return () => {
-        requestId.current += 1;
-      };
+      return;
+    }
+
+    if (query.length < 3 || query.length > 20) {
+      setAccountResults([]);
+      setAccountSearchError(null);
+      setAccountSearchComplete(false);
+      setSearching(false);
+
+      return;
     }
 
     setAccountSearchError(null);
     setAccountSearchComplete(false);
-
-    if (query.length > 20) {
-      setAccountResults([]);
-      setSearching(false);
-
-      return () => {
-        requestId.current += 1;
-      };
-    }
-
     setSearching(true);
 
     const timeoutId = window.setTimeout(async () => {
       try {
-        const { data, error: searchError } = await supabase.rpc(
+        const { data, error } = await supabase.rpc(
           "search_server_staff_account",
           {
             p_server_id: serverId,
@@ -85,8 +84,8 @@ export function useStaffAccountSearch({
 
         if (requestId.current !== currentRequestId) return;
 
-        if (searchError) {
-          setAccountSearchError(searchError.message);
+        if (error) {
+          setAccountSearchError(error.message);
           setAccountResults([]);
         } else {
           setAccountResults((data ?? []) as AccountResult[]);

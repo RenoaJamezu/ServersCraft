@@ -62,7 +62,7 @@ html[data-theme="light"] .dash-root {
   border: 3px solid var(--dash-border);
   background: var(--dash-accent-bright);
   padding: 0 1rem;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.25rem;
   color: var(--dash-cta-text);

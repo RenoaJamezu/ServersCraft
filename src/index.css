@@ -87,7 +87,6 @@ body {
   font-family: var(--font-sans);
 }
 
-button,
 input,
 select,
 textarea {
@@ -96,6 +95,10 @@ textarea {
 
 button {
   cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
 }
 
 button:disabled {

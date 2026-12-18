@@ -151,7 +151,7 @@ html[data-theme="light"] .dash-root .dash-search-input {
   border: 2px solid var(--dash-border);
   background: rgb(39 39 42 / 0.7);
   padding: 0.75rem 1rem;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.25rem;
   color: #e4e4e7;
@@ -201,7 +201,7 @@ html[data-theme="light"] .dash-root .discover-card-action {
   border: 2px solid var(--dash-border);
   background: var(--dash-card);
   padding: 0 1rem;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.25rem;
   color: #d4d4d8;

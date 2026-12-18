@@ -837,7 +837,7 @@ export default function AppLayout() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="mt-5 rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+                className="mt-5 rounded-lg bg-emerald-400 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-300"
               >
                 Try again
               </button>
@@ -886,7 +886,7 @@ export default function AppLayout() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="mt-5 rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+                className="mt-5 rounded-lg bg-emerald-400 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-300"
               >
                 Try again
               </button>

@@ -286,7 +286,7 @@ export default function AccountSettingsPage() {
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {saving ? (
                         <LoaderCircle size={16} className="animate-spin" />
@@ -300,7 +300,7 @@ export default function AccountSettingsPage() {
                       type="button"
                       onClick={cancelEditing}
                       disabled={saving}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-700 px-4 text-sm font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-700 px-4 text-xs font-medium text-zinc-300 transition hover:border-zinc-600 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <X size={16} />
                       Cancel
@@ -322,7 +322,7 @@ export default function AccountSettingsPage() {
                     type="button"
                     onClick={startEditing}
                     disabled={loading || !currentUsername}
-                    className="inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-lg border border-zinc-700 px-3.5 text-sm font-medium text-zinc-300 transition hover:border-emerald-400/40 hover:bg-emerald-400/[0.06] hover:text-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-lg border border-zinc-700 px-3.5 text-xs font-medium text-zinc-300 transition hover:border-emerald-400/40 hover:bg-emerald-400/[0.06] hover:text-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Pencil size={14} />
                     Edit username

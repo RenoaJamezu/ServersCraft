@@ -20,7 +20,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const baseClassName =
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium leading-none transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:pointer-events-none disabled:opacity-50 [&_svg]:block [&_svg]:shrink-0";
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-sans text-xs font-medium leading-none transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:pointer-events-none disabled:opacity-50 [&_svg]:block [&_svg]:shrink-0";
 
 const variantClassNames: Record<ButtonVariant, string> = {
   primary:
@@ -35,9 +35,9 @@ const variantClassNames: Record<ButtonVariant, string> = {
 };
 
 const sizeClassNames: Record<ButtonSize, string> = {
-  sm: "h-9 min-h-9 px-3 text-xs",
-  md: "h-10 min-h-10 px-4 text-sm",
-  lg: "h-11 min-h-11 px-5 text-sm",
+  sm: "h-9 min-h-9 px-3",
+  md: "h-10 min-h-10 px-4",
+  lg: "h-11 min-h-11 px-5",
 };
 
 export default function Button({

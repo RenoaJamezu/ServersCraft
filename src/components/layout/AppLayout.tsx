@@ -3,6 +3,7 @@ import { Outlet, useLocation, useParams } from "react-router-dom";
 import AppHeader from "./AppHeader";
 import AppSidebar from "./AppSidebar";
 import { useAuth } from "../../contexts/AuthContext";
+import "../../styles/app-shell.css";
 import { supabase } from "../../utils/supabase";
 
 type ServerSummary = {
@@ -798,7 +799,10 @@ export default function AppLayout() {
           : "Server overview";
 
   return (
-    <div className="flex min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="app-shell flex min-h-screen text-zinc-100">
+      <div className="app-shell-atmosphere" aria-hidden="true" />
+
+      <div className="relative z-[1] flex min-h-screen min-w-0 flex-1">
       <AppSidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -837,7 +841,7 @@ export default function AppLayout() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="mt-5 rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+                className="mt-5 rounded-lg bg-emerald-400 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-300"
               >
                 Try again
               </button>
@@ -886,7 +890,7 @@ export default function AppLayout() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="mt-5 rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+                className="mt-5 rounded-lg bg-emerald-400 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-300"
               >
                 Try again
               </button>
@@ -916,6 +920,7 @@ export default function AppLayout() {
         ) : (
           <Outlet context={{ can }} />
         )}
+      </div>
       </div>
     </div>
   );

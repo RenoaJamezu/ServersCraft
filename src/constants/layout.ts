@@ -1,11 +1,10 @@
-const PAGE_BASE_CLASS_NAME =
-  "mx-auto w-full space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-8 lg:px-8";
+/** Matches landing page content width (.lp-nav-inner / .lp-hero-grid). */
+export const CONTENT_CONTAINER_X_CLASS_NAME =
+  "mx-auto w-full max-w-[72rem] px-5 sm:px-8";
 
-export const PAGE_CLASS_NAME = `${PAGE_BASE_CLASS_NAME} max-w-7xl`;
+const PAGE_VERTICAL_CLASS_NAME =
+  "space-y-6 py-6 sm:space-y-8 sm:py-8";
 
-export const NARROW_PAGE_CLASS_NAME = `${PAGE_BASE_CLASS_NAME} max-w-5xl`;
+export const PAGE_CLASS_NAME = `${CONTENT_CONTAINER_X_CLASS_NAME} ${PAGE_VERTICAL_CLASS_NAME}`;
 
-export const LEFT_ALIGNED_PAGE_X_CLASS_NAME =
-  "w-full max-w-[67rem] px-5 sm:px-8 lg:pl-20";
-
-export const LEFT_ALIGNED_PAGE_CLASS_NAME = `${LEFT_ALIGNED_PAGE_X_CLASS_NAME} space-y-6 py-6 sm:space-y-8 sm:py-8`;
+export const NARROW_PAGE_CLASS_NAME = PAGE_CLASS_NAME;

@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 import { Button, Skeleton } from "../../components/ui";
 import ServerList from "../../components/servers/ServerList";
 import { useAuth } from "../../contexts/AuthContext";
-import { LEFT_ALIGNED_PAGE_CLASS_NAME } from "../../constants/layout";
+import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 import "../landing/landing.css";
 import "./dashboard.css";
 import { useServers } from "./hooks/useServers";
@@ -64,7 +64,7 @@ export default function DashboardPage() {
 
   return (
     <div
-      className={`dash-root dash-page-shell ${LEFT_ALIGNED_PAGE_CLASS_NAME} space-y-8`}
+      className={`dash-root ${NARROW_PAGE_CLASS_NAME} space-y-8`}
     >
       {/* Welcome */}
       <section id="overview" className="space-y-6">

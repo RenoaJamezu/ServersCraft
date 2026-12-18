@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { Crown } from "lucide-react";
@@ -65,8 +64,7 @@ function isExpiringWithinSevenDays(
   if (expiry === null || current === null) return false;
 
   const earliestExpiry = includeToday ? current : current + 1;
-  const latestExpiry =
-    current + EXPIRY_WINDOW_DAYS * MILLISECONDS_PER_DAY;
+  const latestExpiry = current + EXPIRY_WINDOW_DAYS * MILLISECONDS_PER_DAY;
 
   return expiry >= earliestExpiry && expiry <= latestExpiry;
 }
@@ -124,6 +122,8 @@ export default function MembershipAdministrationPage() {
     banPlayer,
     unbanPlayer,
     createWarning,
+    uploadWarningEvidence,
+    removeWarningEvidence,
     dismissWarning,
     grantingMembership,
     expiringMembership,
@@ -132,6 +132,8 @@ export default function MembershipAdministrationPage() {
     banningPlayer,
     unbanningPlayer,
     creatingWarning,
+    uploadingWarningEvidence,
+    removingWarningEvidence,
     dismissingWarning,
   } = useMembershipAdministration(serverId, canViewWarnings);
 
@@ -150,9 +152,7 @@ export default function MembershipAdministrationPage() {
   const [warningPlayer, setWarningPlayer] =
     useState<MembershipAdministrationPlayer | null>(null);
 
-  const [warningToDismiss, setWarningToDismiss] = useState<string | null>(
-    null,
-  );
+  const [warningToDismiss, setWarningToDismiss] = useState<string | null>(null);
 
   const [confirmation, setConfirmation] = useState<{
     action: MembershipAction;
@@ -169,13 +169,14 @@ export default function MembershipAdministrationPage() {
     banningPlayer ||
     unbanningPlayer;
 
-  const warningBusy = creatingWarning || dismissingWarning;
+  const warningBusy =
+    creatingWarning ||
+    uploadingWarningEvidence ||
+    removingWarningEvidence ||
+    dismissingWarning;
 
   const subscriptionsByPlayer = useMemo(() => {
-    const grouped = new Map<
-      string,
-      (typeof subscriptions)[number][]
-    >();
+    const grouped = new Map<string, (typeof subscriptions)[number][]>();
 
     for (const subscription of subscriptions) {
       const existing = grouped.get(subscription.player_id) ?? [];
@@ -199,18 +200,13 @@ export default function MembershipAdministrationPage() {
 
       if (!matchesSearch) return false;
 
-      if (
-        accountFilter !== "all" &&
-        player.status !== accountFilter
-      ) {
+      if (accountFilter !== "all" && player.status !== accountFilter) {
         return false;
       }
 
       const membership = getMembershipStatus(player, today);
 
-      if (
-        !matchesMembershipFilter(membershipFilter, membership.label)
-      ) {
+      if (!matchesMembershipFilter(membershipFilter, membership.label)) {
         return false;
       }
 
@@ -236,17 +232,12 @@ export default function MembershipAdministrationPage() {
 
       if (!matchesMembershipExpiry) return false;
 
-      const playerSubscriptions =
-        subscriptionsByPlayer.get(player.id) ?? [];
+      const playerSubscriptions = subscriptionsByPlayer.get(player.id) ?? [];
 
       switch (subscriptionExpiryFilter) {
         case "expiring":
           return playerSubscriptions.some((subscription) =>
-            isExpiringWithinSevenDays(
-              subscription.expires_at,
-              today,
-              true,
-            ),
+            isExpiringWithinSevenDays(subscription.expires_at, today, true),
           );
 
         case "none":
@@ -284,11 +275,7 @@ export default function MembershipAdministrationPage() {
     if (!canManage || !membershipPlayer) return;
 
     try {
-      await grantMembership(
-        membershipPlayer.id,
-        durationType,
-        durationValue,
-      );
+      await grantMembership(membershipPlayer.id, durationType, durationValue);
       setMembershipPlayer(null);
     } catch {
       // The mutation hook already displays the error toast.
@@ -328,14 +315,32 @@ export default function MembershipAdministrationPage() {
   async function handleWarningCreate(
     reason: string,
     description: string,
+    evidenceFiles: File[],
   ) {
     if (!canManageWarnings || !warningPlayer) return;
 
+    let warningCreated = false;
+
     try {
-      await createWarning(warningPlayer.id, reason, description);
+      const warningId = await createWarning(
+        warningPlayer.id,
+        reason,
+        description,
+      );
+
+      warningCreated = true;
+
+      if (evidenceFiles.length > 0) {
+        await uploadWarningEvidence(warningId, evidenceFiles);
+      }
+
       setWarningPlayer(null);
     } catch {
-      // The mutation hook already displays the error toast.
+      // The warning itself cannot be rolled back after creation.
+      // Close the dialog to prevent duplicate warning creation.
+      if (warningCreated) {
+        setWarningPlayer(null);
+      }
     }
   }
 
@@ -348,6 +353,12 @@ export default function MembershipAdministrationPage() {
     } catch {
       // The mutation hook already displays the error toast.
     }
+  }
+
+  async function handleWarningEvidenceRemove(evidenceId: string) {
+    if (!canManageWarnings) return;
+
+    await removeWarningEvidence(evidenceId);
   }
 
   if (loading) {
@@ -486,6 +497,7 @@ export default function MembershipAdministrationPage() {
           if (!canManageWarnings) return;
           setWarningToDismiss(warningId);
         }}
+        onRemoveWarningEvidence={handleWarningEvidenceRemove}
       />
 
       {canManage && membershipPlayer && (
@@ -514,9 +526,9 @@ export default function MembershipAdministrationPage() {
       {canManageWarnings && warningPlayer && (
         <IssuePlayerWarningDialog
           player={warningPlayer}
-          busy={creatingWarning}
+          busy={warningBusy}
           onCancel={() => {
-            if (!creatingWarning) setWarningPlayer(null);
+            if (!warningBusy) setWarningPlayer(null);
           }}
           onConfirm={handleWarningCreate}
         />

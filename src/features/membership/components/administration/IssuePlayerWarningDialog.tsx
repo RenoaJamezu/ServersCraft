@@ -1,6 +1,5 @@
-
-import { useState } from "react";
-import { AlertTriangle, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, ImagePlus, UserRound, X } from "lucide-react";
 
 import Button from "../../../../components/ui/Button";
 import type { MembershipAdministrationPlayer } from "../../hooks/useMembershipAdministration";
@@ -9,13 +8,26 @@ type IssuePlayerWarningDialogProps = {
   player: MembershipAdministrationPlayer;
   busy: boolean;
   onCancel: () => void;
-  onConfirm: (reason: string, description: string) => void;
+  onConfirm: (
+    reason: string,
+    description: string,
+    evidenceFiles: File[],
+  ) => void;
+};
+
+type EvidencePreview = {
+  file: File;
+  url: string;
 };
 
 const MIN_REASON_LENGTH = 2;
 const MAX_REASON_LENGTH = 120;
 const MIN_DESCRIPTION_LENGTH = 2;
 const MAX_DESCRIPTION_LENGTH = 2000;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_EVIDENCE_FILES = 5;
+
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function IssuePlayerWarningDialog({
   player,
@@ -25,6 +37,8 @@ export default function IssuePlayerWarningDialog({
 }: IssuePlayerWarningDialogProps) {
   const [reason, setReason] = useState("");
   const [description, setDescription] = useState("");
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState("");
 
   const normalizedReason = reason.trim();
   const normalizedDescription = description.trim();
@@ -39,12 +53,98 @@ export default function IssuePlayerWarningDialog({
 
   const canSubmit = reasonValid && descriptionValid && !busy;
 
+  const previews: EvidencePreview[] = evidenceFiles.map((file) => ({
+    file,
+    url: URL.createObjectURL(file),
+  }));
+
+  // Revoke preview URLs when the file selection changes or the dialog unmounts.
+  useEffect(() => {
+    return () => {
+      previews.forEach(({ url }) => URL.revokeObjectURL(url));
+    };
+    // Preview URLs are recreated whenever the selected files change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [evidenceFiles]);
+
+  function handleFileSelection(event: React.ChangeEvent<HTMLInputElement>) {
+    const selectedFiles = Array.from(event.target.files ?? []);
+
+    // Allow selecting the same file again after removing it.
+    event.target.value = "";
+
+    if (selectedFiles.length === 0) return;
+
+    setFileError("");
+
+    const remainingSlots = MAX_EVIDENCE_FILES - evidenceFiles.length;
+
+    if (remainingSlots <= 0) {
+      setFileError(`You can attach up to ${MAX_EVIDENCE_FILES} images.`);
+      return;
+    }
+
+    const acceptedFiles: File[] = [];
+    const errors: string[] = [];
+
+    for (const file of selectedFiles) {
+      if (evidenceFiles.length + acceptedFiles.length >= MAX_EVIDENCE_FILES) {
+        errors.push(`Only ${MAX_EVIDENCE_FILES} images can be attached.`);
+        break;
+      }
+
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        errors.push(`${file.name}: use JPG, PNG, or WebP.`);
+        continue;
+      }
+
+      if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
+        errors.push(`${file.name}: image must be between 1 byte and 5 MB.`);
+        continue;
+      }
+
+      const alreadySelected = evidenceFiles.some(
+        (existing) =>
+          existing.name === file.name &&
+          existing.size === file.size &&
+          existing.lastModified === file.lastModified,
+      );
+
+      const alreadyAccepted = acceptedFiles.some(
+        (existing) =>
+          existing.name === file.name &&
+          existing.size === file.size &&
+          existing.lastModified === file.lastModified,
+      );
+
+      if (alreadySelected || alreadyAccepted) {
+        errors.push(`${file.name}: this image is already selected.`);
+        continue;
+      }
+
+      acceptedFiles.push(file);
+    }
+
+    if (acceptedFiles.length > 0) {
+      setEvidenceFiles((current) => [...current, ...acceptedFiles]);
+    }
+
+    if (errors.length > 0) {
+      setFileError(errors.join(" "));
+    }
+  }
+
+  function removeEvidence(index: number) {
+    setEvidenceFiles((current) => current.filter((_, i) => i !== index));
+    setFileError("");
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!canSubmit) return;
 
-    onConfirm(normalizedReason, normalizedDescription);
+    onConfirm(normalizedReason, normalizedDescription, evidenceFiles);
   }
 
   return (
@@ -105,7 +205,7 @@ export default function IssuePlayerWarningDialog({
               htmlFor="warning-reason"
               className="mb-2 block text-sm font-medium text-zinc-300"
             >
-              Warning reason
+              Warning reason<span className="ml-1 text-red-400">*</span>
             </label>
 
             <input
@@ -125,12 +225,7 @@ export default function IssuePlayerWarningDialog({
                 Keep the reason short and specific.
               </p>
 
-              <span
-                className={`shrink-0 text-xs tabular-nums ${reason.length > MAX_REASON_LENGTH
-                    ? "text-red-400"
-                    : "text-zinc-500"
-                  }`}
-              >
+              <span className="shrink-0 text-xs tabular-nums text-zinc-500">
                 {reason.length}/{MAX_REASON_LENGTH}
               </span>
             </div>
@@ -141,7 +236,7 @@ export default function IssuePlayerWarningDialog({
               htmlFor="warning-description"
               className="mb-2 block text-sm font-medium text-zinc-300"
             >
-              Description
+              Description<span className="ml-1 text-red-400">*</span>
             </label>
 
             <textarea
@@ -157,14 +252,94 @@ export default function IssuePlayerWarningDialog({
             />
 
             <div className="mt-1 flex items-center justify-between gap-2">
-              <p className="text-xs text-zinc-500">
-                Include relevant details.
-              </p>
+              <p className="text-xs text-zinc-500">Include relevant details.</p>
 
               <span className="shrink-0 text-xs tabular-nums text-zinc-500">
                 {description.length}/{MAX_DESCRIPTION_LENGTH}
               </span>
             </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label className="text-sm font-medium text-zinc-300">
+                Evidence images
+                <span className="ml-1 font-normal text-zinc-500">
+                  (optional)
+                </span>
+              </label>
+
+              <span className="text-xs tabular-nums text-zinc-500">
+                {evidenceFiles.length}/{MAX_EVIDENCE_FILES}
+              </span>
+            </div>
+
+            <label
+              className={`flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-zinc-700 bg-zinc-950/40 p-3 transition hover:border-emerald-400/50 hover:bg-zinc-800/40 ${
+                busy || evidenceFiles.length >= MAX_EVIDENCE_FILES
+                  ? "pointer-events-none opacity-50"
+                  : ""
+              }`}
+            >
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-zinc-800 text-zinc-400">
+                <ImagePlus size={17} aria-hidden="true" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-zinc-200">
+                  Attach evidence
+                </p>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  JPG, PNG, or WebP · Up to 5 MB per image
+                </p>
+              </div>
+
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                disabled={busy || evidenceFiles.length >= MAX_EVIDENCE_FILES}
+                onChange={handleFileSelection}
+                className="sr-only"
+              />
+            </label>
+
+            {fileError && (
+              <p role="alert" className="mt-2 text-xs leading-5 text-red-400">
+                {fileError}
+              </p>
+            )}
+
+            {previews.length > 0 && (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {previews.map(({ file, url }, index) => (
+                  <div
+                    key={`${file.name}-${file.lastModified}-${index}`}
+                    className="group relative overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950"
+                  >
+                    <img
+                      src={url}
+                      alt={`Evidence preview: ${file.name}`}
+                      className="aspect-square w-full object-cover"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => removeEvidence(index)}
+                      disabled={busy}
+                      aria-label={`Remove ${file.name}`}
+                      className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/75 text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+
+                    <p className="truncate px-2 py-1.5 text-xs text-zinc-400">
+                      {file.name}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3">

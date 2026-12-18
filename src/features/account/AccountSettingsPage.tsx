@@ -21,7 +21,7 @@ import { useTheme, type ThemePreference } from "../../contexts/ThemeContext";
 import { supabase } from "../../utils/supabase";
 import Skeleton from "../../components/ui/Skeleton";
 import ToggleButton from "../../components/ui/ToggleButton";
-import { LEFT_ALIGNED_PAGE_X_CLASS_NAME } from "../../constants/layout";
+import { CONTENT_CONTAINER_X_CLASS_NAME } from "../../constants/layout";
 
 const themeOptions: {
   value: ThemePreference;
@@ -146,7 +146,7 @@ export default function AccountSettingsPage() {
     : "?";
 
   return (
-    <div className={`${LEFT_ALIGNED_PAGE_X_CLASS_NAME} space-y-7 pb-10`}>
+    <div className={`${CONTENT_CONTAINER_X_CLASS_NAME} space-y-7 pb-10`}>
       {/* Page heading */}
       <div className="space-y-2">
         <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">

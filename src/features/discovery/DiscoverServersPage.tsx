@@ -7,7 +7,7 @@ import ServerSearch from "./components/ServerSearch";
 import ServerList from "../../components/servers/ServerList";
 import { useDiscoverServers } from "./hooks/useDiscoverServers";
 import { type ServerRecord } from "./utils/discoveryHelpers";
-import { LEFT_ALIGNED_PAGE_CLASS_NAME } from "../../constants/layout";
+import { NARROW_PAGE_CLASS_NAME } from "../../constants/layout";
 import "../landing/landing.css";
 import "./discover.css";
 
@@ -94,7 +94,7 @@ export default function DiscoverServersPage() {
 
   return (
     <div
-      className={`dash-root discover-page-shell ${LEFT_ALIGNED_PAGE_CLASS_NAME}`}
+      className={`dash-root ${NARROW_PAGE_CLASS_NAME}`}
     >
       <section>
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between xl:gap-8">

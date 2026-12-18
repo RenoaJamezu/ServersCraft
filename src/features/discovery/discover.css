@@ -2,17 +2,6 @@
 
 /* Discover-only surface (scoped under dash-root) */
 
-/*
- * Wider content area on large screens only (left indent unchanged).
- * Cards keep their exact size: tracks are capped at 19.3125rem, which is the
- * width they already had at the old 67rem page width.
- */
-@media (min-width: 1280px) {
-  .dash-root.discover-page-shell {
-    max-width: 90rem;
-  }
-}
-
 .dash-root .discover-grid {
   display: grid;
   gap: 1rem;
@@ -30,12 +19,6 @@
     justify-content: start;
     column-gap: 1.25rem;
     row-gap: 1.25rem;
-  }
-}
-
-@media (min-width: 1660px) {
-  .dash-root .discover-grid {
-    grid-template-columns: repeat(4, minmax(0, 19.3125rem));
   }
 }
 
@@ -245,20 +228,4 @@ html[data-theme="light"] .dash-root .dash-btn-secondary {
   box-shadow:
     0 3px 0 var(--dash-shadow),
     0 0 0 2px rgb(52 211 153 / 0.35);
-}
-/*
- * Large screens only: use the empty right side without changing card size.
- * Original card width = (67rem - 5rem left - 2rem right - 2 * 1rem gap) / 3
- * = 309.333px. Four columns of 309.333px with 1.5rem gaps need a 1421.333px
- * shell (80px left indent + 32px right padding unchanged).
- */
-@media (min-width: 1760px) {
-  .dash-root.discover-page-shell {
-    max-width: calc(80px + (4 * 309.3333px) + (3 * 1.5rem) + 32px);
-  }
-
-  .dash-root .discover-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.5rem;
-  }
 }

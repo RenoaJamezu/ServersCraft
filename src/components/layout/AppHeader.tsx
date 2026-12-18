@@ -16,7 +16,7 @@ export default function AppHeader({
   onMenuClick,
 }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
+    <header className="app-shell-header sticky top-0 z-30 border-b">
       <div
         className={`flex h-16 items-center gap-4 ${CONTENT_CONTAINER_X_CLASS_NAME}`}
       >

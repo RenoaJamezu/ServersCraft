@@ -13,7 +13,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../utils/supabase";
 import {
   calculateOfferEstimate,
-  countLetters,
+  isValidCustomText,
   MAX_RECEIPT_SIZE,
   RECEIPT_TYPES,
   type MembershipPayment,
@@ -647,17 +647,16 @@ export function useMembership(serverId: string | undefined) {
 
           if (offer.pricing_model === "per_unit") {
             if (offer.pricing_input_type === "text") {
-              const trimmedInput = cartItem.buyerInput.trim();
-              const letterCount = countLetters(trimmedInput);
+              const buyerInput = cartItem.buyerInput;
 
-              if (!trimmedInput || letterCount < 1 || letterCount > 10000) {
+              if (!isValidCustomText(buyerInput)) {
                 toast.error(
-                  `Enter valid text for "${offer.name}". The maximum is 10,000 letters.`,
+                  `Enter valid text for "${offer.name}". Use letters and numbers only, without spaces or special characters.`,
                 );
                 return;
               }
 
-              itemBuyerInput = trimmedInput;
+              itemBuyerInput = buyerInput;
             } else if (offer.pricing_input_type === "quantity") {
               const parsedQuantity = Number(cartItem.quantity);
 

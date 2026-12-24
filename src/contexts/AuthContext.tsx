@@ -21,6 +21,8 @@ interface AuthContextValue {
   username: string | null;
   session: Session | null;
   loading: boolean;
+  isPasswordRecovery: boolean;
+  clearPasswordRecovery: () => void;
   signUp: (values: SignUpValues) => Promise<boolean>;
   signIn: (identifier: string, password: string) => Promise<void>;
   updateUsername: (username: string) => Promise<string>;
@@ -58,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
   const user = session?.user ?? null;
 
@@ -66,10 +69,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (mounted) {
-        setSession(nextSession);
-        setLoading(false);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted) return;
+
+      setSession(nextSession);
+      setLoading(false);
+
+      if (event === "PASSWORD_RECOVERY") {
+        setIsPasswordRecovery(true);
+      } else if (event === "SIGNED_OUT") {
+        setIsPasswordRecovery(false);
       }
     });
 
@@ -237,11 +246,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data;
   }, []);
 
+  const clearPasswordRecovery = useCallback(() => {
+    setIsPasswordRecovery(false);
+  }, []);
+
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
 
     if (error) throw error;
+
     setUsername(null);
+    setIsPasswordRecovery(false);
   }, []);
 
   const value: AuthContextValue = {
@@ -249,6 +264,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     username,
     session,
     loading,
+    isPasswordRecovery,
+    clearPasswordRecovery,
     signUp,
     signIn,
     updateUsername,

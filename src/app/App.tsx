@@ -74,6 +74,13 @@ const StaffPage = lazy(() => import("../features/staff/StaffPage"));
 const AuditLogsPage = lazy(
   () => import("../features/audit-logs/AuditLogsPage"),
 );
+const ForgotPasswordPage = lazy(
+  () => import("../features/auth/ForgotPasswordPage"),
+);
+
+const ResetPasswordPage = lazy(
+  () => import("../features/auth/ResetPasswordPage"),
+);
 
 function PageLoader() {
   return (
@@ -107,6 +114,16 @@ export default function App() {
 
             <Suspense fallback={<PageLoader />}>
               <Routes>
+                {/* Password recovery routes - intentionally outside GuestRoute */}
+                <Route
+                  path="/forgot-password"
+                  element={<ForgotPasswordPage />}
+                />
+                <Route
+                  path="/reset-password"
+                  element={<ResetPasswordPage />}
+                />
+
                 {/* Guest-only authentication routes */}
                 <Route element={<GuestRoute />}>
                   <Route path="/login" element={<AuthPage />} />

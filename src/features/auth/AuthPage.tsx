@@ -169,134 +169,178 @@ export default function AuthPage() {
         <div className="lp-cloud lp-cloud-3" aria-hidden />
 
         <div className="auth-stage">
-            <div className="auth-card-wrap">
-              <section className="auth-card" aria-labelledby="auth-form-title">
-                <div className="lp-island-grass auth-card-grass" aria-hidden />
+          <div className="auth-card-wrap">
+            <section className="auth-card" aria-labelledby="auth-form-title">
+              <div className="lp-island-grass auth-card-grass" aria-hidden />
 
-                <header className="auth-card-header">
-                  <h1 id="auth-form-title" className="lp-pixel-title auth-card-title">
-                    {isRegister ? "Create your account" : "Welcome Back"}
-                  </h1>
-                  <p className="auth-card-subtitle">
-                    {isRegister
-                      ? "Create an account to start managing your servers."
-                      : "Sign in to continue to your workspace."}
-                  </p>
-                </header>
+              <header className="auth-card-header">
+                <h1 id="auth-form-title" className="lp-pixel-title auth-card-title">
+                  {isRegister ? "Create your account" : "Welcome Back"}
+                </h1>
+                <p className="auth-card-subtitle">
+                  {isRegister
+                    ? "Create an account to start managing your servers."
+                    : "Sign in to continue to your workspace."}
+                </p>
+              </header>
 
-                {error && (
-                  <div
-                    role="alert"
-                    className="auth-alert auth-alert-error"
-                  >
-                    <CircleAlert className="h-4 w-4" aria-hidden />
-                    <p>{error}</p>
-                  </div>
-                )}
+              {error && (
+                <div
+                  role="alert"
+                  className="auth-alert auth-alert-error"
+                >
+                  <CircleAlert className="h-4 w-4" aria-hidden />
+                  <p>{error}</p>
+                </div>
+              )}
 
-                {successMessage && (
-                  <div
-                    role="status"
-                    className="auth-alert auth-alert-success"
-                  >
-                    <CircleCheck className="h-4 w-4" aria-hidden />
-                    <p>{successMessage}</p>
-                  </div>
-                )}
+              {successMessage && (
+                <div
+                  role="status"
+                  className="auth-alert auth-alert-success"
+                >
+                  <CircleCheck className="h-4 w-4" aria-hidden />
+                  <p>{successMessage}</p>
+                </div>
+              )}
 
-                <form onSubmit={handleSubmit} className="auth-form">
-                  {isRegister ? (
-                    <>
-                      <div className="auth-field">
-                        <label htmlFor="username" className="auth-label">
-                          Username
-                        </label>
-                        <input
-                          id="username"
-                          name="username"
-                          type="text"
-                          autoComplete="username"
-                          required
-                          minLength={3}
-                          maxLength={20}
-                          pattern="[A-Za-z0-9_]{3,20}"
-                          value={username}
-                          onChange={(event) => setUsername(event.target.value)}
-                          placeholder="YourUsername"
-                          className="auth-input"
-                        />
-                        <p className="auth-hint">
-                          3–20 characters. Letters, numbers, and underscores
-                          only.
-                        </p>
-                      </div>
-
-                      <div className="auth-field">
-                        <label htmlFor="email" className="auth-label">
-                          Email address
-                        </label>
-                        <input
-                          id="email"
-                          name="email"
-                          type="email"
-                          autoComplete="email"
-                          required
-                          value={email}
-                          onChange={(event) => setEmail(event.target.value)}
-                          placeholder="you@example.com"
-                          className="auth-input"
-                        />
-                      </div>
-                    </>
-                  ) : (
+              <form onSubmit={handleSubmit} className="auth-form">
+                {isRegister ? (
+                  <>
                     <div className="auth-field">
-                      <label htmlFor="identifier" className="auth-label">
-                        Username or email
+                      <label htmlFor="username" className="auth-label">
+                        Username
                       </label>
                       <input
-                        id="identifier"
-                        name="identifier"
+                        id="username"
+                        name="username"
                         type="text"
                         autoComplete="username"
                         required
-                        value={identifier}
-                        onChange={(event) =>
-                          setIdentifier(event.target.value)
-                        }
-                        placeholder="Enter your username or email"
+                        minLength={3}
+                        maxLength={20}
+                        pattern="[A-Za-z0-9_]{3,20}"
+                        value={username}
+                        onChange={(event) => setUsername(event.target.value)}
+                        placeholder="YourUsername"
+                        className="auth-input"
+                      />
+                      <p className="auth-hint">
+                        3–20 characters. Letters, numbers, and underscores
+                        only.
+                      </p>
+                    </div>
+
+                    <div className="auth-field">
+                      <label htmlFor="email" className="auth-label">
+                        Email address
+                      </label>
+                      <input
+                        id="email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        placeholder="you@example.com"
                         className="auth-input"
                       />
                     </div>
-                  )}
-
+                  </>
+                ) : (
                   <div className="auth-field">
-                    <label htmlFor="password" className="auth-label">
-                      Password
+                    <label htmlFor="identifier" className="auth-label">
+                      Username or email
+                    </label>
+                    <input
+                      id="identifier"
+                      name="identifier"
+                      type="text"
+                      autoComplete="username"
+                      required
+                      value={identifier}
+                      onChange={(event) =>
+                        setIdentifier(event.target.value)
+                      }
+                      placeholder="Enter your username or email"
+                      className="auth-input"
+                    />
+                  </div>
+                )}
+
+                <div className="auth-field">
+                  <label htmlFor="password" className="auth-label">
+                    Password
+                  </label>
+                  <div className="auth-input-wrap">
+                    <input
+                      id="password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={
+                        isRegister ? "new-password" : "current-password"
+                      }
+                      required
+                      minLength={isRegister ? 8 : undefined}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="Enter your password"
+                      className="auth-input auth-input-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((value) => !value)}
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      className="auth-toggle-password"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {isRegister && (
+                  <div className="auth-field">
+                    <label
+                      htmlFor="confirmPassword"
+                      className="auth-label"
+                    >
+                      Confirm password
                     </label>
                     <div className="auth-input-wrap">
                       <input
-                        id="password"
-                        name="password"
-                        type={showPassword ? "text" : "password"}
-                        autoComplete={
-                          isRegister ? "new-password" : "current-password"
-                        }
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        type={showConfirmPassword ? "text" : "password"}
+                        autoComplete="new-password"
                         required
-                        minLength={isRegister ? 8 : undefined}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder="Enter your password"
+                        minLength={8}
+                        value={confirmPassword}
+                        onChange={(event) =>
+                          setConfirmPassword(event.target.value)
+                        }
+                        placeholder="Re-enter your password"
                         className="auth-input auth-input-password"
                       />
                       <button
                         type="button"
-                        onClick={() => setShowPassword((value) => !value)}
+                        onClick={() =>
+                          setShowConfirmPassword((value) => !value)
+                        }
                         aria-label={
-                          showPassword ? "Hide password" : "Show password"
+                          showConfirmPassword
+                            ? "Hide confirm password"
+                            : "Show confirm password"
                         }
                         className="auth-toggle-password"
                       >
-                        {showPassword ? (
+                        {showConfirmPassword ? (
                           <EyeOff className="h-4 w-4" aria-hidden />
                         ) : (
                           <Eye className="h-4 w-4" aria-hidden />
@@ -304,91 +348,55 @@ export default function AuthPage() {
                       </button>
                     </div>
                   </div>
+                )}
 
-                  {isRegister && (
-                    <div className="auth-field">
-                      <label
-                        htmlFor="confirmPassword"
-                        className="auth-label"
-                      >
-                        Confirm password
-                      </label>
-                      <div className="auth-input-wrap">
-                        <input
-                          id="confirmPassword"
-                          name="confirmPassword"
-                          type={showConfirmPassword ? "text" : "password"}
-                          autoComplete="new-password"
-                          required
-                          minLength={8}
-                          value={confirmPassword}
-                          onChange={(event) =>
-                            setConfirmPassword(event.target.value)
-                          }
-                          placeholder="Re-enter your password"
-                          className="auth-input auth-input-password"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShowConfirmPassword((value) => !value)
-                          }
-                          aria-label={
-                            showConfirmPassword
-                              ? "Hide confirm password"
-                              : "Show confirm password"
-                          }
-                          className="auth-toggle-password"
-                        >
-                          {showConfirmPassword ? (
-                            <EyeOff className="h-4 w-4" aria-hidden />
-                          ) : (
-                            <Eye className="h-4 w-4" aria-hidden />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                {!isRegister && (
+                  <div className="flex justify-end -mb-2">
+                    <Link to="/forgot-password" className="auth-forgot-link">
+                      Forgot password?
+                    </Link>
+                  </div>
+                )}
 
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="lp-btn-primary lp-btn-lg auth-submit"
-                  >
-                    {submitting ? (
-                      <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-                    ) : isRegister ? (
-                      <UserPlus className="h-4 w-4" aria-hidden />
-                    ) : (
-                      <LogIn className="h-4 w-4" aria-hidden />
-                    )}
-                    {submitting
-                      ? "Please wait..."
-                      : isRegister
-                        ? "Create account"
-                        : "Sign in"}
-                  </button>
-                </form>
-
-                <div className="auth-switch">
-                  {isRegister ? (
-                    <>
-                      Already have an account?{" "}
-                      <Link to="/login" state={location.state}>
-                        Sign in
-                      </Link>
-                    </>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="lp-btn-primary lp-btn-lg auth-submit"
+                >
+                  {submitting ? (
+                    <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+                  ) : isRegister ? (
+                    <UserPlus className="h-4 w-4" aria-hidden />
                   ) : (
-                    <>
-                      Don&apos;t have an account?{" "}
-                      <Link to="/register" state={location.state}>
-                        Create one
-                      </Link>
-                    </>
+                    <LogIn className="h-4 w-4" aria-hidden />
                   )}
-                </div>
-              </section>
-            </div>
+                  {submitting
+                    ? "Please wait..."
+                    : isRegister
+                      ? "Create account"
+                      : "Sign in"}
+                </button>
+              </form>
+
+              <div className="auth-switch">
+                {isRegister ? (
+                  <>
+                    Already have an account?{" "}
+                    <Link to="/login" state={location.state}>
+                      Sign in
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    Don&apos;t have an account?{" "}
+                    <Link to="/register" state={location.state}>
+                      Create one
+                    </Link>
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
         </div>
 
         <div className="lp-pixel-edge" aria-hidden />

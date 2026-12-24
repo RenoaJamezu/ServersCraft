@@ -300,3 +300,15 @@ html[data-theme="dark"] .auth-root {
   z-index: 2;
   margin-top: 0;
 }
+
+.auth-forgot-link {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--lp-accent);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.auth-forgot-link:hover {
+  text-decoration: underline;
+}

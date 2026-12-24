@@ -218,6 +218,14 @@ export function countLetters(value: string): number {
   return (value.match(/\p{L}/gu) ?? []).length;
 }
 
+export function isValidCustomText(value: string): boolean {
+  return /^[A-Za-z0-9]+$/.test(value);
+}
+
+export function countCustomTextUnits(value: string): number {
+  return isValidCustomText(value) ? value.length : 0;
+}
+
 export function calculateOfferEstimate(
   offer: Pick<ServerOffer, "price" | "pricing_model" | "pricing_input_type">,
   buyerInput: string,
@@ -236,14 +244,22 @@ export function calculateOfferEstimate(
   let quantity = 0;
 
   if (offer.pricing_input_type === "text") {
-    quantity = countLetters(buyerInput);
+    if (!isValidCustomText(buyerInput)) {
+      return null;
+    }
+
+    quantity = buyerInput.length;
   } else if (offer.pricing_input_type === "quantity") {
     quantity = Number(quantityInput);
-  } else {
-    return null;
-  }
 
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000) {
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > 10000
+    ) {
+      return null;
+    }
+  } else {
     return null;
   }
 

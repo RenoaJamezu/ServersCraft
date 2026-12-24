@@ -26,7 +26,8 @@ import type {
 } from "../hooks/useMembership";
 import {
   calculateOfferEstimate,
-  countLetters,
+  countCustomTextUnits,
+  isValidCustomText,
   formatMoney,
 } from "../utils/membershipHelpers";
 import { useBodyScrollLock } from "../../../hooks/useBodyScrollLock";
@@ -340,15 +341,14 @@ export default function PaymentForm({
     }
 
     if (offer.pricing_input_type === "text") {
-      const letters = countLetters(item.buyerInput.trim());
+      const valid = isValidCustomText(item.buyerInput);
 
       return {
         offer,
-        valid: letters >= 1 && letters <= 10000,
-        message:
-          letters === 0
-            ? "Enter the text you want to purchase."
-            : "Text must contain no more than 10,000 letters.",
+        valid,
+        message: !item.buyerInput
+          ? "Enter the text you want to purchase."
+          : "Use letters and numbers only, with no spaces or special characters.",
       };
     }
 
@@ -708,12 +708,15 @@ export default function PaymentForm({
                       </p>
                     ) : (
                       cartOffers.map(({ item, offer }) => {
-                        const OfferIcon = getOfferIcon(offer) ?? Package;
-                        const letters =
+                        const OfferIcon = getOfferIcon(offer);
+                        const isTextOffer =
                           offer.pricing_model === "per_unit" &&
-                            offer.pricing_input_type === "text"
-                            ? countLetters(item.buyerInput.trim())
-                            : 0;
+                          offer.pricing_input_type === "text";
+                        const textUnits = isTextOffer
+                          ? countCustomTextUnits(item.buyerInput)
+                          : 0;
+                        const validCustomText =
+                          !isTextOffer || isValidCustomText(item.buyerInput);
                         const lineTotal = calculateOfferEstimate(
                           offer,
                           item.buyerInput,
@@ -810,48 +813,72 @@ export default function PaymentForm({
                               </p>
                             )}
 
-                            {offer.pricing_model === "per_unit" &&
-                              offer.pricing_input_type === "text" && (
-                                <div className="mt-4 border-t border-zinc-800 pt-4">
-                                  <label
-                                    htmlFor={`payment-buyer-input-${item.cartItemId}`}
-                                    className="mb-2 block text-sm font-medium text-zinc-300"
-                                  >
-                                    Enter your text{" "}
-                                    <span className="text-red-400">*</span>
-                                  </label>
-                                  <input
-                                    id={`payment-buyer-input-${item.cartItemId}`}
-                                    type="text"
-                                    maxLength={2000}
-                                    value={item.buyerInput}
-                                    disabled={submitting}
-                                    onChange={(event) =>
-                                      onUpdateCartItem(item.cartItemId, {
-                                        buyerInput: event.target.value,
-                                      })
+                            {isTextOffer && (
+                              <div className="mt-4 border-t border-zinc-800 pt-4">
+                                <label
+                                  htmlFor={`payment-buyer-input-${item.cartItemId}`}
+                                  className="mb-2 block text-sm font-medium text-zinc-300"
+                                >
+                                  Enter your text{" "}
+                                  <span className="text-red-400">*</span>
+                                </label>
+
+                                <input
+                                  id={`payment-buyer-input-${item.cartItemId}`}
+                                  type="text"
+                                  value={item.buyerInput}
+                                  disabled={submitting}
+                                  aria-invalid={
+                                    Boolean(item.buyerInput) &&
+                                    !validCustomText
+                                  }
+                                  onChange={(event) =>
+                                    onUpdateCartItem(item.cartItemId, {
+                                      buyerInput: event.target.value,
+                                    })
+                                  }
+                                  placeholder="Enter letters and numbers..."
+                                  className={`w-full rounded-lg border bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-60 ${Boolean(item.buyerInput) &&
+                                      !validCustomText
+                                      ? "border-red-400/50 focus:border-red-400"
+                                      : "border-zinc-800 focus:border-emerald-400"
+                                    }`}
+                                />
+
+                                <div className="mt-2 flex flex-col gap-1 text-xs sm:flex-row sm:items-center sm:justify-between">
+                                  <p className="text-zinc-500">
+                                    Letters and numbers only. Each character
+                                    counts as one unit.
+                                  </p>
+
+                                  <p
+                                    className={
+                                      Boolean(item.buyerInput) &&
+                                        !validCustomText
+                                        ? "shrink-0 text-red-400"
+                                        : "shrink-0 text-zinc-400"
                                     }
-                                    placeholder="Enter the text you want to purchase..."
-                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-60"
-                                  />
-                                  <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-                                    <p className="text-zinc-500">
-                                      Spaces, numbers, and punctuation are not
-                                      counted.
-                                    </p>
-                                    <p
-                                      className={
-                                        letters > 10000
-                                          ? "shrink-0 text-red-400"
-                                          : "shrink-0 text-zinc-400"
-                                      }
-                                      aria-live="polite"
-                                    >
-                                      {letters} / 10,000 letters
-                                    </p>
-                                  </div>
+                                    aria-live="polite"
+                                  >
+                                    {validCustomText
+                                      ? textUnits
+                                      : item.buyerInput.length}{" "}
+                                    characters
+                                  </p>
                                 </div>
-                              )}
+
+                                {Boolean(item.buyerInput) &&
+                                  !validCustomText && (
+                                    <p
+                                      className="mt-2 text-xs text-red-400"
+                                      role="alert"
+                                    >
+                                      Remove spaces and special characters.
+                                      Only A–Z and 0–9 are accepted.
+                                    </p>
+                                  )}
+                              </div>
+                            )}
 
                             {offer.pricing_model === "per_unit" &&
                               offer.pricing_input_type === "quantity" && (
